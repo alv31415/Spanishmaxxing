@@ -1,18 +1,21 @@
-// Builds data/reference.db from three open datasets (downloaded into data/raw/ on first run):
-//   CC-CEDICT        dictionary: word -> pinyin + English definitions
-//   Make Me a Hanzi  per-character decomposition, radical and etymology
-//   complete-hsk     HSK word list with level and frequency rank (used for suggestions)
+// Builds data/reference.db from two open datasets (downloaded into data/raw/ on first run):
+//   Wiktionary     Spanish entries of the English Wiktionary, as extracted by kaikki.org: meanings,
+//                  gender, etymology, conjugation tables, example sentences (about 100 MB)
+//   FrequencyWords the 50,000 most frequent words in Spanish film subtitles
 // Safe to re-run: it only rebuilds reference data and never touches data/user.db.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
+import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, renameSync } from 'node:fs';
+import { createGunzip } from 'node:zlib';
+import { createInterface } from 'node:readline';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import path from 'node:path';
-import { openDb, tx, DATA_DIR } from '../lib/db.js';
+import { openDb, DATA_DIR, REF_SCHEMA } from '../lib/db.js';
+import { parseEntry } from '../lib/wiktionary.js';
 
 const RAW = path.join(DATA_DIR, 'raw');
 const SOURCES = {
-  'cedict.txt.gz': 'https://www.mdbg.net/chinese/export/cedict/cedict_1_0_ts_utf-8_mdbg.txt.gz',
-  'makemeahanzi.txt': 'https://raw.githubusercontent.com/skishore/makemeahanzi/master/dictionary.txt',
-  'hsk.json': 'https://raw.githubusercontent.com/drkameleon/complete-hsk-vocabulary/main/complete.json',
+  'wiktionary-es.jsonl.gz': 'https://kaikki.org/dictionary/Spanish/kaikki.org-dictionary-Spanish.jsonl.gz',
+  'es_50k.txt': 'https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/es/es_50k.txt',
 };
 
 mkdirSync(RAW, { recursive: true });
@@ -22,46 +25,49 @@ for (const [file, url] of Object.entries(SOURCES)) {
   console.log(`downloading ${file} …`);
   const res = await fetch(url);
   if (!res.ok) throw new Error(`download failed (${res.status}) for ${url}`);
-  writeFileSync(dest, Buffer.from(await res.arrayBuffer()));
+  // write under another name first, so a download that is cut off is never mistaken for a finished one
+  await pipeline(Readable.fromWeb(res.body), createWriteStream(dest + '.part'));
+  renameSync(dest + '.part', dest);
 }
 
 const db = openDb();
-tx(db, () => {
-  db.exec('DELETE FROM ref.dict; DELETE FROM ref.chars; DELETE FROM ref.hsk;');
+const rank = new Map(); // word -> 1 for the most frequent, 2 for the next, …
+for (const line of readFileSync(path.join(RAW, 'es_50k.txt'), 'utf8').split('\n')) {
+  const word = line.split(' ')[0].normalize('NFC');
+  if (word && !rank.has(word)) rank.set(word, rank.size + 1);
+}
 
-  // CC-CEDICT line format:  繁體 简体 [pin1 yin1] /definition 1/definition 2/
-  const cedict = gunzipSync(readFileSync(path.join(RAW, 'cedict.txt.gz'))).toString('utf8');
-  const insDict = db.prepare('INSERT INTO ref.dict(simp, trad, pinyin, defs) VALUES(?, ?, ?, ?)');
-  let n = 0;
-  for (const line of cedict.split('\n')) {
-    const m = /^(\S+) (\S+) \[([^\]]*)\] \/(.*)\/\s*$/.exec(line);
-    if (!m) continue;
-    insDict.run(m[2], m[1], m[3], m[4]); n++;
+console.log('reading Wiktionary (a minute or so) …');
+db.exec('BEGIN');
+try {
+  // dropped and made again, not just emptied, so that a change to the table definitions takes effect
+  for (const t of ['words', 'forms', 'roots', 'links', 'conj', 'examples']) db.exec(`DROP TABLE IF EXISTS ref.${t}`);
+  db.exec(REF_SCHEMA);
+  const insWord = db.prepare('INSERT INTO ref.words(id, word, pos, gender, senses, etymology, rank) VALUES(?, ?, ?, ?, ?, ?, ?)');
+  const insForm = db.prepare('INSERT OR IGNORE INTO ref.forms(form, lemma, how) VALUES(?, ?, ?)');
+  const insRoot = db.prepare('INSERT OR IGNORE INTO ref.roots(word, lang, term) VALUES(?, ?, ?)');
+  const insLink = db.prepare('INSERT OR IGNORE INTO ref.links(word, other) VALUES(?, ?)');
+  const insConj = db.prepare('INSERT OR IGNORE INTO ref.conj(verb, tables) VALUES(?, ?)');
+  const insExample = db.prepare('INSERT INTO ref.examples(word, spanish, english, quote) VALUES(?, ?, ?, ?)');
+  let id = 0;
+  const lines = createInterface({ input: createReadStream(path.join(RAW, 'wiktionary-es.jsonl.gz')).pipe(createGunzip()), crlfDelay: Infinity });
+  for await (const line of lines) {
+    const e = parseEntry(JSON.parse(line));
+    for (const f of e.forms) insForm.run(f.form, f.lemma, f.how);
+    if (!e.senses.length) continue;
+    insWord.run(++id, e.word, e.pos, e.gender, JSON.stringify(e.senses), e.etymology, rank.get(e.word) ?? null);
+    for (const r of e.roots) insRoot.run(e.word, r.lang, r.term);
+    for (const other of e.links) { insLink.run(e.word, other); insLink.run(other, e.word); }
+    if (e.conjugation) insConj.run(e.word, JSON.stringify(e.conjugation));
+    for (const x of e.examples) insExample.run(e.word, x.spanish, x.english, x.quote);
   }
-  console.log(`dictionary entries: ${n}`);
-
-  // Make Me a Hanzi: one JSON object per line.
-  const insChar = db.prepare('INSERT OR REPLACE INTO ref.chars VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)');
-  n = 0;
-  for (const line of readFileSync(path.join(RAW, 'makemeahanzi.txt'), 'utf8').split('\n')) {
-    if (!line.trim()) continue;
-    const c = JSON.parse(line), e = c.etymology || {};
-    insChar.run(c.character, c.definition ?? null, (c.pinyin || []).join(','), c.decomposition ?? null, c.radical ?? null,
-      e.type ?? null, e.hint ?? null, e.semantic ?? null, e.phonetic ?? null);
-    n++;
-  }
-  console.log(`characters: ${n}`);
-
-  // HSK list. level: prefer the current standard ("new-N", where 7 means bands 7-9).
-  const insHsk = db.prepare('INSERT OR REPLACE INTO ref.hsk VALUES(?, ?, ?, ?, ?)');
-  n = 0;
-  for (const w of JSON.parse(readFileSync(path.join(RAW, 'hsk.json'), 'utf8'))) {
-    const lv = (prefix) => { const l = w.level.find((x) => x.startsWith(prefix + '-')); return l ? +l.split('-')[1] : null; };
-    const f = w.forms?.[0];
-    insHsk.run(w.simplified, lv('new') ?? lv('newest') ?? lv('old'), w.frequency ?? null,
-      f?.transcriptions?.pinyin ?? '', (f?.meanings || []).slice(0, 3).join('; '));
-    n++;
-  }
-  console.log(`HSK words: ${n}`);
-});
+  // links and forms may name words that have no entry of their own; those lead nowhere
+  db.exec('DELETE FROM ref.links WHERE other NOT IN (SELECT word FROM ref.words) OR word NOT IN (SELECT word FROM ref.words)');
+  db.exec('DELETE FROM ref.forms WHERE lemma NOT IN (SELECT word FROM ref.words)');
+  db.exec('COMMIT');
+} catch (e) { db.exec('ROLLBACK'); throw e; }
+for (const t of ['words', 'forms', 'roots', 'links', 'conj', 'examples']) {
+  console.log(`${t}: ${db.prepare(`SELECT COUNT(*) n FROM ref.${t}`).get().n}`);
+}
+db.exec('VACUUM ref');
 console.log('reference data ready → data/reference.db');

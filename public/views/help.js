@@ -20,17 +20,20 @@ export function helpView(ctx) {
       row(kbd('space'), 'Flip the card. Pressed again, it grades the card Good.'),
       row([kbd('1'), kbd('2'), kbd('3'), kbd('4')], 'Grade: Again (forgot), Hard, Good, Easy.'),
       row(kbd('u'), 'Undo the last grade.'),
-      row(kbd('b'), 'Show or hide the breakdown of the characters.'),
+      row(kbd('b'), 'Show or hide how the words are built.'),
+      row(kbd('s'), 'Split words into syllables, or join them again.'),
+      row(kbd('p'), 'Play the Spanish again (shift-click the 🔊 button to hear it slowly).'),
       row(kbd('t'), 'Switch between flipping cards and typing the answer.')),
 
     h('h2', {}, 'Pages'),
     h('table', {},
       row('Review', 'Study the cards that are due today.'),
       row('Cards', 'Search, open and edit your deck.'),
-      row('Add', 'Make a new card from any Chinese word or phrase.'),
+      row('Add', 'Make a new card from any Spanish word or phrase.'),
+      row('Practice', 'Conjugation by pattern, ser or estar, por or para.'),
       row('Discover', 'Suggestions for what to learn next.'),
-      row('Stats', 'Your activity, and the radicals and components in your deck.'),
-      row('Settings', 'New cards per day, card directions, tone colours.')),
+      row('Stats', 'Your activity, where your words come from, and the ones you mix up.'),
+      row('Settings', 'New cards per day, card directions, colours, sound, which tenses to practise.')),
 
     h('h2', {}, 'Tags'),
     h('p', {}, 'Tags are labels you make up to group cards, such as “colours” or “top 100”. '
@@ -40,7 +43,9 @@ export function helpView(ctx) {
       + 'everywhere, and the daily limit of new cards is shared.'),
 
     h('h2', {}, 'Tips'),
-    h('p', {}, 'Click any character in a breakdown tree to see its meaning, its parts and why it is built that way.'),
-    h('p', {}, 'A long phrase makes a big tree. The buttons above it choose how deep it goes (words, characters or components), and the small + and − under a word or character open or close just that one. Settings has the depth a breakdown starts at.'),
+    h('p', {}, 'The coloured syllable is the stressed one. The colour says how far it is from the end of the word; Settings has the key.'),
+    h('p', {}, 'Click any word in a breakdown to see its meanings, where it comes from, words that share its origin, and its conjugation.'),
+    h('p', {}, 'Use typing mode now and then. When a wrong answer is really another word, the app remembers the pair and shows the two side by side from then on.'),
+    h('p', {}, 'Lookalikes are shown only once you have studied both, and two new lookalikes are never introduced on the same day: learning them together is what mixes them up.'),
     h('div', { class: 'row' }, h('button', { class: 'btn', onclick: showHintsAgain }, 'Show the page hints again'))));
 }

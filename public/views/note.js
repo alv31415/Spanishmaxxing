@@ -2,9 +2,11 @@
 // The memory table and the form live in ui/card-editor.js, because the side panel shows them too.
 import { h, fill } from '../ui/dom.js';
 import { api, apiOrNull } from '../ui/api.js';
-import { session, toast, zh, withBusy } from '../ui/common.js';
+import { session, toast, es, withBusy } from '../ui/common.js';
 import { newTreeState } from '../shared/tree-depth.js';
 import { treeView } from '../ui/tree.js';
+import { speakButton } from '../ui/speak.js';
+import { compareBox } from '../ui/compare.js';
 import { cardEditor, memoryTable } from '../ui/card-editor.js';
 
 export async function noteView(ctx) {
@@ -16,7 +18,7 @@ export async function noteView(ctx) {
     fill(ctx.page, h('p', {}, 'That card no longer exists. ', h('a', { href: '#/cards' }, 'Back to cards')));
     return;
   }
-  const { note, tree } = data;
+  const { note, tree, lookalikes } = data;
 
   const suggestRelated = (e) => withBusy(e.target, 'Asking Claude…', async () => {
     const r = await api('POST', '/suggestions/generate', { noteId: Number(id) }).catch((err) => ({ ok: false, reason: err.message }));
@@ -30,7 +32,7 @@ export async function noteView(ctx) {
   // So when the deck changes: if this card's saved data is different from what the page was drawn
   // from, draw the page again. If not, keep the page (and anything half-typed in the form) and
   // only refresh the breakdown, where a newly added part now counts as "already in your cards".
-  const savedText = (n) => JSON.stringify([n.hanzi, n.pinyin, n.english, n.notes, n.tags, n.needs_check]);
+  const savedText = (n) => JSON.stringify([n.spanish, n.english, n.notes, n.tags, n.needs_check]);
   const treeState = newTreeState(session.settings.breakdownDepth); // so a refresh keeps what you opened
   const treeBox = h('div', {}, treeView(tree, treeState));
   ctx.onDeckChanged(async () => {
@@ -49,7 +51,7 @@ export async function noteView(ctx) {
 
   fill(ctx.page,
     h('p', {}, h('a', { class: 'muted small', href: '#/cards' }, '← Cards')),
-    h('div', { class: 'center card-title' }, zh(note.hanzi, note.pinyin)),
+    h('div', { class: 'center card-title' }, es(note.spanish), speakButton(note.spanish)),
     h('p', { class: 'center' }, note.english),
     note.tags.length
       ? h('p', { class: 'center tag-line' }, note.tags.map((t) => h('span', { class: 'chip tag' }, t)))
@@ -57,6 +59,8 @@ export async function noteView(ctx) {
     note.needs_check
       ? h('p', { class: 'center' }, h('span', { class: 'chip flag' }, 'translation was auto-filled — edit or just save to confirm'))
       : null,
+
+    lookalikes.length ? compareBox(note.spanish, lookalikes) : null,
 
     h('h2', {}, 'Breakdown'),
     treeBox,

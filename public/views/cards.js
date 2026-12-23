@@ -1,7 +1,7 @@
 // The Cards page: every card in the deck, with search and a tag filter.
 import { h, fill } from '../ui/dom.js';
 import { api } from '../ui/api.js';
-import { session, zh, fmtDue, plural } from '../ui/common.js';
+import { session, es, fmtDue, plural } from '../ui/common.js';
 import { latestOnly } from '../shared/latest-only.js';
 
 export async function cardsView(ctx) {
@@ -65,7 +65,7 @@ export async function cardsView(ctx) {
     if (!stillLatest()) return;
     count.textContent = plural(notes.length, 'card');
     const row = (n) => h('a', { class: 'item', href: '#/note/' + n.id },
-      h('div', {}, zh(n.hanzi, n.pinyin, { showPinyin: false }), h('div', { class: 'sub' }, n.pinyin)),
+      h('div', {}, es(n.spanish)),
       h('div', { class: 'mid' }, n.english),
       h('div', { class: 'row end' },
         n.tags.map((t) => h('span', { class: 'chip tag' }, t)),
@@ -84,7 +84,7 @@ export async function cardsView(ctx) {
 
   fill(ctx.page,
     h('div', { class: 'row spread' }, h('h1', {}, 'Cards'), count),
-    h('input', { type: 'search', placeholder: 'Search characters, pinyin or English', oninput: onSearch }),
+    h('input', { type: 'search', placeholder: 'Search Spanish or English (accents not needed)', oninput: onSearch }),
     tagBar,
     list);
   await refresh();

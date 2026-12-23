@@ -14,7 +14,7 @@ export function tagEditor(selected = [], all = []) {
   const box = h('div', { class: 'tags' });
 
   const addTyped = (e) => {
-    if (!isSubmitEnter(e)) return; // a tag can be typed in Chinese: the Enter that confirms the characters must not add it
+    if (!isSubmitEnter(e)) return;
     e.preventDefault();
     const name = input.value.replace(/[,\s]+/g, ' ').trim();
     input.value = '';

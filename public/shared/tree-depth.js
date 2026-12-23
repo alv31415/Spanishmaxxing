@@ -1,18 +1,17 @@
-// How much of a breakdown tree is showing. A tree has up to three layers under the phrase:
-//   words -> characters -> components (and components can contain further components)
+// How much of a breakdown tree is showing. Under the phrase are its words, and under
+// a word its parts: the dictionary word it is a form of, prefix, base, ending (and a base can have parts too).
 // Pure functions: they only decide what is open, the drawing is in ui/tree.js.
 
 /**
- * The three depths, shallowest first: [value stored in the breakdownDepth setting, label on the
+ * The two depths, shallowest first: [value stored in the breakdownDepth setting, label on the
  * buttons above a tree, label in Settings]. Both labels live here so a new depth cannot get one
  * without the other.
  */
 export const DEPTHS = [
   ['words', 'Words', 'Words only'],
-  ['chars', 'Characters', 'Words and their characters'],
-  ['parts', 'Components', 'Everything, down to the components of each character'],
+  ['parts', 'Word parts', 'Words and what they are built from'],
 ];
-const RANK = { words: 0, chars: 1, parts: 2 };
+const RANK = { words: 0, parts: 1 };
 
 /**
  * What one drawn tree remembers: the depth chosen for the whole tree, plus the nodes you opened or
@@ -27,9 +26,7 @@ export function newTreeState(depth = 'parts') {
 export function isOpen(state, node, path) {
   if (!node.children?.length) return false;
   if (state.byHand.has(path)) return state.byHand.get(path);
-  // A node's children are either characters (under a word) or components (under a character or component).
-  const needed = node.children[0].type === 'char' ? RANK.chars : RANK.parts;
-  return RANK[state.depth] >= needed;
+  return RANK[state.depth] >= RANK.parts;
 }
 
 /** Opens a closed node or closes an open one. Opening shows one more layer: what appears keeps its own state. */

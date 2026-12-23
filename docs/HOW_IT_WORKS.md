@@ -1,4 +1,4 @@
-# How Mandarinmaxxing works
+# How Spanishmaxxing works
 
 This guide is for reading alongside the code. It assumes you can program but are new to JavaScript, web servers and databases. Each section says what a piece does, where it lives, and why it was built that way.
 
@@ -45,56 +45,45 @@ Step 1 also sends how many times the card had been answered when you saw it. If 
 | `lib/errors.js` | How a refusal such as "that card already exists" is reported |
 | `lib/fsrs.js` | The memory model behind spaced repetition |
 | `lib/scheduler.js` | Which card comes next; recording answers; undo |
-| `lib/dictionary.js` | Looking text up in the reference data: readings, meanings, splitting phrases into words |
-| `lib/breakdown.js` | What characters are made of, which cards share them, the breakdown tree, "why is it built like this?" |
-| `lib/lookup.js` | What the page asks about text that is not a card yet: its breakdown, a drafted card, "why is it built like this?" (dictionary plus Claude) |
-| `lib/notes.js` | Creating and editing cards |
-| `lib/tags.js` | Tags |
+| `lib/dictionary.js` | Looking words up: meanings, which word a form belongs to, articles |
+| `lib/breakdown.js` | How words are built and where they come from; everything the side panel shows |
+| `lib/similar.js` | Lookalikes in your deck, and the mix-ups you actually made |
+| `lib/practice.js` | The Practice queue: patterns, questions, gap sentences |
+| `lib/false-friends.js` | Spanish words that look like a different English word |
+| `lib/lookup.js` | What the page asks about text that is not a card yet, and the story of a word |
+| `lib/notes.js`, `lib/tags.js` | Cards and tags |
 | `lib/starter.js` | The example cards offered to a new user |
-| `lib/stats.js` | Statistics |
-| `lib/suggest.js` | Suggestions, offline and via Claude |
+| `lib/stats.js`, `lib/suggest.js` | Statistics; suggestions |
 | `lib/claude.js` | All communication with the Claude API |
+| `lib/speech.js` | Reading Spanish aloud with the Mac's voice |
+| `lib/wiktionary.js` | Turning a Wiktionary entry into the facts the app keeps (used only by setup) |
 | `server.js` | The list of API routes; serving the pages |
 
 **The page** (runs in the browser; section 10 explains how these fit together)
 
 | File | Read it to understand |
 |---|---|
-| `public/index.html` | The fixed frame: header, navigation, and the empty `<main>` the pages are drawn into |
-| `public/app.js` | The router: which page to show for which address |
-| `public/views/*.js` | One file per page: `review`, `cards`, `note`, `add`, `discover`, `stats`, `settings`, `help` |
-| `public/ui/dom.js` | `h()`, the function every element on screen is built with |
-| `public/ui/api.js` | `api()`, the function every request to the server goes through, and `apiOrNull()` for things that may have been deleted |
-| `public/ui/common.js` | Shared small pieces: messages, Chinese text with pinyin, labels, form helpers |
-| `public/ui/tree.js` | The breakdown tree, with its depth buttons and the + / − under each node |
-| `public/ui/panel.js` | The side panel that opens from the tree: details, adding a card, opening a card |
-| `public/ui/card-form.js` | The form for adding a card, shown by the Add page and by the side panel |
-| `public/ui/card-editor.js` | The memory table and edit form of an existing card, shown by the card's page and by the side panel |
-| `public/ui/tags.js`, `hints.js` | The tag picker; the first-visit hints |
-| `public/style.css` | All styling |
+| `public/index.html`, `public/app.js` | The fixed frame, and the router: which page to show for which address |
+| `public/views/*.js` | One file per page |
+| `public/ui/dom.js`, `api.js` | `h()`, which builds every element; `api()`, which makes every request |
+| `public/ui/common.js` | Shared small pieces, including `es()`, which draws Spanish text with its stress |
+| `public/ui/tree.js`, `panel.js` | The breakdown tree, and the side panel that opens from it |
+| `public/ui/compare.js` | The "easy to mix up" box |
+| `public/ui/speak.js` | Playing sound (the Mac's voice from `lib/speech.js`, else the browser's) |
+| `public/ui/card-form.js`, `card-editor.js` | Adding and editing a card, on a page or in the side panel |
 
-**Logic with no drawing in it** (used by the page and run by the tests; `pinyin.js` is also used by the server)
+**Logic with no drawing in it** (used by the page, the server and the tests)
 
 | File | Read it to understand |
 |---|---|
-| `public/shared/pinyin.js` | Pinyin handling, checking a typed answer, and the "same card" key |
-| `public/shared/review-logic.js` | What a key press means on the Review page, and other decisions with no drawing in them |
-| `public/shared/latest-only.js` | The "latest wins" guard for anything that waits on the server |
-| `public/shared/keys.js` | Which Enter presses mean "save" (not the one that confirms characters on a Chinese keyboard) |
-| `public/shared/tree-depth.js` | How much of a breakdown is open: the depth of the whole tree, and nodes opened or closed by hand |
+| `public/shared/spanish.js` | Syllables, stress, rhyme, checking a typed answer, and the "same card" key |
+| `public/shared/similar.js` | When two words are easy to confuse, and which letters tell them apart |
+| `public/shared/verbs.js` | Regular endings, and sorting verbs into patterns |
+| `public/shared/review-logic.js`, `latest-only.js`, `keys.js`, `tree-depth.js` | Small decisions of the pages |
 
-These live under `public/` because a browser can only load files from that folder; the server and the tests import them from there. Having one copy means the tests exercise the same code the page runs.
+These live under `public/` because a browser can only load files from that folder; the server and the tests import them from there.
 
-**Scripts and tests**
-
-| File | Read it to understand |
-|---|---|
-| `scripts/setup.js` | Building the reference database from downloads |
-| `scripts/import-deck.js` | Importing a flashcard export |
-| `scripts/polish.js` | One-off pinyin correction with Claude |
-| `scripts/sandbox.js` | Running a safe test copy of the app |
-| `test/*.test.js` | Examples of how each piece is expected to behave, one file per area (`scheduler`, `notes`, `server`, …) |
-| `test/helpers.js` | The set-up every test file shares: a throwaway data folder, and Claude switched off |
+**Scripts and tests**: `install.sh` downloads the app and Node.js if needed; `start.command` is the file to double-click; both leave the rest (package, dictionary, opening the browser) to `scripts/launch.js`. `scripts/setup.js` builds the reference database, `scripts/sandbox.js` runs a safe test copy, and `test/*.test.js` has one file per area.
 
 A note on JavaScript modules: `import { x } from './file.js'` pulls a function out of another file, and `export function x` makes it available. That is the only mechanism connecting the files.
 
@@ -107,7 +96,7 @@ You can look inside at any time:
 ```bash
 sqlite3 data/user.db
 sqlite> .tables
-sqlite> SELECT hanzi, pinyin, english FROM notes LIMIT 5;
+sqlite> SELECT spanish, english FROM notes LIMIT 5;
 sqlite> .quit
 ```
 
@@ -116,43 +105,56 @@ sqlite> .quit
 - `data/user.db` holds what you created. It is small and irreplaceable.
 - `data/reference.db` holds dictionary data. It is large and can be rebuilt.
 
-**Why split them.** Rebuilding or upgrading the dictionary can never damage your cards, and backing up means copying one small file. `db.js` opens `user.db` and *attaches* the other file under the name `ref`, so one query can use both (`ref.dict`, `ref.chars`, `ref.hsk`).
+**Why split them.** Rebuilding or upgrading the dictionary can never damage your cards, and backing up means copying one small file. `db.js` opens `user.db` and *attaches* the other file under the name `ref`, so one query can use both (`ref.words`, `ref.roots`, …).
 
 ### Tables in user.db
 
 | Table | One row is | Key columns |
 |---|---|---|
-| `notes` | A phrase you are learning | `hanzi`, `card_key`, `pinyin`, `english`, `notes`, `needs_check` |
+| `notes` | A phrase you are learning | `spanish`, `card_key`, `english`, `notes`, `needs_check` |
 | `cards` | One review direction of a note | `note_id`, `direction`, `state`, `due`, `stability`, `difficulty` |
 | `reviews` | One time you answered a card | `card_id`, `ts`, `rating`, `mode`, `duration_ms`, `prev` |
 | `tags` | A label you invented, such as "colours" | `name` |
 | `note_tags` | One tag on one note | `note_id`, `tag_id` |
-| `suggestions` | A Claude suggestion, or a dismissed word | `hanzi`, `reason`, `status`, `tag` |
+| `suggestions` | A Claude suggestion, or a dismissed word | `spanish`, `reason`, `status`, `tag` |
+| `mixups` | A word you gave in place of another | `note_id`, `word`, `count` |
+| `drills` | One grammar pattern you have practised | `key`, `state`, `due`, `stability` |
 | `ai_cache` | A stored Claude answer | `key`, `response` |
 | `settings` | One setting | `key`, `value` |
 
-**Why notes and cards are separate.** A phrase has one set of facts (characters, pinyin, meaning) but two things to remember: reading it (中 → EN) and producing it (EN → 中). You forget these at different rates, so each gets its own schedule. Editing the note fixes both cards at once. This is the same model Anki uses.
+**Why notes and cards are separate.** A phrase has one set of facts but two things to remember: understanding it (ES → EN) and producing it (EN → ES). You forget these at different rates, so each gets its own schedule. Editing the note fixes both cards at once. This is the same model Anki uses.
 
 **Why tags need two tables.** A note can have several tags, and a tag can be on many notes. A single `tag` column on `notes` could hold only one, and a comma-separated list in that column would be awkward to search and rename. The standard answer is a third table with one row per pairing: `note_tags` says "note 12 has tag 3". Finding a tag's cards, or a card's tags, is then one lookup in that table. Renaming a tag changes one row in `tags` and every card follows. The code is in `lib/tags.js`.
 
 **Tags and review.** Choosing a tag on the Review page only filters which cards the queue offers (the `SCOPE` condition in `lib/scheduler.js`). Progress lives on the card, never on the tag, so a card with two tags has one schedule and is done for both once reviewed. The daily limit of new cards is likewise counted across the whole deck.
 
-**Tags elsewhere.** Stats has a "By tag" table (`stats()` in `lib/stats.js` joins `note_tags` to `cards` and `reviews`). On Discover, Claude can be asked for ideas to grow one tag: the tag's name and cards are sent along with the deck, each idea is stored with that tag name in `suggestions.tag`, and adding the idea gives the new card the tag. The offline suggestions do not use tags, because the dictionary knows which characters a word shares with yours but not what topic it belongs to.
+**Tags elsewhere.** Stats has a "By tag" table (`stats()` in `lib/stats.js` joins `note_tags` to `cards` and `reviews`). On Discover, Claude can be asked for ideas to grow one tag: the tag's name and cards are sent along with the deck, each idea is stored with that tag name in `suggestions.tag`, and adding the idea gives the new card the tag. The offline suggestions do not use tags, because the dictionary knows which words are relatives of yours but not what topic they belong to.
 
 **Upgrading an existing database.** `USER_SCHEMA` in `lib/db.js` describes the newest shape of every table, and `CREATE TABLE IF NOT EXISTS` builds it for a brand-new file. It does nothing to a table that already exists, so a change to an existing table is also written as a numbered step in the `MIGRATIONS` list. Every SQLite file has one spare integer called `user_version`; the app stores in it how many steps that file has had. A brand-new file is marked as fully up to date straight away; an existing file runs only the steps it is missing, when the app starts. To change the schema: edit `USER_SCHEMA`, then append one function to `MIGRATIONS`. Never edit or reorder old steps, because existing files have already run them.
 
-**What counts as the same card.** Two cards are the same when their Chinese characters match, ignoring punctuation and spaces, so 你好 and 你好！ cannot both exist. Each note stores those characters in a second column, `card_key`, which has a `UNIQUE` index. An index is a sorted lookup table the database keeps beside the real one: it makes "is there a note with this key?" instant however big the deck is, and `UNIQUE` makes the database itself refuse a second note with the same key. So the rule holds even if some future code forgets to check. `createNote` and `updateNote` in `lib/notes.js` look the key up first so they can give a friendly message, and the Add page, suggestions and statistics compare the same way (`cardKey()`).
+**What counts as the same card.** Two cards are the same when their words match, ignoring capitals and punctuation, so "hola" and "¡Hola!" cannot both exist. Accents and articles count: *si* and *sí*, *el cura* and *la cura* are different cards. Each note stores those words in a second column, `card_key`, which has a `UNIQUE` index. An index is a sorted lookup table the database keeps beside the real one: it makes "is there a note with this key?" instant however big the deck is, and `UNIQUE` makes the database itself refuse a second note with the same key. So the rule holds even if some future code forgets to check. `createNote` and `updateNote` in `lib/notes.js` look the key up first so they can give a friendly message, and the Add page, suggestions and statistics compare the same way (`cardKey()`).
 
 **Why a review log.** `reviews` is never needed to schedule the next review; `cards` already has the current state. It exists so statistics can be computed, so undo is possible (`prev` stores the card as it was before the answer), and so the scheduler's parameters could one day be tuned to your own memory.
 
-**What is not stored.** There is no table of characters you know and no table of radical counts. Those are computed from `notes` each time (see section 6). With a few hundred cards this takes milliseconds, and stored copies could drift out of sync with the notes.
+**What is not stored.** There is no table of words you know or of where they come from. Those are computed from `notes` each time (see section 6). With a few hundred cards this takes milliseconds, and stored copies could drift out of sync with the notes.
+
+### Tables in reference.db
+
+| Table | One row is |
+|---|---|
+| `words` | A dictionary entry: part of speech, gender, meanings, etymology, how common it is |
+| `forms` | An inflected form and its dictionary word: *casando* → *casar*, "gerund" |
+| `roots` | An older word a Spanish word comes from: *mano* ← Latin *manus* |
+| `links` | Two related Spanish words: *cansar*, *descansar* |
+| `conj` | A verb's full conjugation |
+| `examples` | A sentence with its translation |
 
 ### Reading the SQL
 
 Queries look like this one, simplified from `nextCard()` in `scheduler.js`:
 
 ```sql
-SELECT c.*, n.hanzi, n.pinyin, n.english
+SELECT c.*, n.spanish, n.english
 FROM cards c JOIN notes n ON n.id = c.note_id
 WHERE c.state = 2 AND c.due <= :now
 ORDER BY c.due LIMIT 1
@@ -200,94 +202,73 @@ New cards first pass through short **learning steps** (1, 5, 10 minutes) so you 
 Two details worth knowing:
 
 - The study day starts at 04:00, so a late-night session counts for the day you started it.
-- A new card is held back if the other direction of the same note was studied today. Otherwise seeing 中 → EN would give away EN → 中 a minute later.
+- A new card is held back if the other direction of the same note was studied today. Otherwise seeing ES → EN would give away EN → ES a minute later.
+- A new card is also held back for the day if it looks like a word you met for the first time today. Learning *hambre* and *hombre* together is what makes people confuse them. SQL cannot judge likeness, so `db.js` teaches SQLite a function, `lookalike(a, b)`, that calls ours.
 
-## 5. Text: pinyin, words and the breakdown tree (`lib/dictionary.js`, `lib/breakdown.js`)
+## 5. Words: stress, origins and lookalikes
 
-### Pinyin format
+### Syllables and stress (`public/shared/spanish.js`)
 
-Pinyin is stored as one syllable per Chinese character, separated by spaces: `wǒ tóng yì`. This simple rule is what lets the interface line each syllable up above its character and colour both by tone. Latin letters and punctuation in a phrase are skipped.
+Spanish spelling says exactly where a word is stressed, so no dictionary is needed. `syllables()` groups the vowels (two strong vowels split, *le-er*; a weak one joins its neighbour, *bue-no*, unless it carries an accent, *pa-ís*), then shares out the consonants between them. `stress()` applies the school rule: a written accent marks the syllable; otherwise words ending in a vowel, n or s stress the second-to-last, and the rest the last.
 
-### Splitting a phrase into words
+Compared with the hyphenations and pronunciations in Wiktionary, the syllables agree for over 99% of about 155,000 words, and the stress for 99.8%. The rest are almost all English loanwords such as *software*.
 
-Chinese has no spaces, so `segment()` finds words by **longest match**: at each position it tries the longest dictionary word starting there, then shorter ones, down to a single character.
+Stress is shown on the question side of a card too. It gives nothing away, because the spelling already contains it.
 
-This is simple and usually right, but it can take a character that belongs to the next word. `说中文` would split as `说中 | 文`. One extra rule handles the common case: a rare two-character match is rejected when its second character starts a common word (`中文`).
+### Origins (`lib/wiktionary.js`, `lib/breakdown.js`)
 
-### Choosing a reading
+Everything the app says about where a word comes from is Wiktionary's text, cleaned up and linked. Setup also reads the links inside that text to fill the `roots` table, and words that share a root are shown together. That is all it takes for *miércoles* to lead to *lunes* and *viernes*: each comes from a phrase with Latin *dies*.
 
-Many characters have several readings (得 is `de`, `dé` or `děi`). Offline, the app uses the dictionary's reading for the word, a short table of preferred readings for characters standing alone, mostly grammar particles (`PREFERRED_READING`), and otherwise the most common reading of the character. This is a guess. Claude does better because it reads the whole phrase, which is why the Add page offers "Draft with Claude" and why `scripts/polish.js` was run once over your imported deck.
+Two traps are handled on purpose, because the app should not teach anything false:
+
+- **Languages named for comparison.** "Compare Portuguese *mão*" does not mean the word is Portuguese. A word after "compare" or "cognate with" is not counted as an ancestor, until that sentence or bracket ends.
+- **Topics posing as families.** Wiktionary's "related" lists mix *cansar, cansancio* with *noche, tarde*. Only words that visibly share a stem are kept (`kin()`).
+
+With Claude set up, `tellStory()` retells the entry in a few sentences. It is given the recorded etymologies and told to add no history of its own. The panel keeps the source under the story, so it can be checked. A word with no recorded origin gets no story.
+
+### Lookalikes (`public/shared/similar.js`, `lib/similar.js`)
+
+`likeness()` compares two words: only an accent apart, the same letters in another order, one letter apart, or the same rhythm and rhyme. Rhymes on common endings (-ar, -ado, -ción) are ignored. Forms of one word (*hermano*, *hermana*) are not lookalikes.
+
+Only words in your deck are compared, and Review shows only those you have already studied: a lookalike you have never met cannot confuse you, and showing it would plant the confusion.
+
+When a typed answer is wrong, `recordMixup()` checks whether it was another word. If so the pair is stored, and from then on each card shows the other, even if they look nothing alike.
 
 ### The breakdown tree
 
-`breakdown(text)` returns a tree of plain objects:
+`breakdown(text)` returns a tree of plain objects: phrase → words → the dictionary word a form belongs to → prefix, base, ending. `seen` says how many of your cards contain a word in any form, which drives the solid or dashed outline. The server always sends the whole tree; how much is open is decided in the browser by `public/shared/tree-depth.js`.
 
-```
-phrase ─▶ words ─▶ characters ─▶ components ─▶ smaller components
-```
+## 6. Practice and statistics
 
-The component data comes from Make Me a Hanzi, where each character has a decomposition such as `好 = ⿰女子`. The `⿰` symbols describe layout (left-right, top-bottom); `componentsOf()` drops them and keeps the parts.
+### Practice (`lib/practice.js`, `public/shared/verbs.js`)
 
-Each node carries:
+What is scheduled is a **pattern**, such as "present: e → ie", not a verb form. It has the same memory numbers as a card, and each time it comes due it is asked with a different verb and person. Spanish has hundreds of thousands of verb forms but only a few dozen patterns, so this keeps the workload small and tests the rule, not one memorised answer.
 
-- `seen`: how many of your notes contain it. This drives the solid versus dashed outline.
-- `inChars`: for a component, how many characters in your deck contain it.
-- `role`: `radical`, `meaning` or `sound`, when the data says so. Most characters are a meaning part plus a sound part, and seeing that is the main payoff of breaking them down.
+The forms always come from the dictionary. `patternOf()` only sorts them, by comparing the real forms with what a regular verb would have. Spelling changes that keep the sound (*busqué*, *cojo*) are their own pattern and are not called irregular.
 
-### "Why it is built this way"
+Verbs come from your deck first, then from the most common ones. When an example sentence uses the form, the question is that sentence with a gap. *ser/estar* and *por/para* use only sentences containing exactly one of the two.
 
-The side panel shows a reminder sentence for any character or word. It has two sources:
+### Statistics (`lib/stats.js`)
 
-- `offlineWhy()` builds a short sentence from the reference data alone: the recorded origin hint, or "X gives the meaning; Y gives the sound". It appears instantly and works offline.
-- `explainWhy()` in `lib/claude.js` sends the same facts (`whyFacts()`) to Claude and gets a fuller sentence, which replaces the short one a moment later. The answer is cached, so each character is asked about once.
-
-Claude is given the recorded etymology and told to keep history and memory tricks apart: when a part is only there for its sound, or the real origin is obscure, it has to say so. Without that instruction a model will happily invent a plausible story for every character.
-
-**Why components stop where they do.** Decomposing all the way down ends in single strokes (二 into 一 and 一), which teaches nothing. A component is opened further only if one of its own parts is itself a compound.
-
-### How much of the tree is showing
-
-A long phrase makes a tree too big to take in, so the page does not have to draw all of it. The server always sends the whole tree; what is open is decided in the browser, by the small functions in `public/shared/tree-depth.js`:
-
-- The **breakdown depth** setting (`words`, `chars` or `parts`) says how far a tree opens at first.
-- Three buttons above each tree change the depth of the whole tree.
-- A small + or − under any node opens or closes just that node, one layer at a time.
-
-A drawn tree remembers its depth and the nodes you changed by hand in a small object (`newTreeState()`). Nodes are remembered by position ("second child of the first word"), not by object, so the memory survives the tree being fetched again, for instance after you add a card from the side panel. Review keeps one such object per card on screen; the card's page and the Add page keep one too.
-
-**Why the tree is computed and not stored.** `deckIndex()` scans all notes once and builds lookup tables (character → notes, component → characters). Adding or deleting a card needs no bookkeeping: the next request simply sees the new deck.
-
-## 6. Statistics (`lib/stats.js`)
-
-Every number on the Stats page is derived on request:
-
-- **Characters, radicals, components** come from walking the notes and their decompositions.
-- **Activity, recall rate, time per card** come from the `reviews` log.
-- **Forecast** counts cards by their `due` date.
-
-The difference between the "Radicals" and "All components" tabs: a character has exactly one official radical (the one dictionaries file it under), but may contain several components at several depths.
+Every number on the Stats page is computed on request from the notes and the `reviews` log. Nothing is stored, so it cannot drift out of date.
 
 ## 7. Suggestions (`lib/suggest.js`)
 
-Both kinds of suggestion follow one principle: a good next word is useful and close to what you already know, ideally with exactly one new character.
+**Offline.** First relatives of words you have (from `links` and `roots`), at most two per word, the most common first; then the most frequent words of Spanish you do not have. Anything that looks like a word you are still learning is left out until you know it.
 
-**Offline.** For every word in the HSK list, count how many of its characters are in your deck. Keep words with at most one unknown character, rank by how common the word is, and limit how many hang off the same known character so the list stays varied. Words already inside one of your phrases are skipped.
-
-**Claude.** The server sends your deck (characters and meanings only) and asks for opposites, missing members of sets, same-topic words, and register variants, each tied to a specific card with a one-line reason. The reply is then checked by code: duplicates are dropped, pinyin that is empty or has the wrong syllable count is replaced from the dictionary (`pinyinFits()`), and new characters are counted the same way as offline.
-
-**Why both.** The dictionary knows which characters words share but not that 早安 is the counterpart of 晚安. Claude knows that, but needs a network and credits. The offline list is always there.
+**Claude.** The server sends your deck (Spanish and English only) and asks for opposites, missing members of sets, words for the same conversation, and short sentences that show a useful structure. The reply is checked by code: words you have or were already offered are dropped.
 
 ## 8. Claude (`lib/claude.js`)
 
-All API use is in this one file, behind four functions: `draftCard`, `polishPinyin`, `suggestWords`, `explainWhy`.
+All API use is in this one file, behind three functions: `draftCard`, `suggestWords`, `tellStory`.
 
 Design rules it follows:
 
 - **Optional.** Every function returns `{ ok: true, data }` or `{ ok: false, reason }` and never throws for expected problems (no key, no credits, offline). Callers fall back to the dictionary.
 - **Structured output.** Each request includes a JSON schema, so the reply is guaranteed to be parseable data with the expected fields, not free text.
 - **Cached.** Answers are stored in `ai_cache`, keyed by a hash of the question. Asking for the same phrase twice costs nothing. Suggestions are not cached, because asking again should produce new ideas.
-- **The key stays on the server.** The browser never sees it. It is read from `.env`, which git ignores.
-- **It can be switched off for one run.** Starting the app with `MANDARIN_NO_AI=1` makes it behave as if there were no key, whatever `.env` holds. The tests always run this way, and the sandbox can (`--no-ai`), so trying things out cannot spend credits. Answers already stored in `ai_cache` are still shown.
+- **The key stays on the server.** Settings sends a pasted key to the server once (`PUT /api/key`); the server writes it to `.env`, which git ignores and only your user account can read, and uses it at once. It is never sent back: the page only learns its last four characters. The sandbox refuses to change it, because it shares the real `.env`.
+- **It can be switched off for one run.** Starting the app with `SPANISH_NO_AI=1` makes it behave as if there were no key, whatever `.env` holds. The tests always run this way, and the sandbox can (`--no-ai`), so trying things out cannot spend credits. Answers already stored in `ai_cache` are still shown.
 
 The model is a setting (`model` in `lib/db.js`, default `claude-opus-5-5`).
 
@@ -295,9 +276,9 @@ The model is a setting (`model` in `lib/db.js`, default `claude-opus-5-5`).
 
 The `routes` array is the table of contents of the backend: each entry is a method, a path and a function. Reading that array top to bottom tells you everything the app can do.
 
-Most routes are one line that calls a function in `lib/`. That is deliberate: a route says *what* is offered, and the decisions (for example, whether to keep Claude's pinyin or the dictionary's, in `lib/lookup.js`) live where the tests can call them without starting a server.
+Most routes are one line that calls a function in `lib/`. That is deliberate: a route says *what* is offered, and the decisions (for example, what to show when Claude does not answer, in `lib/lookup.js`) live where the tests can call them without starting a server.
 
-Below the list, `handle()` is the plumbing every request goes through: work out the path, check the request comes from the app's own page, find the matching route, read the body as JSON, call the route's function, and send back what it returns as JSON.
+Below the list, `handle()` is the plumbing every request goes through: work out the path, check the request comes from the app's own page, find the matching route, read the body as JSON, call the route's function, and send back what it returns as JSON. The one exception is `/api/speech`, which returns a sound: `lib/speech.js` has the Mac's `say` command read the text, because browsers do not all offer the same voices. That takes about a second, so Review and Practice ask for it (`prepare()` in `public/ui/speak.js`) as soon as a card appears.
 
 **How errors travel.** Code anywhere in `lib/` refuses a request by throwing `httpError(status, message)` from `lib/errors.js`, for example `httpError(409, 'That card already exists.')`. `handle()` catches it and sends that status and message to the page. The status says whose fault it is:
 
@@ -370,14 +351,14 @@ Everything a view does outside its own page goes through `ctx`. That is what sto
 
 ### The side panel, and not leaving the page you are on
 
-Clicking anything in a breakdown tree opens the side panel (`ui/panel.js`) over the right edge of the page. It can show three things: details of a character or word, the form to add a card, and one of your cards with its edit form. Adding and editing happen there so that the page behind is left exactly as it was. In a review that means the card stays flipped with its breakdown open; you only leave Review by clicking a link in the navigation yourself.
+Clicking anything in a breakdown tree opens the side panel (`ui/panel.js`) over the right edge of the page. It can show three things: details of a word, the form to add a card, and one of your cards with its edit form. Adding and editing happen there so that the page behind is left exactly as it was. In a review that means the card stays flipped with its breakdown open; you only leave Review by clicking a link in the navigation yourself.
 
 Two pieces make this work without duplicating code:
 
 - **One form, two places.** `cardForm()` in `ui/card-form.js` is the add form; the Add page shows it, and so does the panel. `cardEditor()` in `ui/card-editor.js` is the edit form; the card's own page shows it, and so does the panel. A change to either appears in both places.
 - **Telling the page behind.** After a card is added, edited or deleted, the form calls `deckChanged()`. The page on screen hears that through `ctx.onDeckChanged()` and brings itself up to date: Review refreshes its counts and the text of the card on screen, the card's page redraws if its own card changed, the Add page refreshes its breakdown. What Review does in each case (keep the card, load the next one, or ignore an answer that arrived too late) is decided by `deckChangeAction()` in `shared/review-logic.js`, which has a test.
 
-Keys pressed inside the panel never reach the page behind it, so typing "3" in a form cannot grade the card. Enter saves a form, except the Enter that confirms characters on a Chinese keyboard (`isSubmitEnter()` in `shared/keys.js`).
+Keys pressed inside the panel never reach the page behind it, so typing "3" in a form cannot grade the card. Enter saves a form, except one that belongs to the keyboard, such as confirming a composed character (`isSubmitEnter()` in `shared/keys.js`).
 
 ### When something fails
 
@@ -396,7 +377,9 @@ All styling is in `public/style.css`: the page code only names classes. The one 
 | Change a keyboard shortcut | `reviewKeyAction()` in `public/shared/review-logic.js`, and the Help page |
 | Change learning steps or intervals | `STEPS` and `schedule()` in `lib/fsrs.js` |
 | Change the order cards appear | `nextCard()` in `lib/scheduler.js` |
-| Fix a wrong reading for a character on its own | `PREFERRED_READING` in `lib/dictionary.js` |
+| Add a false friend | `lib/false-friends.js` |
+| Change when two words count as lookalikes | `likeness()` in `public/shared/similar.js` |
+| Change which verb patterns exist | `PATTERNS` and `patternOf()` in `public/shared/verbs.js` |
 | Change what Claude is asked | The `system` texts in `lib/claude.js` |
 | Change how offline suggestions are ranked | `offlineSuggestions()` in `lib/suggest.js` |
 | Change the example cards for new users | `STARTER` in `lib/starter.js` |
@@ -411,7 +394,7 @@ When you fix a bug, add a test that fails without the fix. Put it in the file fo
 
 ### Trying changes safely: the sandbox
 
-`npm run sandbox` starts a second copy of the app at <http://localhost:4748> that keeps its cards in `data/sandbox/` instead of `data/user.db`. Use it to try a new feature, or to see the app as a new user would, without risking your real deck. It can run at the same time as the real app.
+`npm run sandbox` starts a second copy of the app at <http://localhost:4758> that keeps its cards in `data/sandbox/` instead of `data/user.db`. Use it to try a new feature, or to see the app as a new user would, without risking your real deck. It can run at the same time as the real app.
 
 | Command | What you get |
 |---|---|
@@ -420,15 +403,27 @@ When you fix a bug, add a test that fails without the fix. Put it in the file fo
 | `npm run sandbox -- --copy` | A fresh copy of your real deck to experiment on. |
 | `npm run sandbox -- --no-ai` | Claude switched off for this run. Without it the sandbox uses your real key, and so your real credits. Can be combined with the others. |
 
-How it works: `lib/db.js` decides where the data lives from an environment variable, `MANDARIN_DATA_DIR`. [scripts/sandbox.js](../scripts/sandbox.js) sets that variable to `data/sandbox`, picks another port, and then starts the ordinary server. The same code runs; only the data folder differs. The page shows a "sandbox" label next to the title so you can tell the two apart. Page hints are remembered separately as well, because the browser stores them per address and the port is part of the address.
+How it works: `lib/db.js` decides where the data lives from an environment variable, `SPANISH_DATA_DIR`. [scripts/sandbox.js](../scripts/sandbox.js) sets that variable to `data/sandbox`, picks another port, and then starts the ordinary server. The same code runs; only the data folder differs. The page shows a "sandbox" label next to the title so you can tell the two apart. Page hints are remembered separately as well, because the browser stores them per address and the port is part of the address.
 
 ## 12. Debugging
 
 - **Server errors** print in the terminal where `npm start` is running.
 - **Browser errors** show in Safari under Develop → Show JavaScript Console (enable the Develop menu in Safari's Advanced settings).
-- **See what the server returns** by opening an API address directly, for example <http://localhost:4747/api/stats>.
+- **See what the server returns** by opening an API address directly, for example <http://localhost:4757/api/stats>.
 - **Inspect the data** with `sqlite3 data/user.db`.
 - **Check you broke nothing** with `npm test`. The tests run against a temporary copy and never touch your cards, and Claude is switched off for them, so they cost nothing.
 - **A message popped up at the bottom of the page**: that is a request the server refused or could not complete. The same message, with more detail, is in the browser console; if the terminal also printed an error, it is a bug on the server side.
 - **Find which file draws something** by its text: search the `public/` folder for the words you see on screen.
 - **After editing server code**, stop and restart `npm start`. Changes to files in `public/` only need a page reload.
+
+## 13. Bringing over changes from Mandarinmaxxing
+
+This repository started as a clone of Mandarinmaxxing and shares its history. That project is set up as a git remote called `mandarin`, for reading only:
+
+```bash
+git fetch mandarin
+git log --oneline main..mandarin/main      # what is new there
+git cherry-pick -n <commit>                # try one change here
+```
+
+Changes to the parts both apps share (`fsrs.js`, `scheduler.js`, `tags.js`, `errors.js`, the router, `dom.js`, `api.js`) should apply almost cleanly. Changes to language code will not, and need doing by hand.

@@ -1,5 +1,5 @@
 // The whole backend: a small HTTP server that serves the pages in public/ and a JSON API under /api.
-// Run with `npm start`, then open http://localhost:4747
+// Run with `npm start`, then open http://localhost:4757
 // Reading order: the route table (what the API offers), then handle() (how a request finds its route).
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -7,11 +7,14 @@ import path from 'node:path';
 import { openDb, getSettings, setSettings, ROOT } from './lib/db.js';
 import { createNote, updateNote, deleteNote, getNote, listNotes } from './lib/notes.js';
 import { nextCard, answer, undo, counts, nextDue } from './lib/scheduler.js';
-import { breakdown, charDetail } from './lib/breakdown.js';
-import { describe, draft, why } from './lib/lookup.js';
+import { breakdown, wordDetail } from './lib/breakdown.js';
+import { describe, draft, story } from './lib/lookup.js';
+import { lookalikes, recordMixup } from './lib/similar.js';
+import { nextDrill, answerDrill } from './lib/practice.js';
 import { stats } from './lib/stats.js';
 import { offlineSuggestions, storedSuggestions, claudeSuggestions, dismissSuggestion } from './lib/suggest.js';
-import { aiConfigured } from './lib/claude.js';
+import { aiConfigured, keyHint, setApiKey } from './lib/claude.js';
+import { speech } from './lib/speech.js';
 import { addStarterDeck, STARTER } from './lib/starter.js';
 import { listTags, renameTag, deleteTag } from './lib/tags.js';
 import { httpError } from './lib/errors.js';
@@ -36,24 +39,30 @@ function reviewScope(query) {
 }
 const reviewNumbers = (now, tag) => ({ counts: counts(now, db, tag), nextDue: nextDue(db, tag) });
 
-// Each route: [METHOD, /path/with/:params, handler({ params, query, body }) -> JSON-able value]
+// Each route: [METHOD, /path/with/:params, handler({ params, query, body }) -> JSON-able value, or a Buffer holding a sound]
 const routes = [
   ['GET', '/api/state', () => ({
     counts: counts(),
     nextDue: nextDue(),
     settings: getSettings(),
     ai: aiConfigured(),
+    keyHint: keyHint(),
     notes: db.prepare('SELECT COUNT(*) n FROM notes').get().n,
     starterCount: STARTER.length,
-    sandbox: Boolean(process.env.MANDARIN_SANDBOX),
+    sandbox: Boolean(process.env.SPANISH_SANDBOX),
   })],
   ['PUT', '/api/settings', ({ body }) => setSettings(body)],
+  // The API key is written to .env and never sent back: the page only learns whether there is one and how it ends.
+  ['PUT', '/api/key', ({ body }) => { setApiKey(body?.key); return { ai: aiConfigured(), keyHint: keyHint() }; }],
 
   // ?tag=<id> narrows the review to one tag; an unknown tag falls back to all cards
   ['GET', '/api/review/next', ({ query }) => {
     const now = Date.now();
     const { tag, tags } = reviewScope(query);
-    return { card: nextCard(now, db, tag), ...reviewNumbers(now, tag), tag, tags };
+    const card = nextCard(now, db, tag);
+    // words you already know that this one is easily taken for; the page shows them with the answer
+    if (card) card.lookalikes = lookalikes(card.spanish, { noteId: card.note_id, studiedOnly: true });
+    return { card, ...reviewNumbers(now, tag), tag, tags };
   }],
   // The numbers around the card without the card: for refreshing the page while a card is on screen.
   ['GET', '/api/review/counts', ({ query }) => {
@@ -68,6 +77,10 @@ const routes = [
     });
     return { ok: true };
   }],
+  // a wrong typed answer: was it another word you know? Then the pair is remembered (lib/similar.js)
+  ['POST', '/api/review/mixup', ({ body }) => ({
+    mixup: recordMixup(id(body.noteId), body.typed, body.direction === 'es2en' ? 'es2en' : 'en2es'),
+  })],
   ['POST', '/api/review/undo', () => ({ cardId: undo() })],
 
   ['GET', '/api/notes', ({ query }) => listNotes(query.get('q') || '', query.get('tag') ? id(query.get('tag')) : null)],
@@ -75,7 +88,7 @@ const routes = [
   ['GET', '/api/notes/:id', ({ params }) => {
     const note = getNote(id(params.id));
     if (!note) throw httpError(404, 'No such card.');
-    return { note, tree: breakdown(note.hanzi) };
+    return { note, tree: breakdown(note.spanish), lookalikes: lookalikes(note.spanish, { noteId: note.id }) };
   }],
   ['PUT', '/api/notes/:id', ({ params, body }) => updateNote(id(params.id), body)],
   ['DELETE', '/api/notes/:id', ({ params }) => {
@@ -92,11 +105,21 @@ const routes = [
   }],
 
   ['GET', '/api/breakdown', ({ query }) => describe(query.get('text'))],
-  ['GET', '/api/char/:ch', ({ params }) => charDetail(params.ch)],
-  ['GET', '/api/why', ({ query }) => why(query.get('text'))],
-  ['POST', '/api/draft', ({ body }) => draft(body.hanzi, { ai: body.ai !== false })],
+  ['GET', '/api/word/:word', ({ params }) => wordDetail(params.word)],
+  ['GET', '/api/story', ({ query }) => story(query.get('text'))],
+  ['POST', '/api/draft', ({ body }) => draft(body.spanish, { ai: body.ai !== false })],
+
+  // ?free=1 keeps practising when nothing is due
+  ['GET', '/api/practice/next', ({ query }) => nextDrill({ free: query.get('free') === '1' })],
+  ['POST', '/api/practice/answer', ({ body }) => {
+    answerDrill(body.key, body.rating, { expectReps: Number.isInteger(body.reps) ? body.reps : null });
+    return { ok: true };
+  }],
 
   ['GET', '/api/stats', () => stats()],
+
+  // The page falls back to the browser's voice when this answers with an error (see public/ui/speak.js)
+  ['GET', '/api/speech', ({ query }) => speech(query.get('text'), { accent: query.get('accent'), slow: Boolean(query.get('slow')) })],
 
   ['GET', '/api/suggestions', () => ({ claude: storedSuggestions(), offline: offlineSuggestions(), ai: aiConfigured() })],
   ['POST', '/api/suggestions/generate', async ({ body }) => claudeSuggestions({
@@ -104,7 +127,7 @@ const routes = [
     tagId: body.tagId ? id(body.tagId) : null,
   })],
   ['POST', '/api/suggestions/dismiss', ({ body }) => {
-    dismissSuggestion(body.hanzi);
+    dismissSuggestion(body.spanish);
     return { ok: true };
   }],
 ];
@@ -140,7 +163,7 @@ async function readBody(req) {
   return data;
 }
 
-/** decodeURIComponent throws on a stray % (as in "/api/char/%"); report that as a bad request. */
+/** decodeURIComponent throws on a stray % (as in "/api/word/%"); report that as a bad request. */
 function decodePath(pathname) {
   try { return decodeURIComponent(pathname); } catch { throw httpError(400, 'malformed URL'); }
 }
@@ -184,7 +207,8 @@ async function handle(req, res) {
         const m = r.method === req.method && r.regex.exec(pathname);
         if (!m) continue;
         const body = req.method === 'GET' ? {} : await readBody(req);
-        return send(200, await r.handler({ params: m.groups || {}, query: url.searchParams, body }));
+        const result = await r.handler({ params: m.groups || {}, query: url.searchParams, body });
+        return Buffer.isBuffer(result) ? send(200, result, 'audio/wav') : send(200, result);
       }
       throw httpError(404, 'not found');
     }
@@ -203,13 +227,13 @@ async function handle(req, res) {
 }
 
 /** Starts the server. Port 0 asks the system for any free port (used by the tests). */
-export function start(port = Number(process.env.PORT) || 4747) {
+export function start(port = Number(process.env.PORT) || 4757) {
   const server = http.createServer(handle);
   // 127.0.0.1 = reachable from this computer only.
-  return new Promise((resolve) => server.listen(port, '127.0.0.1', () => {
-    console.log(`Mandarinmaxxing → http://localhost:${server.address().port}`);
-    // Without the dictionary the app still runs, but cannot fill in pinyin, breakdowns or suggestions.
-    if (!db.prepare('SELECT 1 FROM ref.dict LIMIT 1').get()) {
+  return new Promise((resolve, reject) => server.once('error', reject).listen(port, '127.0.0.1', () => {
+    console.log(`Spanishmaxxing → http://localhost:${server.address().port}`);
+    // Without the dictionary the app still runs, but cannot fill in translations, origins or suggestions.
+    if (!db.prepare('SELECT 1 FROM ref.words LIMIT 1').get()) {
       console.warn('\n⚠  The dictionary is empty. Stop the app (Ctrl+C), run `npm run setup`, then `npm start` again.\n');
     }
     resolve(server);

@@ -1,0 +1,139 @@
+// What the app knows about a word: dictionary, origins, lookalikes in your deck, and the Practice queue.
+// Run all tests with: npm test
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DAY, withNotes, quietDay } from './helpers.js'; // first: it points the app at a throwaway data folder
+import { lookupWord, withArticle, autoEnglish } from '../lib/dictionary.js';
+import { partsOf, sameOrigin, familyOf, wordDetail, storyFacts } from '../lib/breakdown.js';
+import { lookalikes, recordMixup } from '../lib/similar.js';
+import { story, describe, draft } from '../lib/lookup.js';
+import { nextDrill, answerDrill } from '../lib/practice.js';
+import { cleanEtymology, kin, parseEntry } from '../lib/wiktionary.js';
+import { openDb, setSettings } from '../lib/db.js';
+
+test('the dictionary finds forms, articles and the right reading', () => {
+  assert.equal(lookupWord('casando').lemma, 'casar');
+  assert.equal(lookupWord('Tengo').lemma, 'tener');
+  assert.equal(lookupWord('para').gloss.startsWith('for'), true, 'the everyday word, not a noun');
+  assert.equal(lookupWord('xyzzy'), null);
+  assert.deepEqual(['gato', 'mano', 'agua', 'problema', 'hablar', 'xyzzy'].map(withArticle), ['el gato', 'la mano', 'el agua', 'el problema', '', '']);
+  assert.match(autoEnglish('la mañana').english, /morning/);
+  assert.match(autoEnglish('mañana').english, /tomorrow/);
+});
+
+test('origins: the days of the week belong together, families are real relatives', () => {
+  const days = sameOrigin('miércoles').flatMap((g) => g.words.map((w) => w.word));
+  for (const day of ['lunes', 'martes', 'jueves', 'viernes']) assert.ok(days.includes(day), day);
+  const family = (w) => familyOf(w).map((x) => x.word);
+  assert.ok(family('cansar').includes('descansar'));
+  assert.ok(!family('noche').includes('tarde'), 'a word on the same topic is not a relative');
+  assert.ok(!family('hambre').includes('hombre'));
+  assert.ok(!family('estar').includes('haber'));
+  assert.deepEqual(partsOf('incansable').map((p) => p.text), ['in-', 'cansable']);
+  assert.deepEqual(partsOf('para'), []);
+  assert.equal(kin('cansar', 'descansar') && !kin('hablar', 'decir'), true);
+  assert.equal(wordDetail('embarazada').falseFriend.looksLike, 'embarrassed');
+});
+
+test('languages named only for comparison are not where a word comes from', () => {
+  const langs = (w) => openDb().prepare("SELECT DISTINCT lang FROM ref.roots WHERE word = ? AND lang != 'English cousin' ORDER BY lang").all(w).map((r) => r.lang);
+  assert.deepEqual(langs('estar'), ['Latin']);
+  assert.deepEqual(langs('canción'), ['Latin']);
+  assert.deepEqual(langs('español'), ['Latin', 'Old Occitan']);
+  assert.ok(langs('almohada').includes('Andalusian Arabic'));
+  assert.match(autoEnglish('casando').english, /\(gerund of casar\)$/);
+});
+
+test('reading a Wiktionary entry', () => {
+  assert.equal(cleanEtymology('Etymology tree\nLatin manus\nSpanish mano\nInherited from Latin manus.', 'mano'), 'Inherited from Latin manus.');
+  const e = parseEntry({ word: 'casando', pos: 'verb', senses: [{ glosses: ['gerund of casar'], form_of: [{ word: 'casar' }] }] });
+  assert.deepEqual([e.senses, e.forms], [[], [{ form: 'casando', lemma: 'casar', how: 'gerund' }]]);
+  const stray = parseEntry({ word: 'x', pos: 'noun', senses: [{ glosses: ['y'] }], etymology_text: 'From Latin z%.', etymology_links: [['z%', 'z%#Latin']] });
+  assert.equal(stray.senses.length, 1, 'a stray % in a link is not a crash');
+});
+
+test('a story is only told from a recorded origin, and always comes with its source', async () => {
+  const told = await story('el miércoles', { ask: async (facts) => {
+    assert.match(facts.etymology, /Mercur/);
+    assert.ok(facts.relatives.some((r) => r.word === 'martes' && r.etymology));
+    return { ok: true, data: { story: ' The day of Mercury. ' } };
+  } });
+  assert.deepEqual([told.story, told.source], ['The day of Mercury.', 'claude']);
+  assert.match(told.origin.url, /^https:\/\/en\.wiktionary\.org\/wiki\/mi%C3%A9rcoles#Spanish$/);
+  const offline = await story('miércoles', { ask: async () => ({ ok: false, reason: 'offline' }) });
+  assert.deepEqual([offline.story, offline.source], ['', 'wiktionary']);
+  const none = await story('xyzzy', { ask: () => { throw new Error('Claude must not be asked to invent one'); } });
+  assert.deepEqual(none, { story: '', source: 'none', origin: null });
+  assert.equal(storyFacts('xyzzy'), null);
+});
+
+test('lookalikes come from your deck only, and forms of one word are not lookalikes', async () => {
+  await withNotes([['cansado', 'tired'], ['el casado', 'married man'], ['el hermano', 'brother'], ['la hermana', 'sister']], ({ ids, db }) => {
+    const words = (text, options) => lookalikes(text, options).map((l) => l.word);
+    assert.deepEqual(words('cansado', { noteId: ids[0] }), ['el casado']);
+    assert.deepEqual(words('cansado', { noteId: ids[0], studiedOnly: true }), [], 'not before you have studied it');
+    db.prepare('UPDATE cards SET state = 2 WHERE note_id = ?').run(ids[1]);
+    assert.deepEqual(words('cansado', { noteId: ids[0], studiedOnly: true }), ['el casado']);
+    assert.deepEqual(words('hermano', { noteId: ids[2] }), []);
+    assert.deepEqual(describe('cantado').lookalikes.map((l) => l.word), ['cansado'], 'the Add page warns');
+  });
+});
+
+test('a wrong answer that is another word is remembered, in both directions', async () => {
+  await withNotes([['la semana', 'week'], ['la cocina', 'kitchen'], ['cansado', 'tired']], ({ ids }) => {
+    assert.equal(recordMixup(ids[0], 'zzz', 'en2es'), null, 'a slip is not a mix-up');
+    assert.equal(recordMixup(ids[0], 'semana', 'en2es'), null, 'only the article was wrong');
+    assert.equal(recordMixup(ids[0], 'cocina', 'en2es').noteId, ids[1]);  // not alike, but you did mix them up
+    assert.equal(recordMixup(ids[0], 'kitchen', 'es2en').noteId, ids[1]); // taken for the other when reading
+    assert.equal(lookalikes('la semana', { noteId: ids[0] })[0].times, 2);
+    assert.equal(lookalikes('la cocina', { noteId: ids[1] })[0].word, 'la semana', 'shown on the other card too');
+    const real = recordMixup(ids[2], 'casando', 'en2es');                 // not a card of yours, but a real word
+    assert.equal(real.noteId, null);
+    assert.match(real.english, /gerund of casar/);
+    assert.equal(recordMixup(ids[2], 'perro', 'en2es'), null, 'a real word that is nothing like it is just a wrong answer');
+  });
+});
+
+test('the Add page suggests the article, and a draft falls back to the dictionary', async () => {
+  assert.equal(describe('gato').withArticle, 'el gato');
+  assert.equal(describe('el gato').withArticle, '');
+  assert.equal(describe('actual').falseFriend, 'actual');
+  assert.throws(() => describe('?!'), (e) => e.status === 400);
+  await withNotes([['el gato', 'cat']], ({ ids }) => {
+    assert.equal(describe('El gato').noteId, ids[0]);
+    assert.equal(describe('gato').otherNoteId, ids[0]);
+  });
+  const refused = await draft('gato', { ask: async () => ({ ok: false, reason: 'no credits' }) });
+  assert.deepEqual([refused.english, refused.source, refused.aiError], ['cat', 'dictionary', 'no credits']);
+});
+
+test('practice: patterns are scheduled, a few new ones a day, and each question has one right answer', () => {
+  const now = quietDay();
+  let asked = 0;
+  for (let r; (r = nextDrill({ now })).drill; asked++) {
+    assert.ok(r.drill.answer && r.drill.rule && asked < 10);
+    answerDrill(r.drill.key, 4, { now, expectReps: r.drill.reps });
+    assert.throws(() => answerDrill(r.drill.key, 4, { now, expectReps: r.drill.reps }), (e) => e.status === 409);
+  }
+  assert.equal(asked, 4, 'the daily limit of new patterns');
+  assert.ok(nextDrill({ now, free: true }).drill, 'you can keep practising');
+  assert.ok(nextDrill({ now: now + DAY }).drill, 'more tomorrow');
+
+  // every kind of question, many times over
+  setSettings({ drills: ['present', 'preterite', 'subjunctive', 'ser-estar', 'por-para'], accent: 'es-MX' });
+  openDb().exec('DELETE FROM drills');
+  for (const key of ['present:e-ie', 'preterite:strong', 'choice:ser-estar', 'choice:por-para']) answerDrill(key, 1, { now });
+  const seen = new Set();
+  for (let i = 0; i < 200; i++) {
+    const { drill: d } = nextDrill({ now, free: true });
+    seen.add(d.key);
+    if (d.kind === 'choice') {
+      assert.ok(d.options.includes(d.answer) && d.options[0] !== d.options[1] && d.sentence);
+    } else {
+      assert.notEqual(d.person, 'vosotros', 'not used in Latin America');
+      assert.equal(d.table.find((r) => r.asked).form, d.answer);
+    }
+    if (d.sentence) assert.doesNotMatch(`${d.sentence.before} | ${d.sentence.after}`.toLowerCase(), new RegExp(`(?<!\\p{L})${d.answer}(?!\\p{L})`, 'u'), 'the sentence does not give the answer away');
+  }
+  assert.ok(seen.size >= 3);
+});

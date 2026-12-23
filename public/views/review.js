@@ -4,10 +4,12 @@
 // than patching individual elements: the page always matches the variables.
 import { h, fill } from '../ui/dom.js';
 import { api, apiOrNull } from '../ui/api.js';
-import { session, toast, zh, kbd, fmtDue, directionLabel, recall, remember } from '../ui/common.js';
+import { session, toast, es, kbd, fmtDue, directionLabel, recall, remember } from '../ui/common.js';
 import { treeView } from '../ui/tree.js';
 import { openCardPanel } from '../ui/panel.js';
-import { checkTyped } from '../shared/pinyin.js';
+import { prepare, speak, speakButton } from '../ui/speak.js';
+import { compareBox } from '../ui/compare.js';
+import { checkTyped } from '../shared/spanish.js';
 import { reviewKeyAction, suggestedGrade, waitingNote, deckChangeAction } from '../shared/review-logic.js';
 import { latestOnly } from '../shared/latest-only.js';
 import { isSubmitEnter } from '../shared/keys.js';
@@ -22,7 +24,8 @@ export async function reviewView(ctx) {
   let tags = [];
   let card = null, counts = null, nextDue = null;
   let flipped = false;   // is the answer side showing?
-  let verdict = null;    // result of checking a typed answer: 'ok' | 'near' | 'no' | null
+  let verdict = null;    // result of checking a typed answer: 'ok' | 'accents' | 'article' | 'no' | null
+  let mixup = null;      // the word you gave instead, when a wrong typed answer was really another word
   let tree = null;       // the breakdown, once "Break down" was pressed
   let started = 0;       // when this card was shown, to record how long the answer took
   let busy = false;      // true while an answer is being saved, so a second press cannot grade the same card again
@@ -43,14 +46,23 @@ export async function reviewView(ctx) {
     nextDue = r.nextDue;
     flipped = false;
     verdict = null;
+    mixup = null;
     tree = null;
     treeState = newTreeState(session.settings.breakdownDepth);
     started = Date.now();
     render();
+    prepare(card?.spanish); // so that the sound is ready when the answer is shown
   }
 
   function flip() {
     flipped = true;
+    render();
+    if (session.settings.autoSpeak) speak(card.spanish);
+  }
+
+  /** Splits words into syllables, or joins them again; kept as the setting. */
+  async function toggleSyllables() {
+    session.settings = await api('PUT', '/settings', { showSyllables: !session.settings.showSyllables });
     render();
   }
 
@@ -76,8 +88,16 @@ export async function reviewView(ctx) {
   }
 
   function checkAnswer(typed) {
-    verdict = checkTyped(typed, card);
+    verdict = checkTyped(typed, card, card.direction);
     flip();
+    if (verdict !== 'no' && verdict !== 'accents') return;
+    // Wrong, but perhaps a real word you took it for: the server knows, and remembers the pair.
+    const shown = card;
+    api('POST', '/review/mixup', { noteId: shown.note_id, typed, direction: shown.direction }).then((r) => {
+      if (!r.mixup || card !== shown) return;
+      mixup = r.mixup;
+      render();
+    });
   }
 
   function toggleMode() {
@@ -128,8 +148,8 @@ export async function reviewView(ctx) {
     nextDue = numbers.nextDue;
     tags = numbers.tags;
     scope = numbers.tag || 0;
-    const { hanzi, pinyin, english, notes, needs_check } = data.note;
-    Object.assign(card, { hanzi, pinyin, english, notes, needs_check });
+    const { spanish, english, notes, needs_check } = data.note;
+    Object.assign(card, { spanish, english, notes, needs_check });
     if (tree) tree = data.tree; // a part you just added is now drawn as "already in your cards"
     render();
   }
@@ -154,12 +174,12 @@ export async function reviewView(ctx) {
     ctx.onKey(null);
     ctx.hint(null);
     fill(page, h('div', { class: 'welcome' },
-      h('div', { class: 'zh' }, '你好'),
-      h('p', {}, 'Welcome. This is a flashcard app for learning Mandarin.'),
+      h('div', { class: 'headline' }, es('¡Hola!')),
+      h('p', {}, 'Welcome. This is a flashcard app for learning Spanish.'),
       h('ul', {},
         h('li', {}, h('b', {}, 'Review. '), 'Cards come back just before you would forget them.'),
-        h('li', {}, h('b', {}, 'Break down. '), 'See the characters and components each word is built from.'),
-        h('li', {}, h('b', {}, 'Grow. '), 'Get suggestions that reuse the characters you already know.')),
+        h('li', {}, h('b', {}, 'Break down. '), 'See how words are built, where they come from, and which ones share an origin.'),
+        h('li', {}, h('b', {}, 'Grow. '), 'Get relatives of the words you already know, and practise verbs by pattern.')),
       h('div', { class: 'row centered' },
         h('button', { class: 'btn primary', onclick: addStarter }, `Start with ${session.starterCount} example cards`),
         h('a', { class: 'btn', href: '#/add' }, 'Add my own first card')),
@@ -175,46 +195,47 @@ export async function reviewView(ctx) {
     if (scope) headline = `Nothing is due in “${scopeName}”.`;
     else if (counts.doneToday) headline = `Done for now — ${counts.doneToday} reviews today.`;
     fill(page, h('div', { class: 'done' },
-      h('div', { class: 'zh' }, '完成'),
+      h('div', { class: 'headline' }, es('¡Listo!')),
       h('p', {}, headline),
       scope ? h('p', {}, scopePicker()) : null, // so you can switch back to all cards
       h('p', { class: 'muted small' }, nextDue ? `Next card ${fmtDue(nextDue)}. ` : '', waitingNote(counts)),
       h('div', { class: 'row centered' },
-        h('a', { class: 'btn', href: '#/add' }, 'Add a phrase'),
+        h('a', { class: 'btn', href: '#/add' }, 'Add a word'),
+        h('a', { class: 'btn', href: '#/practice' }, 'Practise verbs'),
         h('a', { class: 'btn', href: '#/discover' }, 'Discover'))));
   }
 
   function renderCard() {
-    const zh2en = card.direction === 'zh2en';
+    const es2en = card.direction === 'es2en';
     const typing = mode === 'type' && !flipped;
     const suggested = suggestedGrade(verdict);
 
-    // The two faces. Before flipping, a Chinese question hides pinyin and tone colours unless the
-    // "show pinyin on the question side" setting is on; otherwise they would give the answer away.
-    const reveal = flipped || session.settings.showPinyinOnFront;
-    const size = 'big' + ([...card.hanzi].length > 7 ? ' long' : '');
-    const chinese = (shown) => zh(card.hanzi, card.pinyin, { cls: size, showPinyin: shown, color: shown });
+    // Stress shows on the question side too: spelling already gives it away, so it is help, not a hint.
+    const spanish = () => es(card.spanish, { cls: 'big' + (card.spanish.length > 14 ? ' long' : '') });
     const english = () => h('div', { class: 'en' + (card.english.length > 60 ? ' long' : '') }, card.english);
-    const question = zh2en ? chinese(reveal) : english();
     const answer = !flipped ? null : [
       h('hr'),
-      zh2en ? english() : chinese(true),
+      es2en ? english() : spanish(),
+      speakButton(card.spanish, { shortcut: 'p' }),
       card.notes && h('div', { class: 'muted small' }, card.notes),
       card.needs_check ? h('div', { class: 'chip flag' }, 'translation was auto-filled — check it') : null,
     ];
+    // the word you just gave instead comes first, then known lookalikes
+    const confusable = !flipped ? [] : [...(mixup ? [{ ...mixup, times: 1, why: 'you just gave this one' }] : []),
+      ...card.lookalikes.filter((l) => l.word !== mixup?.word)];
 
     const input = !typing ? null : h('input', {
       type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, autofocus: true,
-      placeholder: zh2en ? 'Type the pinyin (ni3 hao3 or nǐ hǎo), then Enter' : 'Type pinyin or characters, then Enter',
+      placeholder: es2en ? 'Type the English, then Enter' : 'Type the Spanish, then Enter',
       onkeydown: (e) => {
         e.stopPropagation(); // keys typed here are text, not shortcuts
-        if (!isSubmitEnter(e)) return; // not the Enter that confirms characters on a Chinese keyboard
+        if (!isSubmitEnter(e)) return;
         e.preventDefault();
         checkAnswer(e.target.value);
       },
     });
 
-    const verdictText = { ok: 'Correct.', near: 'Right syllables, but check the tones.', no: 'Not quite.' }[verdict];
+    const verdictText = { ok: 'Correct.', accents: 'Right letters, but check the accents.', article: 'Right word, but check el or la.', no: 'Not quite.' }[verdict];
     const gradeButton = (g) => h('button', { class: 'btn' + (g === suggested ? ' suggested' : ''), onclick: () => grade(g) },
       h('b', {}, GRADE_NAMES[g], kbd(g)),
       h('span', {}, card.intervals[g])); // when the card would come back, e.g. "10m" or "4d"
@@ -227,16 +248,18 @@ export async function reviewView(ctx) {
         h('span', {}, directionLabel(card.direction)),
         scopePicker()),
       h('div', { class: 'card', onclick: () => { if (!flipped && !typing) flip(); } },
-        question,
+        es2en ? spanish() : english(),
         answer,
         !flipped && !typing ? h('div', { class: 'hint' }, 'Recall it, then press space') : null),
       typing ? h('div', { class: 'typed' }, input) : null,
       flipped && verdict ? h('p', { class: `verdict center mt12 ${verdict}` }, verdictText) : null,
+      confusable.length ? compareBox(card.spanish, confusable, { english: card.english }) : null,
       flipped ? h('div', { class: 'grades' }, [1, 2, 3, 4].map(gradeButton)) : null,
       h('div', { class: 'row spread under' },
         h('div', { class: 'row' },
           h('button', { class: 'btn quiet', onclick: toggleMode }, `Typing mode: ${mode === 'type' ? 'on' : 'off'}`, kbd('t')),
-          h('button', { class: 'btn quiet', onclick: undo }, 'Undo', kbd('u'))),
+          h('button', { class: 'btn quiet', onclick: undo }, 'Undo', kbd('u')),
+          h('button', { class: 'btn quiet', onclick: toggleSyllables }, `Syllables: ${session.settings.showSyllables ? 'on' : 'off'}`, kbd('s'))),
         flipped ? h('div', { class: 'row' },
           h('button', { class: 'btn quiet', onclick: toggleTree }, tree ? 'Hide breakdown' : 'Break down', kbd('b')),
           h('button', { class: 'btn quiet', onclick: () => openCardPanel(card.note_id, { focus: true }) }, 'Edit')) : null),
@@ -253,6 +276,8 @@ export async function reviewView(ctx) {
       else if (action.do === 'undo') undo();
       else if (action.do === 'mode') toggleMode();
       else if (action.do === 'tree') toggleTree();
+      else if (action.do === 'syllables') toggleSyllables();
+      else if (action.do === 'speak') speak(card.spanish);
     });
   }
 

@@ -1,98 +1,69 @@
-// Chinese text (lib/dictionary.js, lib/breakdown.js, public/shared/pinyin.js): pinyin, word splitting, breakdown, answer checking.
+// Spanish text (public/shared/): syllables, stress, lookalikes, verb patterns, answer checking.
 // Run all tests with: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './helpers.js'; // first: it points the app at a throwaway data folder
-import { numericToMarks, autoPinyin, segment } from '../lib/dictionary.js';
-import { componentsOf, breakdown } from '../lib/breakdown.js';
+import { syllables, stress, rhyme, checkTyped, bareWord, cardKey } from '../public/shared/spanish.js';
+import { likeness, differences } from '../public/shared/similar.js';
+import { patternOf, checkForm, regularForms } from '../public/shared/verbs.js';
 
-test('tone numbers become tone marks', () => {
-  assert.equal(numericToMarks('hao3'), 'hǎo');
-  assert.equal(numericToMarks('lu:4'), 'lǜ');
-  assert.equal(numericToMarks('xue2'), 'xué');
-  assert.equal(numericToMarks('gui4'), 'guì');
-  assert.equal(numericToMarks('liu2'), 'liú');
-  assert.equal(numericToMarks('ma5'), 'ma');
+test('words split into syllables', () => {
+  for (const word of ['can-sa-do', 'miér-co-les', 'pa-ís', 'bue-no', 'le-er', 'pe-rro', 'ca-lle', 'gue-rra', 'pin-güi-no', 'que-so', 'trans-por-te',
+    'ins-ti-tu-to', 'ha-blar', 'bú-ho', 'prohi-bir', 'al-co-hol', 'ma-yo', 'rey', 'muy', 'a-gua', 'ciu-dad', 'pa-ra-no-ia', 'ca-ca-hua-te', 'o-í-do', 'a-e-ro-puer-to',
+    'Mé-xi-co', 'es-pa-ñol', 'es-tu-diáis', 'a-ho-ra']) {
+    assert.equal(syllables(word.replaceAll('-', '')).join('-'), word);
+  }
 });
 
-test('phrases are split into dictionary words and given pinyin', () => {
-  assert.deepEqual(segment('没关系').map((s) => s.text), ['没关系']);
-  assert.deepEqual(segment('他会说中文').map((s) => s.text), ['他', '会', '说', '中文']);
-  assert.equal(autoPinyin('他会说中文'), 'tā huì shuō zhōng wén');
-  assert.equal(autoPinyin('好吧'), 'hǎo ba');
-  assert.equal(autoPinyin('你为啥是gay').split(' ').length, 4, 'one syllable per Chinese character, Latin skipped');
+test('the stressed syllable follows the spelling rules', () => {
+  const show = (w) => { const s = stress(w); return s.parts.map((p, i) => (i === s.index ? p.toUpperCase() : p)).join('-') + ' ' + s.kind; };
+  assert.equal(show('canción'), 'can-CIÓN aguda');
+  assert.equal(show('hablar'), 'ha-BLAR aguda');
+  assert.equal(show('semana'), 'se-MA-na llana');
+  assert.equal(show('examen'), 'e-XA-men llana');
+  assert.equal(show('árbol'), 'ÁR-bol llana');
+  assert.equal(show('miércoles'), 'MIÉR-co-les esdrujula');
+  assert.equal(show('dígamelo'), 'DÍ-ga-me-lo sobresdrujula');
+  assert.equal(show('hablo'), 'HA-blo llana');
+  assert.equal(show('habló'), 'ha-BLÓ aguda');
+  assert.equal(stress('sol').kind, 'mono');
+  const adverb = stress('rápidamente');
+  assert.deepEqual([adverb.parts[adverb.secondary], adverb.parts[adverb.index]], ['rá', 'men']);
+  assert.deepEqual([rhyme('semana'), rhyme('mañana'), rhyme('guerra'), rhyme('niño')], ['ana', 'ana', 'erra', 'iño']);
 });
 
-test('characters break down into components with roles', () => {
-  assert.deepEqual(componentsOf('好'), ['女', '子']);
-  assert.deepEqual(componentsOf('得'), ['彳', '旦', '寸']);
-  const tree = breakdown('好');
-  assert.equal(tree.type, 'char');
-  assert.deepEqual(tree.children.map((c) => c.text), ['女', '子']);
-  assert.equal(tree.children[0].role, 'radical');
+test('lookalikes: accents, swapped letters, one letter apart, rhymes, and nothing else', () => {
+  const kind = (a, b) => likeness(a, b)?.kind ?? null;
+  assert.equal(kind('si', 'sí'), 'accent');
+  assert.equal(kind('año', 'ano'), 'accent');
+  assert.equal(kind('cansado', 'casando'), 'swap');
+  assert.equal(kind('pero', 'perro'), 'near');
+  assert.equal(kind('hambre', 'hombre'), 'near');
+  assert.equal(kind('semana', 'mañana'), 'rhyme');
+  for (const [a, b] of [['hablar', 'cantar'], ['nación', 'canción'], ['gato', 'perro'], ['sol', 'sal'], ['casa', 'casa'], ['buenos días', 'buenas']]) assert.equal(kind(a, b), null, `${a} / ${b}`);
+  assert.deepEqual(differences('hombre', 'hambre'), [['h', false], ['o', true], ['mbre', false]]);
+  assert.equal(differences('casando', 'cansado').map(([t]) => t).join(''), 'casando');
 });
 
-test('typed answers: spacing or numbering does not change the verdict', async () => {
-  const shared = await import('../public/shared/pinyin.js');
-  assert.deepEqual(['hǎo', 'ma', 'lǜ', 'Shéi'].map(shared.toneOf), [3, 5, 4, 2]);
-  const card = { hanzi: '你好！', pinyin: 'nǐ hǎo' };
-  assert.equal(shared.checkTyped('ni3 hao3', card), 'ok');
-  assert.equal(shared.checkTyped('Nǐ Hǎo', card), 'ok');
-  assert.equal(shared.checkTyped('ni3hao3', card), 'ok');              // numbers need no spaces
-  assert.equal(shared.checkTyped('你好', card), 'ok');                  // punctuation on the card is ignored
-  assert.equal(shared.checkTyped('ni hao', card), 'near');             // right syllables, tones missing
-  assert.equal(shared.checkTyped('ni2 hao3', card), 'near');
-  assert.equal(shared.checkTyped('你们', card), 'no');
-  assert.equal(shared.checkTyped('ni men', card), 'no');
-  assert.equal(shared.checkTyped('   ', card), null);
-  // tone marks typed without spaces: the syllables cannot be counted, the written tones still can
-  assert.equal(shared.checkTyped('nǐhǎo', card), 'ok');
-  assert.equal(shared.checkTyped('níhǎo', card), 'near');
-  assert.equal(shared.checkTyped('ni2hao3', card), 'near');            // numbered, unspaced, one wrong tone
-  assert.equal(shared.checkTyped('nihao', card), 'near');
-  // neutral-tone syllables
-  const thanks = { hanzi: '谢谢', pinyin: 'xiè xie' };
-  for (const good of ['xiè xie', 'xie4 xie5', 'xie4xie', 'xie4 xie', 'xièxie']) assert.equal(shared.checkTyped(good, thanks), 'ok', good);
-  for (const off of ['xie xie4', 'xie4 xie4', 'xie xie']) assert.equal(shared.checkTyped(off, thanks), 'near', off);
-  // ü can be typed as u: or v
-  const green = { hanzi: '绿色', pinyin: 'lǜ sè' };
-  for (const good of ['lu:4 se4', 'lv4se4', 'lǜ sè']) assert.equal(shared.checkTyped(good, green), 'ok', good);
-  assert.equal(shared.checkTyped('lu4 se4', green), 'no');             // lu is a different sound from lü
+test('typed answers: what is wrong is named', () => {
+  const card = { spanish: 'la canción', english: 'song; tune (informal)' };
+  const es = (t) => checkTyped(t, card, 'en2es'), en = (t) => checkTyped(t, card, 'es2en');
+  assert.deepEqual(['La canción!', 'la cancion', 'canción', 'el canción', 'la nación', ' '].map(es), ['ok', 'accents', 'article', 'article', 'no', null]);
+  assert.deepEqual(['song', 'the song', 'Tune', 'tune, song', 'sing', ''].map(en), ['ok', 'ok', 'ok', 'ok', 'no', null]);
+  assert.equal(checkTyped('tired', { spanish: 'x', english: 'to be tired' }, 'es2en'), 'no');
+  assert.equal(checkTyped('speak', { spanish: 'x', english: 'to speak; to talk' }, 'es2en'), 'ok');
+  assert.deepEqual([bareWord('El gato'), bareWord('gato'), bareWord('la casa roja'), cardKey('¿Qué tal?')], ['gato', 'gato', 'la casa roja', 'qué tal']);
 });
 
-test('pinyin fits when it has one syllable per character, and empty pinyin never fits', async () => {
-  const { pinyinFits } = await import('../lib/dictionary.js');
-  assert.equal(pinyinFits('nǐ hǎo', '你好'), true);
-  assert.equal(pinyinFits('  hóng ', '红'), true);
-  assert.equal(pinyinFits('nǐ', '你好'), false);
-  assert.equal(pinyinFits('nǐ hǎo', '你好！'), true, 'punctuation is not a character to pronounce');
-  assert.equal(pinyinFits('', '红'), false, 'the old check counted an empty string as one syllable');
-  assert.equal(pinyinFits('   ', '红'), false);
-  assert.equal(pinyinFits('', ''), false);
-});
-
-test('a drafted card falls back to the dictionary when Claude gives no usable pinyin', async () => {
-  const { draft, describe, why } = await import('../lib/lookup.js');
-  const claude = (data) => async () => ({ ok: true, data: { english: 'red', literal: '', note: '', ...data } });
-
-  const blank = await draft('红', { ask: claude({ pinyin: '' }) });
-  assert.equal(blank.pinyin, 'hóng', 'a blank pinyin for a single character is replaced');
-  assert.equal(blank.source, 'claude');
-  assert.equal(blank.english, 'red');
-  assert.equal((await draft('你好', { ask: claude({ pinyin: 'nǐ' }) })).pinyin, 'nǐ hǎo', 'wrong number of syllables');
-  assert.equal((await draft('你好', { ask: claude({ pinyin: ' Ní Hǎo ' }) })).pinyin, 'ní hǎo', 'a fitting answer is kept');
-
-  const refused = await draft('你好', { ask: async () => ({ ok: false, reason: 'no credits' }) });
-  assert.equal(refused.source, 'dictionary');
-  assert.equal(refused.aiError, 'no credits');
-  const never = () => { throw new Error('Claude must not be asked'); };
-  assert.equal((await draft('你好', { ai: false, ask: never })).source, 'dictionary');
-  await assert.rejects(draft('hello', { ask: never }), (e) => e.status === 400);
-
-  assert.equal(describe(' 你好 ').pinyin, 'nǐ hǎo');
-  assert.throws(() => describe('hello'), (e) => e.status === 400);
-  const offline = await why('好', { ask: async () => ({ ok: false, reason: 'offline' }) });
-  assert.equal(offline.source, 'dictionary');
-  assert.ok(offline.why.length > 0);
-  assert.deepEqual(await why('好', { ask: async () => ({ ok: true, data: { why: ' Woman and child. ' } }) }), { why: 'Woman and child.', source: 'claude' });
+test('verbs are sorted into patterns, and spelling changes are not called irregular', async () => {
+  const { openDb } = await import('../lib/db.js');
+  const of = (verb, tense) => patternOf(verb, tense, JSON.parse(openDb().prepare('SELECT tables FROM ref.conj WHERE verb = ?').get(verb).tables));
+  const expected = { present: { hablar: 'regular-ar', pensar: 'e-ie', dormir: 'o-ue', jugar: 'o-ue', pedir: 'e-i', seguir: 'e-i', hacer: 'yo', conocer: 'yo', tener: 'mixed', ser: 'irregular', coger: 'spelling', construir: 'y', enviar: 'accent' },
+    preterite: { buscar: 'spelling', llegar: 'spelling', tener: 'strong', pedir: 'third', leer: 'y', ser: 'irregular', vivir: 'regular-er-ir' },
+    imperfect: { ir: 'irregular', tener: 'regular-er-ir' }, future: { tener: 'irregular-stem', 'oír': 'regular' },
+    subjunctive: { tener: 'yo-stem', pensar: 'stem', saber: 'irregular', dar: 'irregular', buscar: 'spelling' } };
+  for (const [tense, verbs] of Object.entries(expected)) for (const [verb, pattern] of Object.entries(verbs)) assert.equal(of(verb, tense), pattern, `${verb}, ${tense}`);
+  assert.equal(regularForms('pensar', 'present')[0], 'penso');
+  assert.deepEqual(['Tuve', 'yo tuve', 'tuvé', 'tení', ''].map((t) => checkForm(t, 'tuve')), ['ok', 'ok', 'accents', 'no', null]);
+  assert.equal(checkForm('tuviese', 'tuviera'), 'ok');
 });

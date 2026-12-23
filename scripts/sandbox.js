@@ -32,12 +32,12 @@ if (args.includes('--copy')) {
   console.log('Sandbox now holds a copy of your real deck.');
 }
 
-process.env.MANDARIN_DATA_DIR = BOX;                             // the sandbox's own cards and reviews
-process.env.MANDARIN_REF_DB = path.join(REAL, 'reference.db');   // share the dictionary instead of copying 14 MB
-process.env.MANDARIN_SANDBOX = '1';                              // makes the page show a "sandbox" label
-process.env.PORT ||= '4748';
-if (args.includes('--no-ai')) process.env.MANDARIN_NO_AI = '1';        // lib/claude.js then behaves as if there were no key
+process.env.SPANISH_DATA_DIR = BOX;                             // the sandbox's own cards and reviews
+process.env.SPANISH_REF_DB = path.join(REAL, 'reference.db');   // share the dictionary instead of copying it
+process.env.SPANISH_SANDBOX = '1';                              // makes the page show a "sandbox" label
+process.env.PORT ||= '4758';
+if (args.includes('--no-ai')) process.env.SPANISH_NO_AI = '1';        // lib/claude.js then behaves as if there were no key
 console.log('SANDBOX: changes here do not affect your real deck.'
-  + (process.env.MANDARIN_NO_AI === '1' ? ' Claude is switched off.' : ' Claude still uses your real key and credits (add --no-ai to switch it off).'));
+  + (process.env.SPANISH_NO_AI === '1' ? ' Claude is switched off.' : ' Claude still uses your real key and credits (add --no-ai to switch it off).'));
 const { start } = await import('../server.js'); // imported only now, so it sees the variables set above
 await start();

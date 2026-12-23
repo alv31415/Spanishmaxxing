@@ -15,12 +15,15 @@ test('a held key never acts, so holding space cannot grade an unseen card', asyn
   assert.deepEqual(reviewKeyAction({ key: '3' }, { flipped: true }), { do: 'grade', rating: 3 });
   assert.deepEqual(reviewKeyAction({ key: ' ' }, { flipped: true, suggested: 1 }), { do: 'grade', rating: 1 });
   assert.deepEqual(reviewKeyAction({ key: ' ' }, { flipped: true }), { do: 'grade', rating: 3 });
+  assert.equal(reviewKeyAction({ key: 'p' }, { flipped: false }), null);                   // hearing it would give the answer away
+  assert.deepEqual(reviewKeyAction({ key: 'p' }, { flipped: true }), { do: 'speak' });
+  assert.deepEqual(reviewKeyAction({ key: 's' }, { flipped: false }), { do: 'syllables' });
 });
 
 test('suggested grade, the done-screen note, and "latest wins"', async () => {
   const { suggestedGrade, waitingNote } = await import('../public/shared/review-logic.js');
   const { latestOnly } = await import('../public/shared/latest-only.js');
-  assert.deepEqual(['ok', 'near', 'no', null].map(suggestedGrade), [3, 2, 1, 0]);
+  assert.deepEqual(['ok', 'accents', 'article', 'no', null].map(suggestedGrade), [3, 2, 2, 1, 0]);
 
   assert.equal(waitingNote({ newTotal: 0, newHeld: 0, limitReached: true }), '');
   assert.match(waitingNote({ newTotal: 5, newHeld: 0, limitReached: true }), /^5 new cards waiting; today's limit/);
@@ -55,7 +58,7 @@ test('every import between page files points at a file and a name that exists', 
   }
 });
 
-test('the Enter that confirms characters on a Chinese keyboard does not save or submit', async () => {
+test('the Enter that confirms a composed character does not save or submit', async () => {
   const { isSubmitEnter } = await import('../public/shared/keys.js');
   assert.equal(isSubmitEnter({ key: 'Enter' }), true);
   assert.equal(isSubmitEnter({ key: 'Enter', keyCode: 13 }), true);
@@ -78,27 +81,18 @@ test('Review after the deck changed in the side panel: reload, keep the card, or
 
 test('breakdown depth: the setting decides what opens, a click on one node overrides it', async () => {
   const { newTreeState, isOpen, toggle, setDepth } = await import('../public/shared/tree-depth.js');
-  const part = { type: 'component', children: [{ type: 'component' }] };
-  const char = { type: 'char', children: [part] };
-  const word = { type: 'word', children: [char] };
-  const leaf = { type: 'component', children: [] };
-  const open = (state) => [isOpen(state, word, '0'), isOpen(state, char, '0.0'), isOpen(state, part, '0.0.0')];
-
-  assert.deepEqual(open(newTreeState('words')), [false, false, false]);
-  assert.deepEqual(open(newTreeState('chars')), [true, false, false]);
-  assert.deepEqual(open(newTreeState('parts')), [true, true, true]);
-  assert.deepEqual(open(newTreeState('nonsense')), [true, true, true], 'an unknown depth shows everything');
+  const base = { type: 'part', children: [{ type: 'part', children: [] }] };
+  const word = { type: 'word', children: [base] }, leaf = { type: 'part', children: [] };
+  const open = (state) => [isOpen(state, word, '0'), isOpen(state, base, '0.0')];
+  assert.deepEqual(open(newTreeState('words')), [false, false]);
+  assert.deepEqual(open(newTreeState('parts')), [true, true]);
+  assert.deepEqual(open(newTreeState('nonsense')), [true, true], 'an unknown depth shows everything');
   assert.equal(isOpen(newTreeState('parts'), leaf, '0'), false, 'nothing to open');
-
   const state = newTreeState('words');
   toggle(state, word, '0');
-  assert.deepEqual(open(state), [true, false, false], 'opening a word shows its characters, one layer only');
-  toggle(state, char, '0.0');
-  assert.deepEqual(open(state), [true, true, false]);
-  toggle(state, word, '0');
-  assert.equal(isOpen(state, word, '0'), false, 'closed again');
-  setDepth(state, 'parts');
-  assert.deepEqual(open(state), [true, true, true], 'choosing a depth for the whole tree forgets the clicks');
+  assert.deepEqual(open(state), [true, false], 'one layer only');
+  setDepth(state, 'words');
+  assert.deepEqual(open(state), [false, false], 'choosing a depth for the whole tree forgets the clicks');
 });
 
 test('a busy button is always put back, also when the work fails', async () => {

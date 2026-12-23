@@ -1,8 +1,8 @@
 // The Discover page: ideas for what to learn next. Two lists: Claude's (connected by meaning) and
-// the offline one (built from characters you already know).
+// the offline one (word families and common words).
 import { h, fill } from '../ui/dom.js';
 import { api } from '../ui/api.js';
-import { session, toast, zh, goAdd, withBusy } from '../ui/common.js';
+import { session, toast, es, goAdd, withBusy } from '../ui/common.js';
 
 export async function discoverView(ctx) {
   const box = h('div');
@@ -28,7 +28,7 @@ export async function discoverView(ctx) {
   async function addCard(s) {
     try {
       await api('POST', '/notes', {
-        hanzi: s.hanzi, pinyin: s.pinyin, english: s.english,
+        spanish: s.spanish, english: s.english,
         notes: s.source === 'claude' ? s.reason : '', // keep Claude's explanation on the card
         source: 'suggestion',
         tags: s.tag ? [s.tag] : [],                   // an idea requested for a tag joins that tag
@@ -37,43 +37,42 @@ export async function discoverView(ctx) {
       toast(e.message);
       return;
     }
-    toast(`Added ${s.hanzi}`);
+    toast(`Added ${s.spanish}`);
     await draw();
   }
 
   async function dismiss(s) {
-    await api('POST', '/suggestions/dismiss', { hanzi: s.hanzi });
+    await api('POST', '/suggestions/dismiss', { spanish: s.spanish });
     await draw();
   }
 
   const chip = (text, attrs = {}) => h('span', { class: 'chip', ...attrs }, text);
   const suggestion = (s) => h('div', { class: 'sugg' },
     h('div', {},
-      h('div', {}, zh(s.hanzi, s.pinyin)),
+      h('div', {}, es(s.spanish)),
       h('div', {}, s.english),
       h('div', { class: 'why' }, s.reason),
       h('div', { class: 'row mt6' },
         s.tag ? chip('tag: ' + s.tag, { class: 'chip tag', title: 'Adding this card gives it this tag' }) : null,
         s.relation ? chip(s.relation) : null,
         s.related_to ? chip('↔ ' + s.related_to) : null,
-        chip(s.newChars?.length ? `new: ${s.newChars.join(' ')}` : 'no new characters'),
-        s.level ? chip('HSK ' + (s.level === 7 ? '7–9' : s.level)) : null)),
+        s.rank ? chip('top ' + Math.ceil(s.rank / 100) * 100, { title: 'How common it is in Spanish' }) : null)),
     h('div', { class: 'row top' },
       h('button', { class: 'btn', onclick: () => addCard(s) }, 'Add'),
-      h('button', { class: 'btn quiet', title: 'See what it is made of', onclick: () => goAdd(s.hanzi) }, 'Look'),
+      h('button', { class: 'btn quiet', title: 'See what it is made of', onclick: () => goAdd(s.spanish) }, 'Look'),
       h('button', { class: 'btn quiet', title: 'Do not suggest again', onclick: () => dismiss(s) }, 'Dismiss')));
 
   async function draw() {
     const d = await api('GET', '/suggestions');
     const noClaudeIdeas = d.ai
-      ? 'Ask Claude for opposites, missing members of sets, and related slang based on your cards.'
+      ? 'Ask Claude for opposites, missing members of sets, and useful phrases based on your cards.'
       : 'Claude is not set up, so only dictionary-based ideas are shown below.';
     fill(box,
       h('h2', {}, 'Connected to what you know'),
       d.claude.length ? d.claude.map(suggestion) : h('p', { class: 'muted' }, noClaudeIdeas),
-      h('h2', {}, 'One step from your characters'),
+      h('h2', {}, 'Relatives of your words, and common words'),
       h('p', { class: 'muted small' },
-        'Common words made of characters you already know plus at most one new one. Works offline.'),
+        'From the dictionary, works offline. Words that look like one you are still learning are left out until you know it.'),
       d.offline.map(suggestion));
   }
 

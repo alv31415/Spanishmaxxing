@@ -3,8 +3,8 @@
 /**
  * Is this key press an Enter that means "go" (save, submit, add)?
  *
- * Not every Enter does. A Chinese keyboard shows candidate characters while you type ("composing"),
- * and Enter is how you confirm them: that Enter belongs to the keyboard, not to the form.
+ * Not every Enter does. Some keyboards show candidates while you type ("composing"), for instance an
+ * accent being chosen or a Chinese keyboard, and Enter is how you confirm them: that Enter belongs to the keyboard, not to the form.
  * Browsers mark it in two ways, and both must be checked:
  *   - isComposing is true (Chrome, Firefox);
  *   - keyCode is 229, the code for "handled by the input method". Safari sends the confirming

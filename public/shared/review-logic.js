@@ -7,7 +7,7 @@
  * @param press  { key, repeat, typing }  repeat: the key is being held down (the browser re-sends it);
  *                                        typing: the press happened inside a text box
  * @param state  { flipped, suggested }   suggested: the grade the typing check proposes, or 0
- * @returns null (ignore) or { do: 'flip' | 'grade' | 'undo' | 'mode' | 'tree', rating? }
+ * @returns null (ignore) or { do: 'flip' | 'grade' | 'undo' | 'mode' | 'tree' | 'speak' | 'syllables', rating? }
  */
 export function reviewKeyAction({ key, repeat = false, typing = false }, { flipped, suggested = 0 }) {
   // A held key must never act twice: holding space would flip the card and then grade it unseen.
@@ -18,18 +18,20 @@ export function reviewKeyAction({ key, repeat = false, typing = false }, { flipp
   if (confirm && flipped) return { do: 'grade', rating: suggested || 3 };
   if (key === 'u') return { do: 'undo' };
   if (key === 't') return { do: 'mode' };
+  if (key === 's') return { do: 'syllables' };
   if (key === 'b' && flipped) return { do: 'tree' };
+  if (key === 'p' && flipped) return { do: 'speak' }; // p for play; before flipping it would give the answer away
   return null;
 }
 
-/** The grade to highlight after a typed answer was checked: right -> Good, tones wrong -> Hard, wrong -> Again. */
+/** The grade to highlight after a typed answer was checked: right -> Good, accent or article wrong -> Hard, wrong -> Again. */
 export function suggestedGrade(verdict) {
-  return { ok: 3, near: 2, no: 1 }[verdict] || 0;
+  return { ok: 3, accents: 2, article: 2, no: 1 }[verdict] || 0;
 }
 
 /**
  * The sentence on the "done" screen explaining why new cards are not being shown:
- * the daily limit is used up, or their other direction was studied today. '' when neither applies.
+ * the daily limit is used up, or they are held for a day (see NOT_HELD in lib/scheduler.js). '' when neither applies.
  * @param counts  the object returned by counts() in lib/scheduler.js
  */
 export function waitingNote(counts) {
@@ -39,8 +41,8 @@ export function waitingNote(counts) {
     return `${cards(counts.newTotal)} waiting; today's limit of new cards is reached (change it in Settings).`;
   }
   if (counts.newHeld) {
-    return `${cards(counts.newHeld)} held until tomorrow: you studied the other direction of the same phrase today, `
-      + 'and seeing both on one day would give the answer away.';
+    return `${cards(counts.newHeld)} held until tomorrow: you studied the other direction, or a very similar word, today, `
+      + 'and seeing both on one day would give the answer away or mix them up.';
   }
   return '';
 }

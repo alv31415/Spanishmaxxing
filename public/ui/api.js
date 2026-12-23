@@ -1,7 +1,7 @@
 // Talking to the server. Every request the page makes goes through api().
 
 /**
- * api('GET', '/notes?q=你')  or  api('POST', '/notes', { hanzi: '你好' })
+ * api('GET', '/notes?q=gato')  or  api('POST', '/notes', { spanish: 'hola' })
  * Resolves with the JSON the server sent. If the server refuses (any 4xx/5xx status) it throws an
  * Error whose message is the server's explanation and whose .status is the HTTP status, so a
  * caller can react to one case (e.status === 409) and let the rest reach the on-screen error toast.

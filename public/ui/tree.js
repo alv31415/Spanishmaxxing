@@ -1,14 +1,14 @@
-// The breakdown tree (phrase -> words -> characters -> components). Clicking something in it
+// The breakdown tree (phrase -> words -> word parts). Clicking something in it
 // opens the side panel (panel.js).
 import { h, fill } from './dom.js';
-import { session } from './common.js';
+import { es, session } from './common.js';
 import { openPanel } from './panel.js';
 import { DEPTHS, newTreeState, isOpen, toggle, setDepth } from '../shared/tree-depth.js';
 
 /**
  * Draws a tree returned by breakdown() in lib/breakdown.js.
  *
- * How deep it opens comes from the "breakdown depth" setting. Above the tree are three buttons to
+ * How deep it opens comes from the "breakdown depth" setting. Above the tree are two buttons to
  * change the depth of the whole tree, and under every node that has parts is a small + or − to open
  * or close just that node. Pass `state` (from newTreeState) to make the tree remember what was
  * opened when it is drawn again; without it every drawing starts from the setting.
@@ -18,16 +18,15 @@ export function treeView(tree, state = newTreeState(session.settings.breakdownDe
 
   const nodeEl = (node, path) => {
     // "seen" = you already have it in your cards (solid outline); otherwise it is new to you (dashed)
-    const seen = node.type === 'component' ? node.seen + node.inChars > 0 : node.seen > 0 || node.noteId;
+    const affix = /^-|-$/.test(node.text), seen = affix || node.seen > 0 || node.noteId;
     const select = (e) => {
       document.querySelectorAll('.node.sel').forEach((el) => el.classList.remove('sel'));
       e.currentTarget.classList.add('sel');
       openPanel(node);
     };
-    const gloss = node.type === 'component' ? node.gloss?.split(/[;,]/)[0] : node.gloss; // components: first meaning only
+    const gloss = node.gloss?.split(/[;:]/)[0]; // first meaning only
     const button = h('button', { class: `node ${node.type} ${seen ? '' : 'unseen'}`, onclick: select },
-      h('span', { class: 'g' }, node.text),
-      node.pinyin && h('span', { class: 'p' }, node.pinyin),
+      h('span', { class: 'g' }, es(node.text)),
       gloss && h('span', { class: 'd' }, gloss),
       node.role && h('span', { class: 'r' }, node.role));
 

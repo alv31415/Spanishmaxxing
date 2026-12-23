@@ -1,30 +1,16 @@
-// The side panel: opens when you click something in a breakdown tree, and shows what it is, where
-// you have met it, and words that use it. Adding a card and opening one of your cards also happen
-// here, so that the page behind (a review in progress, say) is left as it is.
-import { $, h, add } from './dom.js';
+// The side panel: opens when you click a word in a breakdown, and shows what it means, where it comes
+// from, words that share its origin, and its conjugation. Adding a card and opening one of your cards
+// also happen here, so that the page behind (a review in progress, say) is left as it is.
+import { $, h, add, fill } from './dom.js';
 import { api, apiOrNull } from './api.js';
-import { session, zh, toast } from './common.js';
+import { session, es, stressNote, toast } from './common.js';
 import { cardEditor, memoryTable } from './card-editor.js';
 import { cardForm } from './card-form.js';
-import { HAN, cardKey } from '../shared/pinyin.js';
+import { compareBox } from './compare.js';
+import { speakButton } from './speak.js';
+import { bareWord } from '../shared/spanish.js';
+import { PERSONS, TENSES } from '../shared/verbs.js';
 import { latestOnly } from '../shared/latest-only.js';
-
-/**
- * "Why it is built this way": shows the dictionary's short answer at once, then swaps in
- * Claude's fuller sentence when it arrives (cached on the server, so each item is asked once).
- */
-function whyBox(text, offline) {
-  const body = h('p', { class: 'why-text' }, offline || (session.ai ? '…' : ''));
-  const box = h('div', { class: 'why', hidden: !offline && !session.ai },
-    h('div', { class: 'why-label' }, 'Why it is built this way'), body);
-  if (session.ai) {
-    const giveUp = () => { if (!offline) box.hidden = true; }; // nothing to show at all
-    api('GET', '/why?text=' + encodeURIComponent(text))
-      .then((r) => { if (r.why) body.textContent = r.why; else giveUp(); })
-      .catch(giveUp);
-  }
-  return box;
-}
 
 const panel = $('#panel');
 const beginPanel = latestOnly(); // only the newest thing clicked may fill the panel
@@ -40,72 +26,88 @@ const panelHeader = (label) => h('div', { class: 'row spread' },
   h('span', { class: 'muted small' }, label),
   h('button', { class: 'btn quiet', onclick: closePanel }, 'Close'));
 
-/** Opens the panel for a tree node, or for anything shaped like one: { text, type }. */
+/**
+ * Where the word comes from. Wiktionary's own text is there at once; with Claude set up, a short
+ * retelling of it appears above a moment later (cached on the server, so each word is told once).
+ * The source stays visible and linked, so the story can always be checked against it.
+ */
+function originBox(origin) {
+  const source = (text) => h('p', { class: 'why-text' }, text, ' ',
+    h('a', { class: 'muted small', href: origin.url, target: '_blank', rel: 'noopener' }, 'Wiktionary ↗'));
+  const box = h('div', { class: 'why' }, h('div', { class: 'why-label' }, 'Where it comes from'), source(origin.text));
+  if (session.ai) {
+    api('GET', '/story?text=' + encodeURIComponent(origin.word)).then((r) => {
+      if (r.source !== 'claude') return; // the recorded text is already showing
+      fill(box, h('div', { class: 'why-label' }, 'Where it comes from'),
+        h('p', { class: 'why-text' }, r.story),
+        h('details', {}, h('summary', { class: 'muted small' }, 'Retold by Claude from this entry'), source(r.origin.text)));
+    }).catch(() => {}); // the recorded text is still there
+  }
+  return box;
+}
+
+/** The verb table, one tense at a time. */
+function verbTable(tables) {
+  const box = h('div');
+  const persons = [0, 1, 2, 3, 4, 5].filter((i) => i !== 4 || session.settings.accent === 'es-ES');
+  let tense = 'present';
+  const draw = () => fill(box,
+    h('div', { class: 'tags' }, Object.keys(TENSES).filter((t) => tables[t].some(Boolean)).map((t) =>
+      h('button', { class: 'chip pick' + (t === tense ? ' on' : ''), onclick: () => { tense = t; draw(); } }, TENSES[t].replace(/ \(.*/, '')))),
+    h('table', {}, persons.map((i) => h('tr', {}, h('td', { class: 'muted' }, PERSONS[i]), h('td', {}, es(tables[tense][i]))))));
+  draw();
+  return box;
+}
+
+/** Opens the panel for a tree node, or for anything shaped like one: { text }. */
 export async function openPanel(node) {
   const stillLatest = beginPanel();
   const text = node.text;
   panel.hidden = false;
-  panel.replaceChildren(panelHeader(node.type === 'char' ? 'character' : node.type));
+  panel.replaceChildren(panelHeader(/^-|-$/.test(text) ? 'word part' : 'word'));
+  panel.scrollTop = 0;
+  const d = await api('GET', '/word/' + encodeURIComponent(text));
+  if (!stillLatest()) return; // something else was clicked, or the panel was closed, while this loaded
 
   // Adding or opening a card happens here in the panel, so the page behind it (a review in
   // progress, say) is left alone. Afterwards the panel shows this same item again.
   const back = () => openPanel(node);
-  // A word's buttons are chosen from node.noteId, which was read when the tree was drawn. If the
-  // card added (or deleted) is this very item, bring that up to date, or the panel would go on
-  // offering "Add as card" for a card you now have.
-  const added = (note) => {
-    if (cardKey(note.hanzi) === cardKey(text)) node.noteId = note.id;
-    back();
-  };
-  const addHere = (hanzi) => showAddForm(hanzi, { onSaved: added, onCancel: back });
-  const forget = (noteId) => { if (node.noteId === noteId) node.noteId = null; };
-  const addButton = (hanzi) => h('button', { class: 'btn', onclick: () => addHere(hanzi) }, 'Add as card');
-  const openCard = (noteId) => h('button', { class: 'btn', onclick: () => openCardPanel(noteId, { back, onDeleted: forget }) }, 'Open card');
+  const addHere = (spanish) => showAddForm(spanish, { onSaved: back, onCancel: back });
+  const openCard = (noteId) => h('button', { class: 'btn', onclick: () => openCardPanel(noteId, { back }) }, 'Open card');
+  const look = (word) => h('button', { class: 'linkword', onclick: () => openPanel({ text: word }) }, es(word));
+  const wordRow = (w) => h('div', { class: 'wordrow' }, look(w.word), h('span', { class: 'muted' }, w.gloss),
+    w.noteId ? h('span', { class: 'chip' }, 'have') : h('button', { class: 'btn quiet', title: 'Add', onclick: () => addHere(w.add) }, '+'));
 
-  if ([...text].length > 1) { // a word or phrase: everything needed is already in the node
-    add(panel,
-      h('div', { class: 'glyph' }, zh(text, node.pinyin || '')),
-      h('p', {}, node.gloss || ''),
-      whyBox(text, ''),
-      h('div', { class: 'row' }, node.noteId ? openCard(node.noteId) : addButton(text)));
-    return;
-  }
-
-  // a single character or component: ask the server for the details
-  const d = await api('GET', '/char/' + encodeURIComponent(text));
-  if (!stillLatest()) return; // something else was clicked, or the panel was closed, while this loaded
-  const noMeaning = h('span', { class: 'muted' }, 'A building block with no meaning of its own on record.');
-  const canBeCard = HAN.test(text) && d.definition;
+  const affix = /^-|-$/.test(text), known = d.entries.length > 0 || d.forms.length > 0;
+  const gender = { m: 'masculine', f: 'feminine' };
   add(panel,
-    h('div', { class: 'glyph' }, text),
-    h('p', {}, h('b', {}, d.pinyin.join(', ')), d.pinyin.length ? ' · ' : '', d.definition || noMeaning),
-    whyBox(text, d.why),
-    h('div', { class: 'row' }, d.noteId ? openCard(d.noteId) : canBeCard ? addButton(text) : null),
+    h('div', { class: 'glyph' }, es(d.add.toLowerCase().endsWith(text.toLowerCase()) ? d.add : text), affix ? null : speakButton(d.add)),
+    affix ? null : h('p', { class: 'muted small' }, es(text, { syllables: true }), ' · ', stressNote(text) || 'one syllable'),
+    d.entries.map((e) => h('p', {}, h('i', { class: 'muted' }, e.pos, gender[e.gender] ? `, ${gender[e.gender]}` : ''),
+      h('ul', { class: 'senses' }, e.senses.map((s) => h('li', {}, s.label ? h('span', { class: 'muted' }, `(${s.label}) `) : '', s.gloss))))),
+    d.forms.map((f) => h('p', {}, h('i', { class: 'muted' }, f.how + ' of '), look(f.lemma), f.gloss ? `: ${f.gloss}` : '')),
+    known ? null : h('p', { class: 'muted' }, 'Not in the dictionary.'),
+    d.falseFriend ? h('p', {}, h('b', {}, 'False friend. '), `It looks like “${d.falseFriend.looksLike}”, but means “${d.falseFriend.means}”.`) : null,
+    affix ? null : h('div', { class: 'row' }, d.noteId ? openCard(d.noteId) : known ? h('button', { class: 'btn', onclick: () => addHere(d.add) }, 'Add as card') : null),
+    d.lookalikes.length ? compareBox(text, d.lookalikes) : null,
+    d.origin ? originBox(d.origin) : null,
+    d.english.length ? h('p', { class: 'small' }, h('span', { class: 'muted' }, 'English relatives: '), d.english.join(', ')) : null,
+    d.sameOrigin.map((g) => [h('h2', {}, `Also from ${g.lang} ${g.term}`), g.words.map(wordRow)]),
+    d.family.length ? [h('h2', {}, 'Word family'), d.family.map(wordRow)] : null,
+    d.conjugation ? [h('h2', {}, `Conjugation of ${d.lemma}`), verbTable(d.conjugation)] : null,
+    d.examples.length ? [h('h2', {}, 'In a sentence'), d.examples.map((x) =>
+      h('p', { class: 'example' }, es(x.spanish), speakButton(x.spanish), h('br'), h('span', { class: 'muted small' }, x.english)))] : null,
     d.notes.length ? [
-      h('h2', {}, `In ${d.notes.length} of your cards`),
+      h('h2', {}, d.notes.length === 1 ? 'In another of your cards' : `In ${d.notes.length} other cards of yours`),
       h('div', { class: 'pills' }, d.notes.map((n) =>
-        h('button', { class: 'pill', title: n.english, onclick: () => openCardPanel(n.id, { back, onDeleted: forget }) }, n.hanzi))),
-    ] : null,
-    d.inChars.length ? [
-      h('h2', {}, `Inside ${d.inChars.length} characters you know`),
-      h('div', { class: 'pills' }, d.inChars.map((c) =>
-        h('button', { class: 'pill', onclick: () => openPanel({ text: c, type: 'char' }) }, c))),
-    ] : null,
-    d.words.length ? [
-      h('h2', {}, 'Common words with it'),
-      d.words.map((w) => h('div', { class: 'wordrow' },
-        h('span', { class: 'zh' }, w.simp),
-        h('span', { class: 'muted' }, `${w.pinyin} · ${w.meaning}`),
-        w.known
-          ? h('span', { class: 'chip' }, 'have')
-          : h('button', { class: 'btn quiet', title: 'Add', onclick: () => addHere(w.simp) }, '+'))),
+        h('button', { class: 'pill', title: n.english, onclick: () => openCardPanel(n.id, { back }) }, n.spanish))),
     ] : null);
 }
 
-/** Replaces the panel's content with the form for adding `hanzi`. onSaved gets the new card; onCancel redraws what was there before. */
-async function showAddForm(hanzi, { onSaved, onCancel }) {
+/** Replaces the panel's content with the form for adding `spanish`. onSaved gets the new card; onCancel redraws what was there before. */
+async function showAddForm(spanish, { onSaved, onCancel }) {
   const stillLatest = beginPanel();
-  const form = await cardForm({ text: hanzi, onSaved, onCancel });
+  const form = await cardForm({ text: bareWord(spanish) && spanish, onSaved, onCancel });
   if (!stillLatest()) return;
   panel.replaceChildren(
     panelHeader('new card'),
@@ -117,9 +119,8 @@ async function showAddForm(hanzi, { onSaved, onCancel }) {
  * Shows one of your cards in the panel: how well you remember it, and the form to edit it.
  *   back   what Save and Cancel return to; by default the panel closes
  *   focus  true to put the cursor in the form straight away (the Edit button on the Review page)
- *   onDeleted  called with the card's id if it is deleted here
  */
-export async function openCardPanel(noteId, { back = closePanel, focus = false, onDeleted = () => {} } = {}) {
+export async function openCardPanel(noteId, { back = closePanel, focus = false } = {}) {
   const stillLatest = beginPanel();
   const data = await apiOrNull('/notes/' + noteId);
   if (!data) {
@@ -128,12 +129,12 @@ export async function openCardPanel(noteId, { back = closePanel, focus = false, 
   }
   const { note } = data;
   // After a delete there is nothing to go back to: the item behind may be the deleted card itself.
-  const editor = await cardEditor({ note, onSaved: back, onCancel: back, onDeleted: () => { onDeleted(note.id); closePanel(); } });
+  const editor = await cardEditor({ note, onSaved: back, onCancel: back, onDeleted: closePanel });
   if (!stillLatest()) return;
   panel.hidden = false;
   panel.replaceChildren(
     panelHeader('your card'),
-    h('div', { class: 'glyph' }, zh(note.hanzi, note.pinyin)),
+    h('div', { class: 'glyph' }, es(note.spanish), speakButton(note.spanish)),
     h('p', {}, note.english),
     h('h2', {}, 'Memory'),
     memoryTable(note),

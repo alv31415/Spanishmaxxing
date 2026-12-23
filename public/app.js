@@ -10,11 +10,13 @@ import { api } from './ui/api.js';
 import { session, toast, installTooltips } from './ui/common.js';
 import { hasHint, showHint } from './ui/hints.js';
 import { closePanel } from './ui/panel.js';
+import { hush } from './ui/speak.js';
 import { latestOnly } from './shared/latest-only.js';
 import { reviewView } from './views/review.js';
 import { cardsView } from './views/cards.js';
 import { noteView } from './views/note.js';
 import { addView } from './views/add.js';
+import { practiceView } from './views/practice.js';
 import { discoverView } from './views/discover.js';
 import { statsView } from './views/stats.js';
 import { settingsView } from './views/settings.js';
@@ -23,10 +25,10 @@ import { helpView } from './views/help.js';
 // address -> view. '#/note/12' uses the 'note' view with 12 as its argument.
 const VIEWS = {
   review: reviewView, cards: cardsView, note: noteView, add: addView,
-  discover: discoverView, stats: statsView, settings: settingsView, help: helpView,
+  practice: practiceView, discover: discoverView, stats: statsView, settings: settingsView, help: helpView,
 };
 
-// The keyboard shortcuts of the page on screen (only Review has any). A view sets it with ctx.onKey().
+// The keyboard shortcuts of the page on screen (only Review and Practice have any). A view sets it with ctx.onKey().
 let keyHandler = null;
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') closePanel();
@@ -69,6 +71,7 @@ async function route() {
   keyHandler = null;
   deckChangedHandler = null;
   closePanel();
+  hush(); // stop a sentence still being read out on the page being left
   const navName = viewName === 'note' ? 'cards' : viewName; // a card's page belongs to the Cards tab
   document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('active', a.getAttribute('href') === '#/' + navName));
 
@@ -92,7 +95,7 @@ async function route() {
   try {
     const state = await api('GET', '/state');
     if (!isCurrent()) return;
-    Object.assign(session, { settings: state.settings, ai: state.ai, deckSize: state.notes, starterCount: state.starterCount });
+    Object.assign(session, { settings: state.settings, ai: state.ai, keyHint: state.keyHint, deckSize: state.notes, starterCount: state.starterCount });
     if (state.sandbox) showSandboxBadge();
     await VIEWS[viewName](ctx);
   } catch (e) {

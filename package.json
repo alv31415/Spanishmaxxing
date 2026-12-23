@@ -1,14 +1,13 @@
 {
-  "name": "mandarinmaxxing",
+  "name": "spanishmaxxing",
   "version": "0.1.0",
   "private": true,
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
-  "description": "Personal Mandarin flashcards: spaced repetition, character breakdowns, stats, suggestions.",
+  "description": "Personal Spanish flashcards: spaced repetition, stress colours, word origins, lookalikes, conjugation.",
   "scripts": {
     "start": "node server.js",
     "setup": "node scripts/setup.js",
-    "import": "node scripts/import-deck.js",
     "sandbox": "node scripts/sandbox.js",
     "test": "node --test \"test/*.test.js\""
   },

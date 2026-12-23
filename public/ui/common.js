@@ -1,12 +1,13 @@
-// Small pieces used by several pages: what we know about the session, messages, Chinese text, labels.
+// Small pieces used by several pages: what we know about the session, messages, Spanish text, labels.
 import { $, h } from './dom.js';
-import { HAN, toneOf } from '../shared/pinyin.js';
+import { STRESS_KINDS, STRESS_NAMES, WORD, stress } from '../shared/spanish.js';
 import { isSubmitEnter } from '../shared/keys.js';
 
 /** Facts refreshed from GET /api/state on every navigation (see route() in app.js). */
 export const session = {
-  settings: { toneColors: true, breakdownDepth: 'parts' },
-  ai: false,          // is a Claude key set up?
+  settings: { stressColors: true, showSyllables: false, breakdownDepth: 'parts', autoSpeak: true, accent: 'es-ES' },
+  ai: false,          // is a Claude key set up (and Claude not switched off)?
+  keyHint: null,      // how that key ends ("…aB3d"), to tell which one it is
   deckSize: 0,        // number of notes; 0 means a first-time user
   starterCount: 0,    // how many example cards the welcome screen offers
 };
@@ -47,32 +48,40 @@ export function remember(key, value) {
   } catch { /* storage unavailable: the choice just will not be remembered */ }
 }
 
-// ---------- Chinese text ----------
+// ---------- Spanish text ----------
 /**
- * Chinese text, with pinyin above each character and tone colours.
- *   showPinyin  false to hide the pinyin (lists, and the question side of a card)
- *   color       false to hide tone colours as well, so the question side does not give tones away
- * Pinyin is matched to characters one syllable each; if the counts differ it is shown underneath instead.
+ * Spanish text with the stressed syllable of each word coloured by kind (aguda, llana, …) and, when
+ * the syllable setting is on, words split into syllables: can·sa·do.
+ *   color      false for plain text
+ *   syllables  true or false to override the setting
+ * A one-syllable word is left alone: there is nothing to choose.
  */
-export function zh(hanzi, pinyin = '', { cls = '', showPinyin = true, color = true } = {}) {
-  const syllables = pinyin.trim().split(/\s+/).filter(Boolean);
-  const chars = [...hanzi];
-  const aligned = syllables.length === chars.filter((c) => HAN.test(c)).length;
-  const tones = session.settings.toneColors && color ? 'tones' : '';
-  const out = h('span', { class: `zh ${tones} ${cls}`, lang: 'zh-Hans' });
-  let i = 0;
-  for (const c of chars) {
-    if (!HAN.test(c) || !aligned) { out.append(c); continue; }
-    const syllable = syllables[i++];
-    const tone = 't' + toneOf(syllable);
-    out.append(showPinyin ? h('ruby', { class: tone }, c, h('rt', { class: tone }, syllable)) : h('span', { class: tone }, c));
+export function es(text, { cls = '', color = true, syllables = session.settings.showSyllables } = {}) {
+  const out = h('span', { class: `es ${session.settings.stressColors && color ? 'stress' : ''} ${cls}`, lang: 'es' });
+  let end = 0;
+  const shown = text.normalize('NFC');
+  for (const m of shown.matchAll(WORD)) {
+    out.append(shown.slice(end, m.index));
+    end = m.index + m[0].length;
+    const s = stress(m[0]);
+    s.parts.forEach((part, i) => {
+      if (i && syllables) out.append(h('span', { class: 'dot', 'aria-hidden': 'true' }, '·'));
+      const kind = i === s.index ? s.kind : i === s.secondary ? 'secondary' : '';
+      out.append(kind ? h('span', { class: 's-' + kind }, part) : part);
+    });
   }
-  if (!aligned && showPinyin && pinyin) return h('span', {}, out, h('div', { class: 'py' }, pinyin));
+  out.append(shown.slice(end));
   return out;
 }
 
+/** "esdrújula — stressed on the third-to-last syllable (the written accent marks it)"; '' for one syllable. */
+export function stressNote(word) {
+  const s = stress(word);
+  return s.index < 0 ? '' : `${STRESS_NAMES[s.kind]} — ${STRESS_KINDS[s.kind]} (${s.rule})`;
+}
+
 // ---------- labels ----------
-export const directionLabel = (direction) => (direction === 'zh2en' ? '中 → EN' : 'EN → 中');
+export const directionLabel = (direction) => (direction === 'es2en' ? 'ES → EN' : 'EN → ES');
 
 /** plural(1, 'card') -> "1 card";  plural(3, 'card') -> "3 cards" */
 export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -92,7 +101,7 @@ export const dayLabel = (ms) => new Date(ms).toLocaleDateString(undefined, { mon
 export const kbd = (key) => h('kbd', {}, key);
 
 // ---------- forms ----------
-/** { hanzi: <input>, english: <input> }  ->  { hanzi: '你好', english: 'Hello' } */
+/** { spanish: <input>, english: <input> }  ->  { spanish: 'hola', english: 'hello' } */
 export const formValues = (fields) => Object.fromEntries(Object.entries(fields).map(([name, el]) => [name, el.value]));
 
 /** Enter in one of these single-line boxes runs `save` (see isSubmitEnter for which Enters count). */
@@ -139,6 +148,6 @@ export function escapeTo(el, cancel) {
 export const deckChanged = () => document.dispatchEvent(new Event('deckchanged'));
 
 /** Opens the Add page with this text filled in. */
-export function goAdd(hanzi) {
-  location.hash = '#/add?text=' + encodeURIComponent(hanzi);
+export function goAdd(spanish) {
+  location.hash = '#/add?text=' + encodeURIComponent(spanish);
 }

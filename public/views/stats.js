@@ -1,8 +1,9 @@
 // The Stats page. All numbers come from one request, GET /api/stats (lib/stats.js); this file only draws them.
 import { h, fill } from '../ui/dom.js';
 import { api } from '../ui/api.js';
-import { dayLabel, directionLabel } from '../ui/common.js';
+import { dayLabel, directionLabel, es, fmtDue } from '../ui/common.js';
 import { openPanel } from '../ui/panel.js';
+import { STRESS_KINDS, STRESS_NAMES } from '../shared/spanish.js';
 
 const percent = (fraction) => Math.round(fraction * 100) + '%';
 const headerRow = (...titles) => h('tr', {}, titles.map((title) => h('th', {}, title)));
@@ -20,43 +21,19 @@ function dayBars(rows, value, tooltip) {
     h('div', { class: 'axis' }, h('span', {}, dayLabel(rows[0].day)), h('span', {}, dayLabel(rows[rows.length - 1].day))));
 }
 
-/** Horizontal bars for "how many of your characters contain this part". Clicking one opens the side panel. */
-function partBars(rows) {
+/** Horizontal bars with a label, a count and the words behind it. */
+function wordBars(rows, label) {
   const max = Math.max(1, ...rows.map((r) => r.count));
-  return rows.map((r) => h('div', {
-    class: 'hbar', 'data-tip': r.chars.join(' '), onclick: () => openPanel({ text: r.ch, type: 'component' }),
-  },
-    h('span', { class: 'zh' }, r.ch),
-    h('span', { class: 'muted' }, (r.meaning || '').split(/[;,]/)[0]),
+  return rows.map((r) => h('div', { class: 'hbar', 'data-tip': r.words.join(', ') || 'none yet' },
+    h('span', {}, label(r.key)),
     h('span', { class: 'track' }, h('i', { style: `width:${(r.count / max) * 100}%` })),
     h('span', { class: 'n' }, r.count)));
 }
-
-const PART_TABS = [
-  { key: 'radicals', label: 'Radicals', about: 'How many of your characters are filed under each radical.' },
-  { key: 'components', label: 'All components', about: 'How many of your characters contain each building block, at any depth.' },
-  { key: 'characters', label: 'Characters', about: 'How many of your cards each character appears in.' },
-];
 
 export async function statsView(ctx) {
   ctx.page.className = 'wide';
   const s = await api('GET', '/stats');
   const t = s.totals;
-
-  // ---------- "what your characters are made of": three tabs sharing one area ----------
-  let tab = 'radicals';
-  const tabs = h('div', { class: 'tabs' });
-  const partBox = h('div');
-  function drawParts() {
-    const selectTab = (key) => { tab = key; drawParts(); };
-    fill(tabs, PART_TABS.map((p) => h('button', { class: tab === p.key ? 'on' : '', onclick: () => selectTab(p.key) }, p.label)));
-    // characters arrive in a different shape from radicals/components; give them the same one
-    const rows = tab === 'characters'
-      ? s.characters.map((c) => ({ ch: c.ch, meaning: '', count: c.count, chars: c.notes }))
-      : s[tab];
-    fill(partBox, h('p', { class: 'muted small' }, PART_TABS.find((p) => p.key === tab).about), partBars(rows));
-  }
-  drawParts();
 
   // ---------- tables ----------
   const tagRow = (g) => h('tr', {},
@@ -70,7 +47,7 @@ export async function statsView(ctx) {
   ];
 
   const difficultyRow = (c) => h('tr', {},
-    h('td', { class: 'zh' }, h('a', { href: '#/note/' + c.note_id }, c.hanzi)),
+    h('td', {}, h('a', { href: '#/note/' + c.note_id }, es(c.spanish))),
     h('td', {}, directionLabel(c.direction)),
     h('td', {}, c.attempts),
     h('td', {}, c.failures),
@@ -80,7 +57,11 @@ export async function statsView(ctx) {
     ? h('table', {}, headerRow('Card', 'Direction', 'Attempts', 'Forgot', 'Avg. time', 'Stability'), s.cards.map(difficultyRow))
     : h('p', { class: 'muted' }, 'Appears after your first reviews.');
 
-  const hskRow = (r) => h('tr', {}, h('td', {}, r.level === 7 ? '7–9' : r.level), h('td', {}, r.known), h('td', {}, r.total));
+  const mixupRow = (m) => h('tr', {},
+    h('td', {}, h('a', { href: '#/note/' + m.note_id }, es(m.spanish))), h('td', { class: 'muted' }, m.english),
+    h('td', {}, h('button', { class: 'pill', onclick: () => openPanel({ text: m.word, type: 'word' }) }, es(m.word))), h('td', { class: 'muted' }, m.other),
+    h('td', {}, m.count));
+  const drillRow = (d) => h('tr', {}, h('td', {}, d.name), h('td', {}, d.pattern), h('td', {}, d.reps), h('td', {}, d.lapses), h('td', {}, fmtDue(d.due)));
 
   const activityTip = (r) => {
     const recalled = r.reviews ? `, ${percent(r.correct / r.reviews)} recalled` : '';
@@ -91,8 +72,7 @@ export async function statsView(ctx) {
     h('h1', {}, 'Stats'),
     h('div', { class: 'tiles' },
       tile(t.notes, 'phrases'),
-      tile(t.characters, 'unique characters'),
-      tile(t.radicals, 'radicals met'),
+      tile(t.words, 'different words'),
       tile(t.reviewsToday, 'reviews today'),
       tile(t.reviews, 'reviews in total'),
       tile(t.retention == null ? '—' : percent(t.retention), 'recall on mature cards'),
@@ -105,9 +85,16 @@ export async function statsView(ctx) {
     h('h2', {}, 'Cards coming due, next 14 days'),
     dayBars(s.forecast, (r) => r.due, (r) => `${dayLabel(r.day)}: ${r.due} due`),
 
-    h('h2', {}, 'What your characters are made of'), tabs, partBox,
+    s.mixups.length ? [h('h2', {}, 'Words you mix up'),
+      h('table', {}, headerRow('Card', '', 'You answered', '', 'Times'), s.mixups.map(mixupRow))] : null,
+    s.drills.length ? [h('h2', {}, 'Verb and grammar patterns, weakest first'),
+      h('table', {}, headerRow('Practice', 'Pattern', 'Answers', 'Lapses', 'Next'), s.drills.map(drillRow))] : null,
+    s.origins.length ? [h('h2', {}, 'Where your words come from'),
+      h('p', { class: 'muted small' }, 'Older languages named in the recorded origin of each word. One word can have passed through several.'),
+      wordBars(s.origins, (lang) => lang)] : null,
+    h('h2', {}, 'How your words are stressed'), wordBars(s.stress, (kind) => h('span', { 'data-tip': STRESS_KINDS[kind] }, STRESS_NAMES[kind])),
     byTag,
     h('h2', {}, 'Cards by difficulty'), byDifficulty,
-    h('h2', {}, 'HSK words in your deck'),
-    h('table', {}, headerRow('Level', 'In your deck', 'Words at this level'), s.hsk.map(hskRow)));
+    h('h2', {}, 'Common words you have'),
+    h('table', {}, headerRow('Most frequent', 'You have', 'In the dictionary'), s.frequency.map((f) => h('tr', {}, h('td', {}, 'top ' + f.limit), h('td', {}, f.known), h('td', {}, f.total)))));
 }

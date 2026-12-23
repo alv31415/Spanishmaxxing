@@ -1,4 +1,4 @@
-// The Add page: type Chinese, watch the breakdown appear, save it as a card.
+// The Add page: type Spanish, watch the breakdown appear, save it as a card.
 // The form itself lives in ui/card-form.js, because the side panel shows the same one.
 import { h, fill } from '../ui/dom.js';
 import { session } from '../ui/common.js';
@@ -27,8 +27,8 @@ export async function addView(ctx) {
   ctx.onDeckChanged(form.refresh);
 
   fill(ctx.page,
-    h('h1', {}, 'Add a phrase'),
-    h('p', { class: 'muted' }, 'Type or paste Chinese. You will see what it is made of and which parts you already know.'),
+    h('h1', {}, 'Add a word or phrase'),
+    h('p', { class: 'muted' }, 'Type or paste Spanish. You will see how it is built and which parts you already know.'),
     form.el,
     treeBox);
 }

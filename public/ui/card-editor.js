@@ -33,8 +33,7 @@ export function memoryTable(note) {
 export async function cardEditor({ note, onSaved, onDeleted, onCancel = null, extra = null }) {
   const tags = tagEditor(note.tags, await api('GET', '/tags'));
   const fields = {
-    hanzi: h('input', { type: 'text', value: note.hanzi, class: 'zh' }),
-    pinyin: h('input', { type: 'text', value: note.pinyin }),
+    spanish: h('input', { type: 'text', value: note.spanish, lang: 'es' }),
     english: h('input', { type: 'text', value: note.english }),
     notes: h('textarea', { rows: 2, value: note.notes }),
   };
@@ -57,18 +56,17 @@ export async function cardEditor({ note, onSaved, onDeleted, onCancel = null, ex
   }
 
   async function remove() {
-    if (!confirm(`Delete “${note.hanzi}” and its review history?`)) return;
+    if (!confirm(`Delete “${note.spanish}” and its review history?`)) return;
     await api('DELETE', '/notes/' + note.id);
     session.deckSize -= 1;
-    toast(`Deleted ${note.hanzi}`);
+    toast(`Deleted ${note.spanish}`);
     deckChanged();
     onDeleted();
   }
 
-  saveOnEnter([fields.hanzi, fields.pinyin, fields.english], save);
+  saveOnEnter([fields.spanish, fields.english], save);
   const el = h('div', { class: 'cardform' },
-    h('label', {}, 'Chinese'), fields.hanzi,
-    h('label', {}, 'Pinyin (one syllable per character)'), fields.pinyin,
+    h('label', {}, 'Spanish (nouns with el or la)'), fields.spanish,
     h('label', {}, 'English'), fields.english,
     h('label', {}, 'Notes'), fields.notes,
     h('label', {}, 'Tags (click to switch on or off; a card can have several)'), tags.el,

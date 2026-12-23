@@ -7,8 +7,8 @@ import { kbd, recall, remember } from './common.js';
 const HINTS = {
   review: () => [
     'Recall the answer, press ', kbd('space'), ' to flip, then grade yourself ', kbd('1'), '–', kbd('4'),
-    '. Honest grades decide when the card comes back. ', kbd('b'), ' shows how the characters are built, ',
-    kbd('t'), ' switches to typing your answer.',
+    '. Honest grades decide when the card comes back. ', kbd('s'), ' splits words into syllables, ',
+    kbd('b'), ' shows how they are built, ', kbd('t'), ' switches to typing, which also catches words you mix up.',
   ],
   cards: () => [
     'Everything in your deck. Click a card to edit it, see its breakdown and give it tags. '
@@ -16,14 +16,17 @@ const HINTS = {
     + 'or pick it on the Review page to study just that group.',
   ],
   add: () => [
-    'Pinyin and a translation are filled in for you as you type. Check them, add tags if you like, then save.',
+    'A translation is filled in for you as you type. Check it, add tags if you like, then save.',
+  ],
+  practice: () => [
+    'Conjugation by pattern: get one verb right and the whole pattern waits longer. Type the form and press ', kbd('enter'), '.',
   ],
   discover: () => [
-    'Ideas for what to learn next, chosen to reuse characters you already have. Add one with a click, or dismiss it. '
+    'Ideas for what to learn next, mostly relatives of words you already have. Add one with a click, or dismiss it. '
     + 'With Claude set up you can also ask for ideas to grow one tag.',
   ],
   stats: () => [
-    'How much you review, which radicals and components keep turning up across your cards, and how far along each tag is.',
+    'How much you review, where your words come from, which ones you mix up, and how far along each tag is.',
   ],
 };
 

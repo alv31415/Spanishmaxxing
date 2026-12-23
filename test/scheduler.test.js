@@ -7,12 +7,12 @@ import { nextCard, answer, counts } from '../lib/scheduler.js';
 import { stats } from '../lib/stats.js';
 
 test('one showing of a card can be answered only once', async () => {
-  await withNotes([['回归一', 'regression one']], ({ ids, db, cardOf }) => {
-    const now = quietDay(), card = cardOf(ids[0], 'zh2en');
+  await withNotes([['ventana', 'regression one']], ({ ids, db, cardOf }) => {
+    const now = quietDay(), card = cardOf(ids[0], 'es2en');
     answer(card.id, 3, { now, expectReps: card.reps });
     assert.throws(() => answer(card.id, 3, { now: now + 50, expectReps: card.reps }), (e) => e.status === 409);
     assert.equal(db.prepare('SELECT COUNT(*) n FROM reviews WHERE card_id = ?').get(card.id).n, 1);
-    answer(card.id, 3, { now: now + 11 * MIN, expectReps: cardOf(ids[0], 'zh2en').reps }); // the next showing is fine
+    answer(card.id, 3, { now: now + 11 * MIN, expectReps: cardOf(ids[0], 'es2en').reps }); // the next showing is fine
   });
 });
 
@@ -21,20 +21,20 @@ test('the new-card count never promises a card the queue will not give', async (
   const before = getSettings().newPerDay;
   setSettings({ newPerDay: 500 });
   try {
-    await withNotes([['回归二', 'regression two'], ['回归三', 'regression three']], ({ ids, db, cardOf }) => {
+    await withNotes([['perro', 'regression two'], ['azul', 'regression three']], ({ ids, db, cardOf }) => {
       const tag = Number(db.prepare("INSERT INTO tags(name) VALUES('reg-scope')").run().lastInsertRowid);
       ids.forEach((i) => db.prepare('INSERT INTO note_tags(note_id, tag_id) VALUES(?, ?)').run(i, tag));
       const now = quietDay();
       assert.equal(counts(now, db, tag).new, 4);
-      ids.forEach((i) => answer(cardOf(i, 'zh2en').id, 4, { now })); // "easy": both leave the learning queue
+      ids.forEach((i) => answer(cardOf(i, 'es2en').id, 4, { now })); // "easy": both leave the learning queue
       const c = counts(now + 1000, db, tag);
       assert.equal(nextCard(now + 1000, db, tag), null);
       assert.deepEqual([c.new, c.newTotal, c.newHeld, c.limitReached], [0, 2, 2, false]); // held, not "limit reached"
       const tomorrow = counts(now + DAY, db, tag);
       assert.equal(tomorrow.new, 2);
-      assert.equal(nextCard(now + DAY, db, tag).direction, 'en2zh');
+      assert.equal(nextCard(now + DAY, db, tag).direction, 'en2es');
       // studying one direction only: the other direction's cards are neither counted nor offered
-      setSettings({ directions: 'zh2en' });
+      setSettings({ directions: 'es2en' });
       const oneWay = counts(now + DAY, db, tag);
       assert.deepEqual([oneWay.new, oneWay.newTotal, nextCard(now + DAY, db, tag)], [0, 0, null]);
       setSettings({ directions: 'both' });
@@ -58,8 +58,8 @@ test('study days follow the calendar and roll over at 04:00', async () => {
     day = next;
   }
   // reviews at 03:30 and 04:30 on the same morning fall on two different study days
-  await withNotes([['凌晨', 'small hours']], ({ ids, db, cardOf }) => {
-    const card = cardOf(ids[0], 'zh2en').id, base = quietDay();
+  await withNotes([['madrugada', 'small hours']], ({ ids, db, cardOf }) => {
+    const card = cardOf(ids[0], 'es2en').id, base = quietDay();
     const morning = new Date(base); morning.setHours(3, 30, 0, 0);
     const log = db.prepare("INSERT INTO reviews(card_id, ts, rating, mode, prev) VALUES(?, ?, 3, 'flip', '{}')");
     log.run(card, morning.getTime());
@@ -73,13 +73,25 @@ test('study days follow the calendar and roll over at 04:00', async () => {
 });
 
 test('the streak counts every consecutive study day, however many', async () => {
-  await withNotes([['回归四', 'regression four']], ({ ids, db, cardOf }) => {
-    const card = cardOf(ids[0], 'zh2en').id, now = quietDay();
+  await withNotes([['lluvia', 'regression four']], ({ ids, db, cardOf }) => {
+    const card = cardOf(ids[0], 'es2en').id, now = quietDay();
     const log = db.prepare("INSERT INTO reviews(card_id, ts, rating, mode, prev) VALUES(?, ?, 3, 'flip', '{}')");
     for (let d = 1; d <= 45; d++) log.run(card, now - d * DAY);       // 45 days in a row, none yet today
     assert.equal(stats(now).totals.streak, 45);
     log.run(card, now);
     assert.equal(stats(now).totals.streak, 46);
     assert.equal(stats(now + 2 * DAY).totals.streak, 0);              // a missed day ends it
+  });
+});
+
+test('two new lookalikes are not introduced on the same day', async () => {
+  await withNotes([['cansado', 'tired'], ['casado', 'married'], ['azul', 'blue']], ({ ids, cardOf }) => {
+    const now = quietDay();
+    assert.equal(counts(now).new, 6);
+    answer(cardOf(ids[0], 'es2en').id, 4, { now });
+    // held: the other side of cansado, and both sides of casado
+    assert.deepEqual([counts(now + 1000).new, counts(now + 1000).newHeld], [2, 3]);
+    assert.equal(nextCard(now + 1000).spanish, 'azul');
+    assert.equal(counts(now + DAY).newHeld, 0, 'the next day casado may come');
   });
 });
