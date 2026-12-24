@@ -1,7 +1,8 @@
 // The Help page (the "?" link): shortcuts, what each page is for, and how tags work.
 import { h, fill } from '../ui/dom.js';
-import { toast, kbd } from '../ui/common.js';
+import { session, toast, kbd } from '../ui/common.js';
 import { resetHints } from '../ui/hints.js';
+import { issueUrl, FEEDBACK_FORM } from '../shared/feedback.js';
 
 const row = (what, text) => h('tr', {}, h('td', {}, what), h('td', { class: 'muted' }, text));
 
@@ -10,6 +11,9 @@ export function helpView(ctx) {
     resetHints();
     toast('Hints will show again on each page');
   };
+  // Links that open in a new tab, so the app stays where it is.
+  const outside = (href, label) => h('a', { class: 'btn', href, target: '_blank', rel: 'noopener' }, label);
+  const about = { ...session.about, browser: navigator.userAgent };
   fill(ctx.page, h('div', { class: 'help' },
     h('h1', {}, 'Help'),
     h('p', {}, 'Each card is shown again just before you are likely to forget it. '
@@ -44,8 +48,19 @@ export function helpView(ctx) {
 
     h('h2', {}, 'Tips'),
     h('p', {}, 'The coloured syllable is the stressed one. The colour says how far it is from the end of the word; Settings has the key.'),
+    h('p', {}, 'Under the breakdown of a phrase, “How this sentence works” explains the patterns it is built from. With an AI set up, it also says what each word is doing there.'),
     h('p', {}, 'Click any word in a breakdown to see its meanings, where it comes from, words that share its origin, and its conjugation.'),
     h('p', {}, 'Use typing mode now and then. When a wrong answer is really another word, the app remembers the pair and shows the two side by side from then on.'),
     h('p', {}, 'Lookalikes are shown only once you have studied both, and two new lookalikes are never introduced on the same day: learning them together is what mixes them up.'),
-    h('div', { class: 'row' }, h('button', { class: 'btn', onclick: showHintsAgain }, 'Show the page hints again'))));
+    h('div', { class: 'row' }, h('button', { class: 'btn', onclick: showHintsAgain }, 'Show the page hints again')),
+
+    h('h2', {}, 'Feedback'),
+    h('p', {}, 'Found something that does not work, or have an idea? Both are welcome. The first two buttons open a page on GitHub with the questions '
+      + 'already written; you need a free GitHub account to send it. The third is a short form that needs no account.'),
+    h('div', { class: 'row' },
+      outside(issueUrl('bug', about), 'Report a problem'),
+      outside(issueUrl('idea'), 'Suggest an idea'),
+      FEEDBACK_FORM ? outside(FEEDBACK_FORM, 'Use the form instead') : null),
+    h('p', { class: 'muted small' }, 'The app sends nothing by itself. A problem report starts with the versions of the app and of your browser, '
+      + 'which you can read and delete before sending. Your cards are never included.')));
 }

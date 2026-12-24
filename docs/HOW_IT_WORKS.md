@@ -51,6 +51,7 @@ Step 1 also sends how many times the card had been answered when you saw it. If 
 | `lib/practice.js` | The Practice queue: patterns, questions, gap sentences |
 | `lib/false-friends.js` | Spanish words that look like a different English word |
 | `lib/latin-american.js` | Everyday words that differ between Spain and Latin America |
+| `lib/grammar.js` | "How this sentence works": what each word does in a sentence, and its patterns |
 | `lib/lookup.js` | What the page asks about text that is not a card yet, and the story of a word |
 | `lib/notes.js`, `lib/tags.js` | Cards and tags |
 | `lib/starter.js` | The example cards offered to a new user |
@@ -72,6 +73,7 @@ Step 1 also sends how many times the card had been answered when you saw it. If 
 | `public/ui/tree.js`, `panel.js` | The breakdown tree, and the side panel that opens from it |
 | `public/ui/compare.js` | The "easy to mix up" box |
 | `public/ui/equivalents.js` | The "In Latin America" box, and the Spain / Latin America buttons above a verb table |
+| `public/ui/grammar.js` | The "How this sentence works" box under a breakdown |
 | `public/ui/speak.js` | Playing sound (the Mac's voice from `lib/speech.js`, else the browser's) |
 | `public/ui/card-form.js`, `card-editor.js` | Adding and editing a card, on a page or in the side panel |
 
@@ -82,7 +84,8 @@ Step 1 also sends how many times the card had been answered when you saw it. If 
 | `public/shared/spanish.js` | Syllables, stress, rhyme, checking a typed answer, and the "same card" key |
 | `public/shared/similar.js` | When two words are easy to confuse, and which letters tell them apart |
 | `public/shared/verbs.js` | Regular endings, and sorting verbs into patterns |
-| `public/shared/review-logic.js`, `latest-only.js`, `keys.js`, `tree-depth.js` | Small decisions of the pages |
+| `public/shared/review-logic.js`, `latest-only.js`, `keys.js`, `tree-depth.js`, `tree-roles.js` | Small decisions of the pages |
+| `public/shared/feedback.js` | Where the feedback buttons on the Help page lead: the repository's address, and the text a new issue starts with |
 
 These live under `public/` because a browser can only load files from that folder; the server and the tests import them from there.
 
@@ -257,6 +260,15 @@ Verbs come from your deck first, then from the most common ones. When an example
 
 The app teaches the Spanish of Spain. `equivalents()` finds words of a text that are different in Latin America, in any form (*aparqué* → *estacionar*), and the other way round (*carro* → *coche*). The list is written by hand, because the region labels in Wiktionary are too uneven to pair words up automatically. The server always sends what it finds; the page shows it only when the setting `latinAmerica` is on. A verb table can be switched to Latin America on the spot: `latinAmericanRows()` puts *ustedes*, with the form of *ellos*, in the place of *vosotros*.
 
+### How a sentence works (`lib/grammar.js`)
+
+The breakdown explains one word at a time, which cannot say why it is *me gusta* and not *yo gusto*. `sentenceNotes()` looks at the whole sentence:
+
+- **Offline**, `PATTERNS` holds about 35 common patterns, each with a test that looks at the words and their forms (*cuando* followed closely by a present subjunctive). When unsure a test says no, and at most three patterns are shown.
+- **With an AI**, it returns one line per word on its job in this sentence, and usually one pattern, two at most. Its instructions (`explainSentence()` in `lib/prompts.js`) ask for everyday words, for a fixed expression to be called one, with a picture that leads from its words to its meaning, and for "usually" rather than "never" where speakers differ. The patterns come before the words in the answer on purpose: labels written before the explanation were sometimes wrong.
+
+The page asks twice (`ui/grammar.js`): first with `?ai=0` for the offline notes, shown at once, then for the AI's, which is saved so that each sentence is paid for once. When the roles arrive, `applyRoles()` puts them into the tree in place of the dictionary meanings, but only if they match its words one for one.
+
 ### Statistics (`lib/stats.js`)
 
 Every number on the Stats page is computed on request from the notes and the `reviews` log. Nothing is stored, so it cannot drift out of date.
@@ -394,6 +406,7 @@ All styling is in `public/style.css`: the page code only names classes. The one 
 | Change the order cards appear | `nextCard()` in `lib/scheduler.js` |
 | Add a false friend | `lib/false-friends.js` |
 | Add a word that differs in Latin America | `WORDS` in `lib/latin-american.js` |
+| Add a sentence pattern | `PATTERNS` in `lib/grammar.js`, with an example in `test/grammar.test.js` |
 | Change when two words count as lookalikes | `likeness()` in `public/shared/similar.js` |
 | Change which verb patterns exist | `PATTERNS` and `patternOf()` in `public/shared/verbs.js` |
 | Change what the AI is asked | The texts in `lib/prompts.js` |

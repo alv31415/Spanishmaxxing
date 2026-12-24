@@ -10,6 +10,8 @@ import { openCardPanel } from '../ui/panel.js';
 import { prepare, speak, speakButton } from '../ui/speak.js';
 import { compareBox } from '../ui/compare.js';
 import { equivalentsBox } from '../ui/equivalents.js';
+import { grammarBox } from '../ui/grammar.js';
+import { applyRoles } from '../shared/tree-roles.js';
 import { checkTyped } from '../shared/spanish.js';
 import { reviewKeyAction, suggestedGrade, waitingNote, deckChangeAction } from '../shared/review-logic.js';
 import { latestOnly } from '../shared/latest-only.js';
@@ -32,6 +34,10 @@ export async function reviewView(ctx) {
   let busy = false;      // true while an answer is being saved, so a second press cannot grade the same card again
   const beginTree = latestOnly(); // a breakdown that arrives after the card has changed is dropped
   let treeState = null;  // how far this card's breakdown is opened; kept while the card stays on screen
+  // "How this sentence works" for this card. The box is made once per card, not on every redraw,
+  // because making it asks the server (and, the first time, the AI). `roles` is what each word
+  // does in the sentence, once known; it replaces the dictionary meanings in the tree.
+  let grammar = null, roles = null;
 
   // ---------- actions ----------
   async function load() {
@@ -49,6 +55,8 @@ export async function reviewView(ctx) {
     verdict = null;
     mixup = null;
     tree = null;
+    grammar = null;
+    roles = null;
     treeState = newTreeState(session.settings.breakdownDepth);
     started = Date.now();
     render();
@@ -114,6 +122,15 @@ export async function reviewView(ctx) {
     const loaded = (await api('GET', '/notes/' + card.note_id)).tree;
     if (!stillLatest()) return;
     tree = loaded;
+    applyRoles(tree, roles);
+    const shown = card;
+    grammar ||= grammarBox(card.spanish, {
+      onWords: (words) => {
+        if (card !== shown) return; // the answer came back after the card changed
+        roles = words;
+        if (tree && applyRoles(tree, roles)) render();
+      },
+    });
     render();
   }
 
@@ -150,8 +167,9 @@ export async function reviewView(ctx) {
     tags = numbers.tags;
     scope = numbers.tag || 0;
     const { spanish, english, notes, needs_check } = data.note;
+    if (spanish !== card.spanish) { grammar = null; roles = null; tree = null; } // another sentence: its breakdown is asked for afresh
     Object.assign(card, { spanish, english, notes, needs_check });
-    if (tree) tree = data.tree; // a part you just added is now drawn as "already in your cards"
+    if (tree) { tree = data.tree; applyRoles(tree, roles); } // a part you just added is now drawn as "already in your cards"
     render();
   }
 
@@ -266,7 +284,7 @@ export async function reviewView(ctx) {
         flipped ? h('div', { class: 'row' },
           h('button', { class: 'btn quiet', onclick: toggleTree }, tree ? 'Hide breakdown' : 'Break down', kbd('b')),
           h('button', { class: 'btn quiet', onclick: () => openCardPanel(card.note_id, { focus: true }) }, 'Edit')) : null),
-      tree ? treeView(tree, treeState) : null);
+      tree ? [treeView(tree, treeState), grammar] : null);
     input?.focus();
 
     ctx.onKey((e) => {

@@ -40,7 +40,7 @@ export async function settingsView(ctx) {
       try { await save({ models: { ...session.settings.models, [p.id]: e.target.value.trim() } }); } catch (err) { toast('That is not a model name'); drawAi(); }
     };
     fill(aiBox,
-      h('p', { class: 'muted small' }, 'Everything else works without it. With an API key, an AI can also draft translations, tell word stories and suggest words. '
+      h('p', { class: 'muted small' }, 'Everything else works without it. With an API key, an AI can also draft translations, explain sentences, tell word stories and suggest words. '
         + 'You pay the provider for what you use. Without a key, “Copy prompt” on the Discover page works with any chatbot.'),
       h('label', { for: 'provider' }, 'Which AI to use'),
       h('select', { id: 'provider', onchange: async (e) => {

@@ -8,6 +8,8 @@ import { treeView } from '../ui/tree.js';
 import { speakButton } from '../ui/speak.js';
 import { compareBox } from '../ui/compare.js';
 import { equivalentsBox } from '../ui/equivalents.js';
+import { grammarBox } from '../ui/grammar.js';
+import { applyRoles } from '../shared/tree-roles.js';
 import { cardEditor, memoryTable } from '../ui/card-editor.js';
 
 export async function noteView(ctx) {
@@ -40,7 +42,16 @@ export async function noteView(ctx) {
     const fresh = await apiOrNull('/notes/' + id); // null: deleted from the panel
     if (!ctx.isCurrent()) return; // you already went to another page
     if (!fresh || savedText(fresh.note) !== savedText(note)) ctx.reload();
-    else fill(treeBox, treeView(fresh.tree, treeState));
+    else { applyRoles(fresh.tree, roles); fill(treeBox, treeView(fresh.tree, treeState)); }
+  });
+  // When the AI's account of the sentence arrives, each word of the tree shows its job in this
+  // sentence instead of its dictionary meaning. Kept in `roles` to put back after a refresh.
+  let roles = null;
+  const grammar = grammarBox(note.spanish, {
+    onWords: (words) => {
+      roles = words;
+      if (applyRoles(tree, roles) && ctx.isCurrent()) fill(treeBox, treeView(tree, treeState));
+    },
   });
 
   const editor = await cardEditor({
@@ -66,6 +77,7 @@ export async function noteView(ctx) {
 
     h('h2', {}, 'Breakdown'),
     treeBox,
+    grammar,
 
     h('h2', {}, 'Memory'),
     memoryTable(note),

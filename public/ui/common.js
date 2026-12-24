@@ -12,6 +12,7 @@ export const session = {
   providers: [],      // the providers to choose from, each with the end of its key if there is one ("…aB3d")
   deckSize: 0,        // number of notes; 0 means a first-time user
   starterCount: 0,    // how many example cards the welcome screen offers
+  about: {},          // the versions running ({ version, node, platform }), put into bug reports
 };
 
 // ---------- messages ----------

@@ -242,3 +242,11 @@ details summary { cursor: pointer; margin-top: 6px; }
 .btn.choice { font-size: 19px; padding: 8px 22px; }
 .forms { width: auto; margin: 8px auto 0; } .forms td { padding: 4px 18px 4px 0; }
 .forms .asked td { background: var(--line); }
+
+/* ---------- how a sentence works ---------- */
+.grammar { margin-top: 8px; }
+.pattern { border-left: 2px solid var(--accent); padding: 2px 0 2px 12px; margin: 12px 0; }
+.pattern .name { font-size: 16px; font-weight: 600; }
+.pattern .muted { font-size: 14px; }
+.roles { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; align-items: baseline; font-size: 14px; margin-top: 6px; }
+.roles .es { font-size: 16px; }

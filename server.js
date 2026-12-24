@@ -10,6 +10,7 @@ import { nextCard, answer, undo, counts, nextDue } from './lib/scheduler.js';
 import { breakdown, wordDetail } from './lib/breakdown.js';
 import { describe, draft, story } from './lib/lookup.js';
 import { lookalikes, recordMixup } from './lib/similar.js';
+import { sentenceNotes } from './lib/grammar.js';
 import { equivalents } from './lib/latin-american.js';
 import { nextDrill, answerDrill } from './lib/practice.js';
 import { stats } from './lib/stats.js';
@@ -21,7 +22,7 @@ import { addStarterDeck, STARTER } from './lib/starter.js';
 import { listTags, renameTag, deleteTag } from './lib/tags.js';
 import { httpError } from './lib/errors.js';
 import { fileURLToPath } from 'node:url';
-import { realpathSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 
 const PUBLIC = path.join(ROOT, 'public');
 const db = openDb();
@@ -41,6 +42,13 @@ function reviewScope(query) {
 }
 const reviewNumbers = (now, tag) => ({ counts: counts(now, db, tag), nextDue: nextDue(db, tag) });
 
+// What a bug report needs to say about where the problem was seen. Read once, at start-up.
+const ABOUT = {
+  version: JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version,
+  node: process.versions.node,
+  platform: { darwin: 'macOS', win32: 'Windows', linux: 'Linux' }[process.platform] ?? process.platform,
+};
+
 // Each route: [METHOD, /path/with/:params, handler({ params, query, body }) -> JSON-able value, or a Buffer holding a sound]
 const routes = [
   ['GET', '/api/state', () => ({
@@ -51,6 +59,7 @@ const routes = [
     notes: db.prepare('SELECT COUNT(*) n FROM notes').get().n,
     starterCount: STARTER.length,
     sandbox: Boolean(process.env.SPANISH_SANDBOX),
+    about: ABOUT, // which versions are running, for the feedback links on the Help page
   })],
   ['PUT', '/api/settings', ({ body }) => setSettings(body)],
   ['GET', '/api/ai', () => aiState()],
@@ -111,6 +120,8 @@ const routes = [
 
   ['GET', '/api/breakdown', ({ query }) => describe(query.get('text'))],
   ['GET', '/api/word/:word', ({ params }) => wordDetail(params.word)],
+  // ?ai=0 answers at once with the offline notes; without it the AI is asked
+  ['GET', '/api/grammar', ({ query }) => sentenceNotes(query.get('text'), { ai: query.get('ai') !== '0' })],
   ['GET', '/api/story', ({ query }) => story(query.get('text'))],
   ['POST', '/api/draft', ({ body }) => draft(body.spanish, { ai: body.ai !== false })],
 

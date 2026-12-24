@@ -119,7 +119,7 @@ You start with an empty deck. The welcome screen offers 18 example cards to try 
 
 ### Optional: AI features
 
-An AI can draft translations, suggest related words, and retell a word's recorded origin as a short story. Without one the app still works fully from the dictionary. There are two ways to use it:
+An AI can draft translations, explain how a sentence works, suggest related words, and retell a word's recorded origin as a short story. Without one the app still works fully from the dictionary. There are two ways to use it:
 
 - **Any chatbot, no API key.** On the **Discover** page, press **Copy prompt**, paste it into ChatGPT, Claude, Gemini or any other chatbot, and paste its answer back. This covers word suggestions only. The prompt includes your cards.
 - **An API key**, which does everything in one click. You pay the provider for what you use; a ChatGPT or Claude subscription does not normally cover it. In **Settings → AI**, choose Claude, OpenAI or Gemini, paste your key and press **Save key**. It works straight away. You can save a key for each and switch between them, and change the model.
@@ -139,6 +139,7 @@ On **Discover**, open **What are you interested in?** to steer the suggestions (
 - **Stress colours.** The stressed syllable of each word is coloured, and the colour says how far it is from the end: aguda (can**ción**), llana (se**ma**na), esdrújula (**miér**coles) or sobresdrújula (**dí**gamelo). Press `s` to split words into syllables.
 - **Word origins.** Click any word in a breakdown to see where it comes from and which words share its origin: *miércoles* is the day of Mercury, and leads to the other days. Origins come from Wiktionary, with a link to the entry.
 - **Lookalikes.** *hambre* and *hombre*, *cansado* and *casando*, *semana* and *mañana*: when a card resembles one you have already studied, the two are shown together with the answer. In typing mode, a wrong answer that is really another word is remembered as a mix-up. Two new lookalikes are never introduced on the same day.
+- **How a sentence works.** Under the breakdown of a phrase, the app explains why it is built that way: why *me gusta el café* is “coffee pleases me”, or why *cuando llegues* needs the subjunctive. It knows about 35 common patterns offline; with an AI set up, it explains the job of every word.
 - **Conjugation by pattern.** The Practise grammar page schedules patterns (e → ie in the present, new stems in the preterite), so each time one comes due it can use a different verb. Questions are sentences with a gap when the dictionary has one. It also drills *ser* or *estar* and *por* or *para*.
 - **Spain, with Latin America on the side.** The app teaches the Spanish of Spain. Switch on *Show equivalent words in Latin American Spanish* in Settings to see that a *coche* is a *carro* or an *auto*, and where. It covers about 100 common words. Every verb table can be switched to Latin America, with *ustedes* instead of *vosotros*.
 
@@ -179,6 +180,26 @@ The sandbox uses your real API keys, and so your real credits, unless you add `-
 Everything you create lives in `data/user.db`. To back up, copy that file while the app is stopped. `data/reference.db` and `data/raw/` can always be rebuilt with `npm run setup`.
 
 See [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) for a guided tour of the code.
+
+## Feedback
+
+Found something that does not work, or have an idea for the app? Both are welcome.
+
+- **With a GitHub account:** [open an issue](https://github.com/alv31415/Spanishmaxxing/issues/new/choose) and pick "Something is not working" or "I have an idea". The **?** page in the app has buttons that do the same and fill in which version you are running.
+- **Without a GitHub account:** fill in [this short form](https://forms.gle/xEZEFmLiTAadQX6r9). Only the author sees the answers.
+- The app sends nothing by itself: no error reports and no usage statistics. What you write in an issue is public.
+
+## Build your own
+
+This project is meant as a base, not only as a finished app. Fork it, change it, and build your own app from it: for another language, another subject, or the same one done your way. You do not need to ask.
+
+- [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) explains the whole code base for someone new to it, and ends with where to change what.
+- There is no framework and no build step: plain JavaScript files, one database file, and a handful of packages that only the optional AI features use.
+- This app is itself an example: it started as a copy of [Mandarinmaxxing](https://github.com/alv31415/Mandarinmaxxing), with the Chinese-specific parts replaced by Spanish ones.
+- `npm run sandbox` gives you a copy of the app with its own deck to try changes on, and `npm test` tells you whether you broke something.
+- In your fork, point the feedback buttons at your own repository: change `REPO` in [public/shared/feedback.js](public/shared/feedback.js).
+
+The [licence](LICENSE) allows all of this; keep the copyright notice and the licence text in your copy.
 
 ## Licence
 
