@@ -216,6 +216,11 @@ label.check { display: flex; gap: 8px; align-items: center; color: var(--ink); f
 .cmp .es { font-size: 19px; } .cmp .small { grid-column: 2; grid-row: 2; } .cmp .small:empty { display: none; }
 .cmp .speak { grid-column: 3; grid-row: 1; }
 .compare u, .forms u { text-decoration-color: var(--warn); text-decoration-thickness: 3px; text-underline-offset: 4px; font-weight: 600; }
+.equivalents { background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 10px; padding: 10px 14px; margin: 14px 0; text-align: left; } /* coche: carro in Latin America */
+.equivalents p { margin: 2px 0 6px; } .equivalents p:last-child { margin-bottom: 0; }
+.region { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0; } .region.centered { justify-content: center; }
+.info { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; margin: 12px 0; font-size: 14px; }
+.info ul { margin: 0 0 12px; padding-left: 20px; } .info li { margin: 6px 0; } .info p:last-child { margin: 0; }
 .advice p { margin: 10px 0 0; font-size: 14px; }
 
 /* ---------- side panel: word details ---------- */

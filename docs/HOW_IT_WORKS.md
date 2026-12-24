@@ -50,6 +50,7 @@ Step 1 also sends how many times the card had been answered when you saw it. If 
 | `lib/similar.js` | Lookalikes in your deck, and the mix-ups you actually made |
 | `lib/practice.js` | The Practice queue: patterns, questions, gap sentences |
 | `lib/false-friends.js` | Spanish words that look like a different English word |
+| `lib/latin-american.js` | Everyday words that differ between Spain and Latin America |
 | `lib/lookup.js` | What the page asks about text that is not a card yet, and the story of a word |
 | `lib/notes.js`, `lib/tags.js` | Cards and tags |
 | `lib/starter.js` | The example cards offered to a new user |
@@ -70,6 +71,7 @@ Step 1 also sends how many times the card had been answered when you saw it. If 
 | `public/ui/common.js` | Shared small pieces, including `es()`, which draws Spanish text with its stress |
 | `public/ui/tree.js`, `panel.js` | The breakdown tree, and the side panel that opens from it |
 | `public/ui/compare.js` | The "easy to mix up" box |
+| `public/ui/equivalents.js` | The "In Latin America" box, and the Spain / Latin America buttons above a verb table |
 | `public/ui/speak.js` | Playing sound (the Mac's voice from `lib/speech.js`, else the browser's) |
 | `public/ui/card-form.js`, `card-editor.js` | Adding and editing a card, on a page or in the side panel |
 
@@ -251,6 +253,10 @@ The forms always come from the dictionary. `patternOf()` only sorts them, by com
 
 Verbs come from your deck first, then from the most common ones. When an example sentence uses the form, the question is that sentence with a gap. *ser/estar* and *por/para* use only sentences containing exactly one of the two.
 
+### Spain and Latin America (`lib/latin-american.js`)
+
+The app teaches the Spanish of Spain. `equivalents()` finds words of a text that are different in Latin America, in any form (*aparqué* → *estacionar*), and the other way round (*carro* → *coche*). The list is written by hand, because the region labels in Wiktionary are too uneven to pair words up automatically. The server always sends what it finds; the page shows it only when the setting `latinAmerica` is on. A verb table can be switched to Latin America on the spot: `latinAmericanRows()` puts *ustedes*, with the form of *ellos*, in the place of *vosotros*.
+
 ### Statistics (`lib/stats.js`)
 
 Every number on the Stats page is computed on request from the notes and the `reviews` log. Nothing is stored, so it cannot drift out of date.
@@ -387,6 +393,7 @@ All styling is in `public/style.css`: the page code only names classes. The one 
 | Change learning steps or intervals | `STEPS` and `schedule()` in `lib/fsrs.js` |
 | Change the order cards appear | `nextCard()` in `lib/scheduler.js` |
 | Add a false friend | `lib/false-friends.js` |
+| Add a word that differs in Latin America | `WORDS` in `lib/latin-american.js` |
 | Change when two words count as lookalikes | `likeness()` in `public/shared/similar.js` |
 | Change which verb patterns exist | `PATTERNS` and `patternOf()` in `public/shared/verbs.js` |
 | Change what the AI is asked | The texts in `lib/prompts.js` |

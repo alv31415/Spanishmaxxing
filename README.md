@@ -140,6 +140,7 @@ On **Discover**, open **What are you interested in?** to steer the suggestions (
 - **Word origins.** Click any word in a breakdown to see where it comes from and which words share its origin: *miércoles* is the day of Mercury, and leads to the other days. Origins come from Wiktionary, with a link to the entry.
 - **Lookalikes.** *hambre* and *hombre*, *cansado* and *casando*, *semana* and *mañana*: when a card resembles one you have already studied, the two are shown together with the answer. In typing mode, a wrong answer that is really another word is remembered as a mix-up. Two new lookalikes are never introduced on the same day.
 - **Conjugation by pattern.** The Practise grammar page schedules patterns (e → ie in the present, new stems in the preterite), so each time one comes due it can use a different verb. Questions are sentences with a gap when the dictionary has one. It also drills *ser* or *estar* and *por* or *para*.
+- **Spain, with Latin America on the side.** The app teaches the Spanish of Spain. Switch on *Show equivalent words in Latin American Spanish* in Settings to see that a *coche* is a *carro* or an *auto*, and where. It covers about 100 common words. Every verb table can be switched to Latin America, with *ustedes* instead of *vosotros*.
 
 | Page | What it is for |
 |---|---|
@@ -149,7 +150,7 @@ On **Discover**, open **What are you interested in?** to steer the suggestions (
 | **Add** | Type a word or phrase; see its breakdown, its article, false friends and lookalikes; save it. |
 | **Discover** | What to learn next: relatives of words you have, common words, and ideas from an AI, shaped by your interests. |
 | **Stats** | Activity, words you mix up, weakest patterns, where your words come from. |
-| **Settings** | New cards per day, directions, colours, sound, Spain or Latin America (with or without *vosotros*), which tenses to practise. |
+| **Settings** | New cards per day, directions, colours, sound, Latin American equivalents, which tenses to practise. |
 
 ## Try changes safely
 
@@ -171,7 +172,7 @@ The sandbox uses your real API keys, and so your real credits, unless you add `-
 - **`node: command not found` after using the installer.** The installer put Node.js inside the app's folder, not on your system. Open the app with `start.command`.
 - **An error mentions `node:sqlite`.** Your Node.js is too old. Run `bash install.sh`, then open the app with `start.command`, or install version 24 or newer yourself.
 - **"Address already in use", or "another program is using port 4757".** Close the other copy or program, or use another port: `PORT=4800 npm start`.
-- **No sound, or a voice you do not like.** On a Mac the app uses Mónica (Spain) or Paulina (Latin America). If one is missing, or you want a more natural version, download it (look for "Enhanced") under System Settings → Accessibility → Spoken Content; the app then picks the best one. On other computers the browser's Spanish voice is used, if it has one.
+- **No sound, or a voice you do not like.** On a Mac the app uses the voice Mónica. If it is missing, or you want a more natural version, download it (look for "Enhanced") under System Settings → Accessibility → Spoken Content; the app then picks the best one. On other computers the browser's Spanish voice is used, if it has one.
 
 ## Your data
 

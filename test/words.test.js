@@ -7,6 +7,8 @@ import { lookupWord, withArticle, autoEnglish } from '../lib/dictionary.js';
 import { partsOf, sameOrigin, familyOf, wordDetail, storyFacts } from '../lib/breakdown.js';
 import { lookalikes, recordMixup } from '../lib/similar.js';
 import { story, describe, draft } from '../lib/lookup.js';
+import { equivalents } from '../lib/latin-american.js';
+import { latinAmericanRows, PERSONS } from '../public/shared/verbs.js';
 import { nextDrill, answerDrill } from '../lib/practice.js';
 import { cleanEtymology, kin, parseEntry } from '../lib/wiktionary.js';
 import { openDb, setSettings } from '../lib/db.js';
@@ -120,7 +122,7 @@ test('practice: patterns are scheduled, a few new ones a day, and each question 
   assert.ok(nextDrill({ now: now + DAY }).drill, 'more tomorrow');
 
   // every kind of question, many times over
-  setSettings({ drills: ['present', 'preterite', 'subjunctive', 'ser-estar', 'por-para'], accent: 'es-MX' });
+  setSettings({ drills: ['present', 'preterite', 'subjunctive', 'ser-estar', 'por-para'] });
   openDb().exec('DELETE FROM drills');
   for (const key of ['present:e-ie', 'preterite:strong', 'choice:ser-estar', 'choice:por-para']) answerDrill(key, 1, { now });
   const seen = new Set();
@@ -130,10 +132,32 @@ test('practice: patterns are scheduled, a few new ones a day, and each question 
     if (d.kind === 'choice') {
       assert.ok(d.options.includes(d.answer) && d.options[0] !== d.options[1] && d.sentence);
     } else {
-      assert.notEqual(d.person, 'vosotros', 'not used in Latin America');
+      assert.equal(d.table.length, 6);
       assert.equal(d.table.find((r) => r.asked).form, d.answer);
     }
     if (d.sentence) assert.doesNotMatch(`${d.sentence.before} | ${d.sentence.after}`.toLowerCase(), new RegExp(`(?<!\\p{L})${d.answer}(?!\\p{L})`, 'u'), 'the sentence does not give the answer away');
   }
   assert.ok(seen.size >= 3);
+});
+
+test('words that differ in Latin America are found in any form, both ways round', () => {
+  const found = (text) => equivalents(text).map((e) => [e.word, e.place, e.others[0].word]);
+  assert.deepEqual(found('los coches'), [['coche', 'Latin America', 'carro']]);
+  assert.deepEqual(found('el carro'), [['carro', 'Spain', 'coche']]);
+  assert.deepEqual(found('Aparqué el coche'), [['aparcar', 'Latin America', 'estacionar'], ['coche', 'Latin America', 'carro']], 'in the order of the sentence');
+  assert.deepEqual(found('Te echo de menos'), [['echar de menos', 'Latin America', 'extrañar']]);
+  assert.deepEqual(found('el carné de conducir').map((e) => e[0]), ['carné de conducir'], 'the phrase, not also the verb inside it');
+  assert.deepEqual(found('el camión'), [], 'a lorry in Spain: calling it autobús would mislead');
+  assert.deepEqual(found('Tengo hambre'), []);
+  assert.match(equivalents('coger')[0].warning, /vulgar/);
+  assert.deepEqual(describe('el coche').equivalents, equivalents('el coche'));
+  assert.deepEqual(wordDetail('coche').equivalents, equivalents('coche'));
+});
+
+test('a verb table for Latin America has ustedes, with the form of ellos, instead of vosotros', () => {
+  const rows = ['hablo', 'hablas', 'habla', 'hablamos', 'habláis', 'hablan'].map((form, i) => ({ person: PERSONS[i], form, asked: i === 4 }));
+  const there = latinAmericanRows(rows);
+  assert.deepEqual(there.slice(4).map((r) => [r.person, r.form, r.asked]), [['ustedes', 'hablan', false], ['ellos / ellas', 'hablan', false]]);
+  assert.equal(there.length, 6);
+  assert.equal(rows[4].form, 'habláis', 'the original is left alone');
 });

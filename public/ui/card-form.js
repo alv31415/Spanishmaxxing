@@ -7,6 +7,7 @@ import { session, toast, formValues, saveOnEnter, escapeTo, deckChanged, withBus
 import { tagEditor } from './tags.js';
 import { hasWord } from '../shared/spanish.js';
 import { compareBox } from './compare.js';
+import { equivalentsBox } from './equivalents.js';
 import { latestOnly } from '../shared/latest-only.js';
 
 /**
@@ -43,6 +44,7 @@ export async function cardForm({ text = '', onBreakdown = () => {}, onSaved = nu
         h('button', { type: 'button', class: 'btn', onclick: () => { fields.spanish.value = r.withArticle; lookUp(); } }, `Use “${r.withArticle}”`)) : null,
       r.otherNoteId ? h('p', {}, 'You already have this word with a different article.') : null,
       r.falseFriend ? h('p', {}, h('b', {}, 'False friend: '), `it does not mean “${r.falseFriend}”.`) : null,
+      equivalentsBox(r.equivalents),
       r.lookalikes.length ? compareBox(typedText(), r.lookalikes, { title: 'Easy to mix up with a card you have' }) : null);
   }
   const typedText = () => fields.spanish.value.trim();

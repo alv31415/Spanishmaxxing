@@ -7,7 +7,7 @@ import './helpers.js'; // first: it points the app at a throwaway data folder
 test('settings reject values that would break scheduling', async () => {
   const { setSettings, getSettings, openDb } = await import('../lib/db.js');
   const before = getSettings();
-  for (const bad of [{ retention: 0 }, { retention: 1 }, { newPerDay: -5 }, { newPerDay: 2.5 }, { directions: 'banana' }, { stressColors: 'yes' }, { accent: 'fr-FR' }, { drills: [] }, { drills: ['present', 'nope'] }, { provider: 'x' }, { breakdownDepth: 'deep' }]) {
+  for (const bad of [{ retention: 0 }, { retention: 1 }, { newPerDay: -5 }, { newPerDay: 2.5 }, { directions: 'banana' }, { stressColors: 'yes' }, { latinAmerica: 'yes' }, { drills: [] }, { drills: ['present', 'nope'] }, { provider: 'x' }, { breakdownDepth: 'deep' }]) {
     assert.throws(() => setSettings(bad), (e) => e.status === 400, JSON.stringify(bad));
   }
   assert.throws(() => setSettings({ newPerDay: 20, retention: 0 }), (e) => e.status === 400);

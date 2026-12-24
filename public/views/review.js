@@ -9,6 +9,7 @@ import { treeView } from '../ui/tree.js';
 import { openCardPanel } from '../ui/panel.js';
 import { prepare, speak, speakButton } from '../ui/speak.js';
 import { compareBox } from '../ui/compare.js';
+import { equivalentsBox } from '../ui/equivalents.js';
 import { checkTyped } from '../shared/spanish.js';
 import { reviewKeyAction, suggestedGrade, waitingNote, deckChangeAction } from '../shared/review-logic.js';
 import { latestOnly } from '../shared/latest-only.js';
@@ -254,6 +255,7 @@ export async function reviewView(ctx) {
         !flipped && !typing ? h('div', { class: 'hint' }, 'Recall it, then press space') : null),
       typing ? h('div', { class: 'typed' }, input) : null,
       flipped && verdict ? h('p', { class: `verdict center mt12 ${verdict}` }, verdictText) : null,
+      flipped ? equivalentsBox(card.equivalents) : null,
       confusable.length ? compareBox(card.spanish, confusable, { english: card.english }) : null,
       flipped ? h('div', { class: 'grades' }, [1, 2, 3, 4].map(gradeButton)) : null,
       h('div', { class: 'row spread under' },

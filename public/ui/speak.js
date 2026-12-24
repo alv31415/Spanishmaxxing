@@ -4,7 +4,7 @@
 //
 // Every sound in the app goes through speak().
 import { h } from './dom.js';
-import { session, toast } from './common.js';
+import { toast } from './common.js';
 
 const synth = typeof speechSynthesis === 'undefined' ? null : speechSynthesis;
 const Sound = globalThis.AudioContext;
@@ -13,7 +13,6 @@ synth?.getVoices(); // some browsers only start loading their voices when first 
 /** False in the rare browser that cannot make sound; the play buttons are then left out. */
 export const canSpeak = () => Boolean(Sound || synth);
 
-const accent = () => session.settings.accent || 'es-ES';
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // ---------- the Mac's voice, through the server ----------
@@ -23,9 +22,9 @@ const KEEP = 60;
 /** Starts making the sound for `text`, which takes the Mac about a second, so that speak() can play it at once. */
 export function prepare(text, { slow = false } = {}) {
   if (!Sound || !text) return Promise.resolve(null);
-  const key = [accent(), slow, text].join('|');
+  const key = [slow, text].join('|');
   if (!sounds.has(key)) {
-    const sound = fetch('/api/speech?' + new URLSearchParams({ text, accent: accent(), slow: slow ? '1' : '' }))
+    const sound = fetch('/api/speech?' + new URLSearchParams({ text, slow: slow ? '1' : '' }))
       .then((res) => (res.ok ? res.arrayBuffer() : null), () => null);
     sounds.set(key, sound);
     sound.then((data) => { if (!data) sounds.delete(key); }); // a failure is tried again next time
@@ -38,7 +37,7 @@ let context, playing = null;
 let turn = 0; // goes up with every speak() and hush(), so that a sound that arrives late is not played
 
 /**
- * Says `text` in the Spanish chosen in Settings, cutting off anything still being said.
+ * Says `text` in the Spanish of Spain, cutting off anything still being said.
  * A browser refuses to make sound on a page you have not clicked or typed on yet; in that case
  * nothing happens, and the play button works as soon as you press it.
  */
@@ -90,7 +89,7 @@ async function browserSpeak(text, slow, mine) {
   if (!synth) return;
   for (let i = 0; i < 10 && !synth.getVoices().length; i++) await wait(100); // the list can arrive late
   if (mine !== turn) return;
-  const voice = bestVoice(accent());
+  const voice = bestVoice('es-ES');
   // better silent than Spanish read by an English voice
   if (!voice) return toast('No Spanish voice found on this computer');
   const utterance = new SpeechSynthesisUtterance(text);

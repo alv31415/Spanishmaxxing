@@ -9,7 +9,8 @@ import { cardForm } from './card-form.js';
 import { compareBox } from './compare.js';
 import { speakButton } from './speak.js';
 import { bareWord } from '../shared/spanish.js';
-import { PERSONS, TENSES } from '../shared/verbs.js';
+import { equivalentsBox, regionToggle } from './equivalents.js';
+import { PERSONS, TENSES, latinAmericanRows } from '../shared/verbs.js';
 import { latestOnly } from '../shared/latest-only.js';
 
 const panel = $('#panel');
@@ -49,12 +50,16 @@ function originBox(origin) {
 /** The verb table, one tense at a time. */
 function verbTable(tables) {
   const box = h('div');
-  const persons = [0, 1, 2, 3, 4, 5].filter((i) => i !== 4 || session.settings.accent === 'es-ES');
-  let tense = 'present';
+  let tense = 'present', american = false;
+  const rows = () => {
+    const all = PERSONS.map((person, i) => ({ person, form: tables[tense][i] }));
+    return american ? latinAmericanRows(all) : all;
+  };
   const draw = () => fill(box,
     h('div', { class: 'tags' }, Object.keys(TENSES).filter((t) => tables[t].some(Boolean)).map((t) =>
       h('button', { class: 'chip pick' + (t === tense ? ' on' : ''), onclick: () => { tense = t; draw(); } }, TENSES[t].replace(/ \(.*/, '')))),
-    h('table', {}, persons.map((i) => h('tr', {}, h('td', { class: 'muted' }, PERSONS[i]), h('td', {}, es(tables[tense][i]))))));
+    regionToggle(american, (v) => { american = v; draw(); }),
+    h('table', {}, rows().map((r) => h('tr', {}, h('td', { class: 'muted' }, r.person), h('td', {}, es(r.form))))));
   draw();
   return box;
 }
@@ -89,6 +94,7 @@ export async function openPanel(node) {
     known ? null : h('p', { class: 'muted' }, 'Not in the dictionary.'),
     d.falseFriend ? h('p', {}, h('b', {}, 'False friend. '), `It looks like “${d.falseFriend.looksLike}”, but means “${d.falseFriend.means}”.`) : null,
     affix ? null : h('div', { class: 'row' }, d.noteId ? openCard(d.noteId) : known ? h('button', { class: 'btn', onclick: () => addHere(d.add) }, 'Add as card') : null),
+    equivalentsBox(d.equivalents),
     d.lookalikes.length ? compareBox(text, d.lookalikes) : null,
     d.origin ? originBox(d.origin) : null,
     d.english.length ? h('p', { class: 'small' }, h('span', { class: 'muted' }, 'English relatives: '), d.english.join(', ')) : null,

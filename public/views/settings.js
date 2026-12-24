@@ -9,7 +9,6 @@ import { DEPTHS } from '../shared/tree-depth.js';
 
 const DIRECTIONS = [['both', 'Both directions'], ['es2en', 'Spanish → English only'], ['en2es', 'English → Spanish only']];
 const RETENTION = [[0.85, '85% — fewer reviews'], [0.9, '90% — balanced'], [0.95, '95% — more reviews']];
-const ACCENTS = [['es-ES', 'Spain (with vosotros)'], ['es-MX', 'Latin America (without vosotros)']];
 const STRESS_SAMPLES = { aguda: 'canción', llana: 'semana', esdrujula: 'miércoles', sobresdrujula: 'dígamelo' };
 
 export async function settingsView(ctx) {
@@ -94,9 +93,18 @@ export async function settingsView(ctx) {
     checkbox('stressColors', 'Colour the stressed syllable'),
     checkbox('showSyllables', 'Split words into syllables (press s during a review to switch)'),
     checkbox('autoSpeak', 'Say the Spanish out loud when the answer is shown'),
-    h('label', {}, 'Which Spanish to hear and conjugate'),
-    h('select', { onchange: (e) => save({ accent: e.target.value }) }, options(ACCENTS, s.accent)),
     h('p', { class: 'muted small mt6' }, 'On a Mac, this is the computer’s own voice; elsewhere, the browser’s. ', speakButton('Hola, ¿empezamos a estudiar?', { label: 'Try it' })),
+    h('h2', {}, 'Spain and Latin America'),
+    checkbox('latinAmerica', 'Show equivalent words in Latin American Spanish'),
+    h('div', { class: 'info' },
+      h('p', {}, 'This app teaches the Spanish of Spain: its words, its voice, and ', h('b', {}, 'vosotros'), '. Most of it is the same everywhere. The main differences:'),
+      h('ul', {},
+        h('li', {}, h('b', {}, 'Talking to several people. '), 'In Spain, friends are ', h('i', {}, 'vosotros'), ' (vosotros habláis), and ', h('i', {}, 'ustedes'), ' is formal. '
+          + 'In Latin America, everyone is ', h('i', {}, 'ustedes'), ' (ustedes hablan), so vosotros is hardly used. The buttons above each verb table show both.'),
+        h('li', {}, h('b', {}, 'Some everyday words. '), 'A car is ', h('i', {}, 'coche'), ' in Spain, ', h('i', {}, 'carro'), ' in Mexico and Colombia, and ', h('i', {}, 'auto'), ' in Argentina. '
+          + 'With the box ticked, such words are shown next to yours, with the countries that use them. Your cards are never changed.')),
+      h('p', {}, 'Latin America is some twenty countries, so this is a guide to about 100 common words, not a complete list. '
+        + 'Argentina, Uruguay and parts of Central America also say ', h('i', {}, 'vos'), ' instead of ', h('i', {}, 'tú'), ', which the tables do not show.')),
     h('h2', {}, 'Practise'),
     Object.entries(DRILLS).map(([key, label]) => h('label', { class: 'check' },
       h('input', { type: 'checkbox', checked: s.drills.includes(key), onchange: (e) => toggleDrill(key, e.target) }), label)),

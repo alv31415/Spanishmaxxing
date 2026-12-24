@@ -6,7 +6,8 @@ import { api } from '../ui/api.js';
 import { es, session, kbd, fmtDue } from '../ui/common.js';
 import { prepare, speak, speakButton } from '../ui/speak.js';
 import { openPanel } from '../ui/panel.js';
-import { checkForm } from '../shared/verbs.js';
+import { regionToggle } from '../ui/equivalents.js';
+import { checkForm, latinAmericanRows } from '../shared/verbs.js';
 import { differences } from '../shared/similar.js';
 import { reviewKeyAction, suggestedGrade } from '../shared/review-logic.js';
 import { isSubmitEnter } from '../shared/keys.js';
@@ -18,6 +19,7 @@ export async function practiceView(ctx) {
   let drill = null, counts = null, nextDue = null;
   let free = false;      // practising beyond what is due; nothing is recorded
   let typed = '', verdict = null, answered = false, busy = false;
+  let american = false;  // the verb table as used in Latin America
 
   /** What is read aloud: the whole sentence when there is one. */
   const spoken = () => (drill.sentence ? drill.sentence.before + drill.answer + drill.sentence.after : drill.answer);
@@ -73,7 +75,7 @@ export async function practiceView(ctx) {
     h('div', { class: 'muted' }, s.english));
 
   /** The six forms, with the letters that differ from a regular verb underlined. */
-  const table = () => h('table', { class: 'forms' }, drill.table.map((r) => h('tr', { class: r.asked ? 'asked' : '' },
+  const table = () => h('table', { class: 'forms' }, (american ? latinAmericanRows(drill.table) : drill.table).map((r) => h('tr', { class: r.asked ? 'asked' : '' },
     h('td', { class: 'muted' }, r.person),
     h('td', {}, differences(r.form, r.regular).map(([piece, differs]) => (differs ? h('u', {}, piece) : piece))),
     h('td', { class: 'muted small' }, r.form !== r.regular ? `not ${r.regular}` : ''))));
@@ -103,7 +105,7 @@ export async function practiceView(ctx) {
       answered ? [
         h('p', { class: `verdict center mt12 ${verdict}` }, VERDICTS[verdict], verdict === 'ok' || !typed ? '' : ` You wrote “${typed}”.`),
         h('p', { class: 'center muted small' }, drill.rule),
-        verb ? table() : null,
+        verb ? [regionToggle(american, (v) => { american = v; render(); }, { centered: true }), table()] : null,
         drill.free
           ? h('div', { class: 'row centered mt16' }, h('button', { class: 'btn primary', onclick: () => grade(3) }, 'Next', kbd('space')))
           : h('div', { class: 'grades' }, [1, 2, 3, 4].map((g) => h('button', { class: 'btn' + (g === suggested ? ' suggested' : ''), onclick: () => grade(g) },

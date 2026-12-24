@@ -7,6 +7,7 @@ import { newTreeState } from '../shared/tree-depth.js';
 import { treeView } from '../ui/tree.js';
 import { speakButton } from '../ui/speak.js';
 import { compareBox } from '../ui/compare.js';
+import { equivalentsBox } from '../ui/equivalents.js';
 import { cardEditor, memoryTable } from '../ui/card-editor.js';
 
 export async function noteView(ctx) {
@@ -18,7 +19,7 @@ export async function noteView(ctx) {
     fill(ctx.page, h('p', {}, 'That card no longer exists. ', h('a', { href: '#/cards' }, 'Back to cards')));
     return;
   }
-  const { note, tree, lookalikes } = data;
+  const { note, tree, lookalikes, equivalents } = data;
 
   const suggestRelated = (e) => withBusy(e.target, `Asking ${session.aiName}…`, async () => {
     const r = await api('POST', '/suggestions/generate', { noteId: Number(id) }).catch((err) => ({ ok: false, reason: err.message }));
@@ -60,6 +61,7 @@ export async function noteView(ctx) {
       ? h('p', { class: 'center' }, h('span', { class: 'chip flag' }, 'translation was auto-filled — edit or just save to confirm'))
       : null,
 
+    equivalentsBox(equivalents),
     lookalikes.length ? compareBox(note.spanish, lookalikes) : null,
 
     h('h2', {}, 'Breakdown'),

@@ -33,7 +33,7 @@ export function helpView(ctx) {
       row('Add', 'Make a new card from any Spanish word or phrase.'),
       row('Discover', 'Suggestions for what to learn next.'),
       row('Stats', 'Your activity, where your words come from, and the ones you mix up.'),
-      row('Settings', 'New cards per day, card directions, colours, sound, which tenses to practise.')),
+      row('Settings', 'New cards per day, card directions, colours, sound, Latin American words, which tenses to practise.')),
 
     h('h2', {}, 'Tags'),
     h('p', {}, 'Tags are labels you make up to group cards, such as “colours” or “top 100”. '

@@ -10,6 +10,7 @@ import { nextCard, answer, undo, counts, nextDue } from './lib/scheduler.js';
 import { breakdown, wordDetail } from './lib/breakdown.js';
 import { describe, draft, story } from './lib/lookup.js';
 import { lookalikes, recordMixup } from './lib/similar.js';
+import { equivalents } from './lib/latin-american.js';
 import { nextDrill, answerDrill } from './lib/practice.js';
 import { stats } from './lib/stats.js';
 import { offlineSuggestions, storedSuggestions, aiSuggestions, suggestionPrompt, pasteSuggestions, dismissSuggestion } from './lib/suggest.js';
@@ -62,7 +63,10 @@ const routes = [
     const { tag, tags } = reviewScope(query);
     const card = nextCard(now, db, tag);
     // words you already know that this one is easily taken for; the page shows them with the answer
-    if (card) card.lookalikes = lookalikes(card.spanish, { noteId: card.note_id, studiedOnly: true });
+    if (card) {
+      card.lookalikes = lookalikes(card.spanish, { noteId: card.note_id, studiedOnly: true });
+      card.equivalents = equivalents(card.spanish); // what it is called in Latin America
+    }
     return { card, ...reviewNumbers(now, tag), tag, tags };
   }],
   // The numbers around the card without the card: for refreshing the page while a card is on screen.
@@ -89,7 +93,7 @@ const routes = [
   ['GET', '/api/notes/:id', ({ params }) => {
     const note = getNote(id(params.id));
     if (!note) throw httpError(404, 'No such card.');
-    return { note, tree: breakdown(note.spanish), lookalikes: lookalikes(note.spanish, { noteId: note.id }) };
+    return { note, tree: breakdown(note.spanish), lookalikes: lookalikes(note.spanish, { noteId: note.id }), equivalents: equivalents(note.spanish) };
   }],
   ['PUT', '/api/notes/:id', ({ params, body }) => updateNote(id(params.id), body)],
   ['DELETE', '/api/notes/:id', ({ params }) => {
@@ -120,7 +124,7 @@ const routes = [
   ['GET', '/api/stats', () => stats()],
 
   // The page falls back to the browser's voice when this answers with an error (see public/ui/speak.js)
-  ['GET', '/api/speech', ({ query }) => speech(query.get('text'), { accent: query.get('accent'), slow: Boolean(query.get('slow')) })],
+  ['GET', '/api/speech', ({ query }) => speech(query.get('text'), { slow: Boolean(query.get('slow')) })],
 
   ['GET', '/api/suggestions', () => ({ connected: storedSuggestions(), offline: offlineSuggestions() })],
   ['POST', '/api/suggestions/generate', async ({ body }) => aiSuggestions({

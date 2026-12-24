@@ -12,7 +12,14 @@ export const CONTRASTS = { 'ser-estar': 'ser or estar?', 'por-para': 'por or par
 /** Everything the Practice page can drill, and what each is called in Settings. */
 export const DRILLS = { ...TENSES, ...CONTRASTS };
 
-export const PERSONS = ['yo', 'tú', 'él / ella', 'nosotros', 'vosotros', 'ellos / ellas'];
+export const PERSONS = ['yo', 'tú', 'él / ella / usted', 'nosotros', 'vosotros', 'ellos / ellas / ustedes'];
+
+/**
+ * The rows of a verb table ({ person, form, … }, in the order of PERSONS) as Latin America uses them:
+ * several people are ustedes, never vosotros, and ustedes takes the form of ellos (ustedes hablan).
+ */
+export const latinAmericanRows = (rows) => rows.map((r, i) => (i === 4 ? { ...rows[5], person: 'ustedes', asked: false }
+  : i === 5 ? { ...r, person: 'ellos / ellas' } : r));
 
 const ENDINGS = {
   present: { ar: ['o', 'as', 'a', 'amos', 'áis', 'an'], er: ['o', 'es', 'e', 'emos', 'éis', 'en'], ir: ['o', 'es', 'e', 'imos', 'ís', 'en'] },
