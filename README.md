@@ -6,6 +6,10 @@ A personal Spanish flashcard app for English speakers: spaced repetition, stress
 
 It is the Spanish sibling of [Mandarinmaxxing](https://github.com/alv31415/Mandarinmaxxing).
 
+[![A one-minute tour: adding a word, reviewing it, practising verbs and finding new words](docs/demo.gif)](docs/demo.mp4)
+
+*A one-minute tour, without sound. Click it for the sharper video.*
+
 ## Install
 
 You need no programming knowledge. The first run needs an internet connection.
