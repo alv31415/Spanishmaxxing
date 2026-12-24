@@ -58,6 +58,7 @@ Step 1 also sends how many times the card had been answered when you saw it. If 
 | `lib/stats.js`, `lib/suggest.js` | Statistics; suggestions |
 | `lib/ai.js` | The AI providers, their keys, and sending them a question |
 | `lib/prompts.js` | What the AI is asked |
+| `lib/opinions.js` | Your thumbs up and down on what the AI wrote, and how they are told to it |
 | `lib/speech.js` | Reading Spanish aloud with the Mac's voice |
 | `lib/wiktionary.js` | Turning a Wiktionary entry into the facts the app keeps (used only by setup) |
 | `server.js` | The list of API routes; serving the pages |
@@ -74,6 +75,7 @@ Step 1 also sends how many times the card had been answered when you saw it. If 
 | `public/ui/compare.js` | The "easy to mix up" box |
 | `public/ui/equivalents.js` | The "In Latin America" box, and the Spain / Latin America buttons above a verb table |
 | `public/ui/grammar.js` | The "How this sentence works" box under a breakdown |
+| `public/ui/opinion.js` | The two thumbs under something the AI wrote, and "Write it again" |
 | `public/ui/speak.js` | Playing sound (the Mac's voice from `lib/speech.js`, else the browser's) |
 | `public/ui/card-form.js`, `card-editor.js` | Adding and editing a card, on a page or in the side panel |
 
@@ -126,6 +128,7 @@ sqlite> .quit
 | `mixups` | A word you gave in place of another | `note_id`, `word`, `count` |
 | `drills` | One grammar pattern you have practised | `key`, `state`, `due`, `stability` |
 | `ai_cache` | A stored answer from an AI | `key`, `response` |
+| `opinions` | What you thought of something the AI wrote | `kind`, `verdict`, `reason`, `text`, `context` |
 | `settings` | One setting | `key`, `value` |
 
 **Why notes and cards are separate.** A phrase has one set of facts but two things to remember: understanding it (ES → EN) and producing it (EN → ES). You forget these at different rates, so each gets its own schedule. Editing the note fixes both cards at once. This is the same model Anki uses.
@@ -297,6 +300,13 @@ Design rules:
 
 The provider (`provider`) and the model for each one (`models`) are settings in `lib/db.js`; the default is Claude with `claude-opus-5-5`.
 
+**Your opinions (`lib/opinions.js`).** Three things the AI writes are a matter of taste: suggestions, the story of where a word comes from, and the sentence explanation. Under each, the page shows two thumbs (`public/ui/opinion.js`). A thumb and its reason are stored in the `opinions` table. A drafted translation is left out on purpose: it is right or wrong, and a wrong one is fixed by editing the card.
+
+- **How the AI hears of them.** `opinionSection(kind)` writes the 8 most recent liked and the 8 most recent disliked of that kind as a short paragraph, each with your reason. It is added to the next request of that kind. The list is short because every line is sent, and paid for, on every request.
+- **Saved answers are not disturbed.** An answer in `ai_cache` is filed under a hash of the question. If the opinions were part of the question, every new opinion would change the hash, and the app would ask again about every word and sentence it already had an answer for. So `askJson()` takes them separately, as `extra`: they are sent with the request but are not part of the hash.
+- **"Write it again."** After a thumb down on a story or an explanation, the page can ask for another one (`POST /api/story/rewrite`, `POST /api/grammar/rewrite`). The request then also carries the answer you have now and what you said of it (`opinionsFor()`), and `askJson()` is called with `fresh: true`: it skips the saved answer and stores the new one in its place. This is the only way an opinion changes something already saved. A rewritten story is still a retelling of the Wiktionary entry, which stays linked beside it.
+- **Suggestions.** A thumb down also dismisses the suggestion. The opinions are part of the text made by "Copy prompt" too, so a chatbot without an API key gets them as well.
+
 **Adding a provider:** install its `@ai-sdk/…` package, describe it in `PROVIDERS` at the top of `lib/ai.js`, and give it a default model in `lib/db.js`. Settings then offers it.
 
 ## 9. The server (`server.js`)
@@ -410,6 +420,7 @@ All styling is in `public/style.css`: the page code only names classes. The one 
 | Change when two words count as lookalikes | `likeness()` in `public/shared/similar.js` |
 | Change which verb patterns exist | `PATTERNS` and `patternOf()` in `public/shared/verbs.js` |
 | Change what the AI is asked | The texts in `lib/prompts.js` |
+| Let another kind of AI answer be judged | Add the kind to `KINDS` and `WHAT` in `lib/opinions.js`, pass `opinionSection(kind)` as `extra` where it is requested, and put an `opinionBar` under it on the page |
 | Change how offline suggestions are ranked | `offlineSuggestions()` in `lib/suggest.js` |
 | Change the example cards for new users | `STARTER` in `lib/starter.js` |
 | Add a statistic | Compute it in `lib/stats.js`, draw it in `public/views/stats.js` |

@@ -2,17 +2,28 @@
 // (lib/grammar.js). Shown under a breakdown, for anything longer than one word.
 import { h, fill } from './dom.js';
 import { api } from './api.js';
-import { es, session } from './common.js';
+import { es, session, toast } from './common.js';
+import { opinionBar } from './opinion.js';
 
 /**
  * Returns a box that fills itself in. It shows the offline notes at once, then swaps in the AI's
  * fuller answer when that arrives (saved on the server, so each sentence is asked about once).
+ * Under the AI's answer you can say whether it helped, and have it written again.
  * The box stays empty, and takes no room, for a single word or when there is nothing to say.
  *   onWords(words)  called when the AI's per-word roles arrive, so the caller can put them in the tree
  */
 export function grammarBox(text, { onWords = () => {} } = {}) {
   const box = h('div', { class: 'grammar', hidden: true });
   const path = '/grammar?text=' + encodeURIComponent(text);
+
+  // The AI's explanation as one text: what an opinion is attached to, and what a rewrite is told you have.
+  const asText = (notes) => [...notes.patterns.map((p) => `${p.pattern}: ${p.note}`), ...notes.words.map((w) => `${w.text} = ${w.role}`)].join(' | ');
+  const rewrite = async (notes) => {
+    const next = await api('POST', '/grammar/rewrite', { text, current: asText(notes) });
+    if (next.source !== 'ai') { toast(next.aiError || 'The AI could not write another one.'); return; }
+    draw(next, false);
+    if (next.words.length) onWords(next.words);
+  };
 
   const draw = (notes, waiting) => {
     if (notes.source === 'none') return;
@@ -29,7 +40,10 @@ export function grammarBox(text, { onWords = () => {} } = {}) {
       ] : null,
       waiting ? h('p', { class: 'muted small' }, `Asking ${session.aiName} for a fuller explanation…`) : null,
       notes.source === 'dictionary' && !waiting ? h('p', { class: 'muted small' },
-        'These are general notes on patterns found in it. With an AI set up in Settings, the explanation is about this sentence.') : null);
+        'These are general notes on patterns found in it. With an AI set up in Settings, the explanation is about this sentence.') : null,
+      notes.source === 'ai' ? opinionBar({
+        kind: 'sentence', text: asText(notes), context: text, question: 'Did this explanation help?', rewrite: () => rewrite(notes),
+      }) : null);
   };
 
   (async () => {

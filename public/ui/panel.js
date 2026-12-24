@@ -7,6 +7,7 @@ import { session, es, stressNote, toast } from './common.js';
 import { cardEditor, memoryTable } from './card-editor.js';
 import { cardForm } from './card-form.js';
 import { compareBox } from './compare.js';
+import { opinionBar } from './opinion.js';
 import { speakButton } from './speak.js';
 import { bareWord } from '../shared/spanish.js';
 import { equivalentsBox, regionToggle } from './equivalents.js';
@@ -31,17 +32,25 @@ const panelHeader = (label) => h('div', { class: 'row spread' },
  * Where the word comes from. Wiktionary's own text is there at once; with an AI set up, a short
  * retelling of it appears above a moment later (cached on the server, so each word is told once).
  * The source stays visible and linked, so the story can always be checked against it.
+ * Under the AI's story you can say whether it helped, and have it told again.
  */
 function originBox(origin) {
   const source = (text) => h('p', { class: 'why-text' }, text, ' ',
     h('a', { class: 'muted small', href: origin.url, target: '_blank', rel: 'noopener' }, 'Wiktionary ↗'));
   const box = h('div', { class: 'why' }, h('div', { class: 'why-label' }, 'Where it comes from'), source(origin.text));
   if (session.ai) {
+    const show = (r) => fill(box, h('div', { class: 'why-label' }, 'Where it comes from'),
+      h('p', { class: 'why-text' }, r.story),
+      h('details', {}, h('summary', { class: 'muted small' }, `Retold by ${session.aiName} from this entry`), source(r.origin.text)),
+      opinionBar({
+        kind: 'story', text: r.story, context: origin.word, question: 'Does this story help?',
+        rewrite: async () => {
+          const next = await api('POST', '/story/rewrite', { text: origin.word, current: r.story });
+          if (next.source === 'ai') show(next); else toast(next.aiError || 'The AI could not tell it another way.');
+        },
+      }));
     api('GET', '/story?text=' + encodeURIComponent(origin.word)).then((r) => {
-      if (r.source !== 'ai') return; // the recorded text is already showing
-      fill(box, h('div', { class: 'why-label' }, 'Where it comes from'),
-        h('p', { class: 'why-text' }, r.story),
-        h('details', {}, h('summary', { class: 'muted small' }, `Retold by ${session.aiName} from this entry`), source(r.origin.text)));
+      if (r.source === 'ai') show(r); // otherwise the recorded text is already showing
     }).catch(() => {}); // the recorded text is still there
   }
   return box;

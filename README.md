@@ -134,6 +134,13 @@ Keys are kept only on your computer, in the `.env` file of the app folder, which
 
 On **Discover**, open **What are you interested in?** to steer the suggestions ("cooking, a trip to Mexico"), or to rewrite the instructions the AI gets.
 
+**Telling the AI what you think.** Under an AI suggestion, the story of where a word comes from and a sentence explanation there are two thumbs: 👍 and 👎, with room to say why ("too basic", "shorter and funnier").
+
+- What you say is told to the AI the next time it writes that kind of thing, so it adapts to your taste.
+- After a 👎 on a story or an explanation, **Write it again** asks for a new one that fixes what you criticised. A 👎 on a suggestion also dismisses it.
+- Stories and explanations already saved do not change, and no extra requests are made: an opinion only travels with requests the app was going to make anyway.
+- **Settings → What you told the AI** lists every opinion, with a button to remove it.
+
 ## What it does
 
 - **Stress colours.** The stressed syllable of each word is coloured, and the colour says how far it is from the end: aguda (can**ción**), llana (se**ma**na), esdrújula (**miér**coles) or sobresdrújula (**dí**gamelo). Press `s` to split words into syllables.

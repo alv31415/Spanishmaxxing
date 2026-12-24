@@ -4,6 +4,7 @@
 import { h, fill } from '../ui/dom.js';
 import { api } from '../ui/api.js';
 import { session, toast, es, goAdd, withBusy, copyText } from '../ui/common.js';
+import { opinionBar } from '../ui/opinion.js';
 
 export async function discoverView(ctx) {
   const box = h('div'), chatbot = h('div');
@@ -114,7 +115,12 @@ export async function discoverView(ctx) {
         s.tag ? chip('tag: ' + s.tag, { class: 'chip tag', title: 'Adding this card gives it this tag' }) : null,
         s.relation ? chip(s.relation) : null,
         s.related_to ? chip('↔ ' + s.related_to) : null,
-        s.rank ? chip('top ' + Math.ceil(s.rank / 100) * 100, { title: 'How common it is in Spanish' }) : null)),
+        s.rank ? chip('top ' + Math.ceil(s.rank / 100) * 100, { title: 'How common it is in Spanish' }) : null),
+      // An idea from the AI can be judged. A thumb down also dismisses it: the reason is what the AI learns from.
+      s.source === 'ai' ? opinionBar({
+        kind: 'suggestion', text: `${s.spanish} (${s.english})`, context: s.reason, question: 'Good idea?',
+        onSaved: (verdict) => { if (verdict < 0) dismiss(s); },
+      }) : null),
     h('div', { class: 'row top' },
       h('button', { class: 'btn', onclick: () => addCard(s) }, 'Add'),
       h('button', { class: 'btn quiet', title: 'See what it is made of', onclick: () => goAdd(s.spanish) }, 'Look'),
