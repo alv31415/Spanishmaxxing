@@ -8,7 +8,7 @@
 #   To another folder:   curl -fsSL …/install.sh | SPANISH_DIR="$HOME/Documents/Spanishmaxxing" bash
 #
 # What it does (steps already done are skipped, so it is safe to run again):
-#   1. Downloads the app, if this file is run on its own.
+#   1. Downloads the app, if this file is run on its own (run again later, it updates the app's files).
 #   2. Node.js 24, which runs the app: if you have no suitable version, the official one from
 #      nodejs.org goes into the app's .node/ folder.
 #   3. The app's one package (npm install) and its dictionary (npm run setup); see scripts/launch.js.
@@ -24,12 +24,16 @@ die() { printf '\n✖ %s\n' "$*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "The program \"$1\" is missing; it normally comes with macOS and Linux."; }
 
 case "$WHAT" in all|--node) ;; *) die "Unknown option: $WHAT (use --node or nothing)" ;; esac
-case "$(uname -s)" in Darwin) OS=darwin ;; Linux) OS=linux ;; *) die "This installer is for macOS and Linux. On Windows, follow route C in README.md." ;; esac
+case "$(uname -s)" in Darwin) OS=darwin ;; Linux) OS=linux ;; *) die "This installer is for macOS and Linux. On Windows, follow the "by hand" steps of track 1 in README.md." ;; esac
 case "$(uname -m)" in arm64|aarch64) ARCH=arm64 ;; x86_64|amd64) ARCH=x64 ;; *) die "Unknown processor: $(uname -m)" ;; esac
 need curl; need tar
 
 # ---------- 1. the app itself ----------
-# Run as a file inside the app's folder, that folder is the app. Piped from curl there is no file: download.
+# Run as a file inside the app's folder, that folder is the app. Piped from curl there is no file:
+# download a plain copy of the files. (A plain copy cannot "git pull"; to get later versions, run
+# the same curl command again. For a copy that updates with git, clone it instead: see the README.)
+TARBALL="${SPANISH_TARBALL:-$REPO/archive/refs/heads/main.tar.gz}"
+fetch_files() { curl -fsSL "$TARBALL" | tar -xz -C "$APP" --strip-components=1 || die "The app could not be downloaded. Is there an internet connection?"; }
 HERE=""
 if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; fi
 is_app() { [ -f "$1/package.json" ] && grep -q '"name": "spanishmaxxing"' "$1/package.json"; }
@@ -37,20 +41,18 @@ if [ -n "$HERE" ] && is_app "$HERE"; then
   APP="$HERE"
 else
   APP="${SPANISH_DIR:-$HOME/Spanishmaxxing}"
-  if is_app "$APP"; then
-    say "The app is already in $APP"
+  if is_app "$APP" && [ -d "$APP/.git" ]; then
+    say "The app in $APP was downloaded with git. To update it:  cd \"$APP\" && git pull"
+  elif is_app "$APP"; then
+    # Unpacking over the old files replaces the app's code. Your cards (data/) and your API key
+    # (.env) are not part of the download, so they are left exactly as they are.
+    say "Updating the app in $APP (your cards and settings are kept)"
+    fetch_files
   else
+    [ -z "$(ls -A "$APP" 2>/dev/null)" ] || die "The folder $APP already exists and holds something else. Choose another with SPANISH_DIR=/another/folder"
     say "Downloading the app to $APP"
-    [ -z "$(ls -A "$APP" 2>/dev/null)" ] || die "The folder $APP already exists and is not empty. Choose another with SPANISH_DIR=/another/folder"
-    # With git, a clone (so that "git pull" brings later versions); without it, a plain copy of the files.
-    # On a Mac without the developer tools, /usr/bin/git is only a stub that pops up an installer window.
-    if [ -z "${SPANISH_TARBALL:-}" ] && command -v git >/dev/null 2>&1 && { [ "$OS" != darwin ] || [ "$(command -v git)" != /usr/bin/git ] || xcode-select -p >/dev/null 2>&1; }; then
-      git clone --quiet "$REPO" "$APP" || die "The app could not be downloaded. Is there an internet connection?"
-    else
-      mkdir -p "$APP"
-      curl -fsSL "${SPANISH_TARBALL:-$REPO/archive/refs/heads/main.tar.gz}" | tar -xz -C "$APP" --strip-components=1 \
-        || die "The app could not be downloaded. Is there an internet connection?"
-    fi
+    mkdir -p "$APP"
+    fetch_files
   fi
 fi
 cd "$APP"

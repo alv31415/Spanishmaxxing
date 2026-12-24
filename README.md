@@ -8,25 +8,27 @@ It is the Spanish sibling of [Mandarinmaxxing](https://github.com/alv31415/Manda
 
 ## Install
 
-You need no programming knowledge and nothing installed beforehand. Pick one of three routes; the first two prepare everything by themselves. The first run needs an internet connection.
+You need no programming knowledge. The first run needs an internet connection.
 
-### Route A: one command (Mac or Linux)
+Installing and running are two separate steps. This section gets the app onto your computer; [Run the app](#run-the-app) below starts it, and works the same however you installed.
 
-Open the Terminal (on a Mac: `Cmd+Space`, type "Terminal", Enter), paste this and press Enter:
+There are two tracks for installing. They give you the same app; the difference is how you get later versions.
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/alv31415/Spanishmaxxing/main/install.sh | bash
-```
+| | Track 1: with git | Track 2: plain files |
+|---|---|---|
+| You need beforehand | git | nothing |
+| Getting a later version | `git pull` | run the install command again, or download the ZIP again |
+| Suits you if | you want updates to be one short command, or you plan to change the code | you just want to use the app |
 
-It downloads the app into the `Spanishmaxxing` folder of your user and prepares everything it needs, which takes a few minutes. When it finishes it tells you how to open the app: double-click `start.command` inside that folder.
+**Why git makes updating easy.** `git clone` downloads more than the app's files: it also keeps a hidden `.git` folder holding the project's history and the address it came from. Because of that, `git pull` can ask GitHub "what has changed since my copy?" and apply only those changes. A ZIP or a plain download is a snapshot: it has no memory of where it came from or which version it is, so the only way to update it is to fetch the whole thing again.
 
-**To choose another folder**, name it with `SPANISH_DIR` (it must be empty or not exist yet):
+On either track, your cards (`data/`) and your API key (`.env`) are never part of a download or an update, so updating cannot overwrite them. If a new version says its dictionary changed, delete `data/reference.db` before opening the app with `start.command`, which builds it again.
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/alv31415/Spanishmaxxing/main/install.sh | SPANISH_DIR="$HOME/Documents/Spanishmaxxing" bash
-```
+### Track 1: with git (updates with `git pull`)
 
-**If you prefer to download it yourself with git** and let one command install the rest:
+You need **git**. Check with `git --version` in a terminal; if it is missing, get it from <https://git-scm.com/downloads> (on a Mac, typing `git --version` offers to install it).
+
+**The easy way (Mac or Linux):** let the install script prepare everything else, which takes a few minutes.
 
 ```bash
 git clone https://github.com/alv31415/Spanishmaxxing.git
@@ -34,31 +36,54 @@ cd Spanishmaxxing
 bash install.sh
 ```
 
-### Route B: no terminal (Mac)
-
-1. On the project's GitHub page press the green **Code → Download ZIP** button and unzip the file (double-click). Put the folder wherever you like, for example in Documents.
-2. Inside the folder, double-click **`start.command`**. The first time, macOS blocks it because it comes from the internet. Close the warning, open **System Settings → Privacy & Security**, scroll down and press **Open Anyway**. (On macOS 14 or older: right-click the file → **Open** → **Open**.)
-3. A Terminal window opens (leave it open while you use the app). The first time it downloads what is missing, which takes a few minutes, and then opens the app in your browser: <http://localhost:4757>. To switch the app off, close that window.
-
-### Route C: by hand (Mac, Windows or Linux)
-
-Install **Node.js 24 or newer** from <https://nodejs.org> (download button, open the installer, "Continue" throughout). To download the app with a command you also need **git** (<https://git-scm.com/downloads>); without it, use "Download ZIP" as in route B. Then, in a terminal:
+**By hand (Mac, Windows or Linux):** install **Node.js 24 or newer** from <https://nodejs.org> first (download button, open the installer, "Continue" throughout; `node --version` must then print `v24` or higher), then:
 
 ```bash
 git clone https://github.com/alv31415/Spanishmaxxing.git
 cd Spanishmaxxing
 npm install
 npm run setup     # builds the dictionary: about 100 MB to download, then under a minute, once
-npm start
 ```
 
-and open <http://localhost:4757>. Stop the app with `Ctrl+C`. From then on, `npm start` is the only command you need. To check what is installed: `node --version` must print `v24` or higher. Windows is untested.
+Windows is untested.
 
-### What the command and the launcher do
+**To update later**, close the app and, in its folder:
 
-**The command of route A** has two parts: `curl` downloads the file [`install.sh`](install.sh) from this repository, and `bash` runs it. That file, which you can read first (about 90 commented lines), does four things and skips any that are already done:
+```bash
+git pull
+bash install.sh     # in case the new version needs something more; on Windows, npm install
+```
 
-1. **Downloads the app** into the `Spanishmaxxing` folder of your user (or the one named with `SPANISH_DIR`). With git it is a `git clone`, so later `git pull` brings new versions; without git it fetches a copy of the files. Run from inside the app's folder, it skips this step.
+Your database is brought up to date by itself the next time the app starts.
+
+### Track 2: plain files (no git)
+
+**One command (Mac or Linux).** Open the Terminal (on a Mac: `Cmd+Space`, type "Terminal", Enter), paste this and press Enter:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/alv31415/Spanishmaxxing/main/install.sh | bash
+```
+
+It downloads the app's files into the `Spanishmaxxing` folder of your user and prepares everything it needs, which takes a few minutes.
+
+To choose another folder, name it with `SPANISH_DIR` (it must be empty or not exist yet):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/alv31415/Spanishmaxxing/main/install.sh | SPANISH_DIR="$HOME/Documents/Spanishmaxxing" bash
+```
+
+**No terminal at all (Mac).** On the project's GitHub page press the green **Code → Download ZIP** button and unzip the file (double-click). Put the folder wherever you like, for example in Documents. That is all: there is no install step, because the launcher prepares whatever is missing the first time you run the app.
+
+**To update later:**
+
+- If you installed with the command, close the app and run the same command again (with the same `SPANISH_DIR`, if you used one). It replaces the app's files with the newest ones.
+- If you downloaded the ZIP, download and unzip it again, then copy your `data` folder and the `.env` file (if there is one; Finder shows it with `Cmd+Shift+.`) from the old folder into the new one before opening it.
+
+### What the install script and the launcher do
+
+[`install.sh`](install.sh) is about 90 commented lines, which you can read before running. It does four things and skips any that are already done:
+
+1. **Downloads the app's files**, only when it is run through the `curl` command of track 2. Run from inside the app's folder (track 1, or the ZIP), it skips this step.
 2. **Node.js 24**, the program that runs the app. If you have no suitable one, it downloads the official one (about 50 MB) from <https://nodejs.org>, checks that the download matches the published checksum, and puts it in `.node/` inside the app's folder.
 3. **The app's library** (`npm install`): the Claude library, in `node_modules/`.
 4. **The dictionary** (`npm run setup`): two open datasets, about 100 MB, built into `data/reference.db`.
@@ -67,18 +92,24 @@ It does not open the app, asks for no administrator password and installs nothin
 
 **The launcher** (`start.command`) installs whatever is missing, then starts the app and opens it in your browser. On later runs it only starts the app.
 
+## Run the app
+
+There are two ways to start the app. Which one you use has nothing to do with how you installed it.
+
+**Double-click `start.command`** in the app's folder (Mac), or run `./start.command` in a terminal (Mac or Linux).
+
+- A Terminal window opens and the app appears in your browser at <http://localhost:4757>. Leave the window open while you use the app; close it to switch the app off.
+- The first time, macOS blocks the file because it comes from the internet. Close the warning, open **System Settings → Privacy & Security**, scroll down and press **Open Anyway**. (On macOS 14 or older: right-click the file → **Open** → **Open**.)
+- If something is missing (Node.js, the library, the dictionary), it downloads it first. After a ZIP download that is everything, so the first start takes a few minutes.
+
+**Or run `npm start`** in a terminal, in the app's folder, then open <http://localhost:4757> yourself. Stop the app with `Ctrl+C`.
+
+- This needs Node.js installed on your system, which is the case if you got it from <https://nodejs.org> or already had it.
+- If the install script downloaded Node.js for you, it lives inside the app's folder (`.node/`), and your terminal does not know the `npm` command. Use `start.command` in that case.
+
 ### First steps
 
 You start with an empty deck. The welcome screen offers 18 example cards to try the app with, or you can add your own on the **Add** page. The **?** link in the header lists the keyboard shortcuts.
-
-### Update to a new version
-
-Updating does not touch your cards or your API key.
-
-- **Routes A and C, with git:** close the app, open a terminal in its folder, and run `git pull` and then `bash install.sh` (on Windows, `npm install`).
-- **Downloaded as a ZIP, or without git:** download the new ZIP, then copy the `data` folder and the `.env` file (if there is one; Finder shows it with `Cmd+Shift+.`) from the old folder to the new one.
-
-If a new version says its dictionary changed, delete `data/reference.db` before opening the app with `start.command`, which builds it again.
 
 ### Optional: Claude features
 
@@ -119,7 +150,7 @@ The sandbox uses your real Claude key, and so your real credits, unless you add 
 ## Troubleshooting
 
 - **No translations, origins or suggestions appear.** The dictionary is missing. Stop the app, run `bash install.sh` in its folder, start it again.
-- **macOS will not open `start.command`.** See step 2 of [route B](#route-b-no-terminal-mac). This is needed once.
+- **macOS will not open `start.command`.** See the note on the first start under [Run the app](#run-the-app). This is needed once.
 - **`node: command not found` after using the installer.** The installer put Node.js inside the app's folder, not on your system. Open the app with `start.command`.
 - **An error mentions `node:sqlite`.** Your Node.js is too old. Run `bash install.sh`, then open the app with `start.command`, or install version 24 or newer yourself.
 - **"Address already in use", or "another program is using port 4757".** Close the other copy or program, or use another port: `PORT=4800 npm start`.
