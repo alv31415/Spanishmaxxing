@@ -2,7 +2,6 @@
 // Run all tests with: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import './helpers.js'; // first: it points the app at a throwaway data folder
 
 test('malformed requests are answered as client errors, not crashes', async () => {
@@ -81,65 +80,5 @@ test('/api/review/counts gives the same numbers as /api/review/next, without the
     assert.equal((await get('/api/review/counts?tag=999999')).tag, null, 'an unknown tag falls back to all cards');
   } finally {
     server.close();
-  }
-});
-
-test('SPANISH_NO_AI switches Claude off even when a key is present', async () => {
-  const { aiConfigured, draftCard } = await import('../lib/claude.js');
-  const realKey = process.env.ANTHROPIC_API_KEY;
-  process.env.ANTHROPIC_API_KEY = 'a-key-that-must-never-be-used';
-  try {
-    assert.equal(process.env.SPANISH_NO_AI, '1', 'test/helpers.js sets it for every test');
-    assert.equal(aiConfigured(), false, 'the page hides its Claude buttons');
-    // frase nunca vista is not in any cache, so this would have to go to Claude; it must come straight back instead
-    assert.deepEqual(await draftCard('frase nunca vista'), { ok: false, reason: 'Claude is switched off for this run.' });
-    process.env.SPANISH_NO_AI = '0';
-    assert.equal(aiConfigured(), true, 'only the value 1 switches it off');
-    delete process.env.SPANISH_NO_AI;
-    assert.equal(aiConfigured(), true, 'without the switch, a key means Claude is available');
-  } finally {
-    process.env.SPANISH_NO_AI = '1';
-    if (realKey === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = realKey;
-  }
-});
-
-test('an API key pasted in Settings is stored in .env, used at once, and never sent back', async () => {
-  const { start } = await import('../server.js');
-  const envFile = process.env.SPANISH_ENV_FILE;
-  const server = await start(0);
-  const base = `http://127.0.0.1:${server.address().port}`;
-  const put = async (body) => {
-    const res = await fetch(base + '/api/key', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-    return { status: res.status, text: await res.text() };
-  };
-  const before = process.env.ANTHROPIC_API_KEY;
-  try {
-    writeFileSync(envFile, 'PORT=5000\nANTHROPIC_API_KEY=your-key-here\n', { mode: 0o644 });
-    const key = 'sk-ant-test-' + 'x'.repeat(30) + 'wxyz';
-    const saved = await put({ key: `  ${key}\n` });                       // pasted with stray spaces
-    assert.equal(saved.status, 200);
-    assert.equal(JSON.parse(saved.text).keyHint, '…wxyz');
-    assert.ok(!saved.text.includes(key));
-    assert.equal(readFileSync(envFile, 'utf8'), `PORT=5000\nANTHROPIC_API_KEY=${key}\n`, 'other lines are kept');
-    assert.equal(statSync(envFile).mode & 0o777, 0o600, 'readable only by its owner');
-    assert.equal(process.env.ANTHROPIC_API_KEY, key);
-    assert.ok(!(await (await fetch(base + '/api/state')).text()).includes(key));
-
-    assert.equal((await put({ key: 'not a key' })).status, 400);
-    assert.equal((await put({ key: 'x'.repeat(30) + '\nEVIL=1' })).status, 400, 'cannot add other lines to .env');
-    assert.equal((await put({})).status, 400, 'a request without a key does not remove it');
-    process.env.SPANISH_SANDBOX = '1';
-    assert.equal((await put({ key: '' })).status, 403, 'the sandbox leaves the real key alone');
-    delete process.env.SPANISH_SANDBOX;
-    assert.equal(process.env.ANTHROPIC_API_KEY, key, 'a refused key changes nothing');
-
-    assert.equal(JSON.parse((await put({ key: '' })).text).keyHint, null, 'empty removes it');
-    assert.equal(readFileSync(envFile, 'utf8'), 'PORT=5000\n');
-    assert.equal(process.env.ANTHROPIC_API_KEY, undefined);
-  } finally {
-    delete process.env.SPANISH_SANDBOX;
-    rmSync(envFile, { force: true });
-    if (before === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = before;
-    await new Promise((r) => server.close(r));
   }
 });

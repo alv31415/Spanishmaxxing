@@ -58,11 +58,11 @@ test('a story is only told from a recorded origin, and always comes with its sou
     assert.ok(facts.relatives.some((r) => r.word === 'martes' && r.etymology));
     return { ok: true, data: { story: ' The day of Mercury. ' } };
   } });
-  assert.deepEqual([told.story, told.source], ['The day of Mercury.', 'claude']);
+  assert.deepEqual([told.story, told.source], ['The day of Mercury.', 'ai']);
   assert.match(told.origin.url, /^https:\/\/en\.wiktionary\.org\/wiki\/mi%C3%A9rcoles#Spanish$/);
   const offline = await story('miércoles', { ask: async () => ({ ok: false, reason: 'offline' }) });
   assert.deepEqual([offline.story, offline.source], ['', 'wiktionary']);
-  const none = await story('xyzzy', { ask: () => { throw new Error('Claude must not be asked to invent one'); } });
+  const none = await story('xyzzy', { ask: () => { throw new Error('the AI must not be asked to invent one'); } });
   assert.deepEqual(none, { story: '', source: 'none', origin: null });
   assert.equal(storyFacts('xyzzy'), null);
 });

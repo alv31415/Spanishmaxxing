@@ -20,7 +20,7 @@ export async function noteView(ctx) {
   }
   const { note, tree, lookalikes } = data;
 
-  const suggestRelated = (e) => withBusy(e.target, 'Asking Claude…', async () => {
+  const suggestRelated = (e) => withBusy(e.target, `Asking ${session.aiName}…`, async () => {
     const r = await api('POST', '/suggestions/generate', { noteId: Number(id) }).catch((err) => ({ ok: false, reason: err.message }));
     if (r.ok) location.hash = '#/discover';
     else toast(r.reason);

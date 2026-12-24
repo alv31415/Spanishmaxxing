@@ -11,7 +11,7 @@
 #   1. Downloads the app, if this file is run on its own (run again later, it updates the app's files).
 #   2. Node.js 24, which runs the app: if you have no suitable version, the official one from
 #      nodejs.org goes into the app's .node/ folder.
-#   3. The app's one package (npm install) and its dictionary (npm run setup); see scripts/launch.js.
+#   3. The app's packages (npm install) and its dictionary (npm run setup); see scripts/launch.js.
 # Everything stays inside the app's folder: to uninstall, delete the folder.
 #
 #   bash install.sh --node   only step 2 (used by "start.command")
@@ -80,7 +80,7 @@ install_node() {
 install_node
 [ "$WHAT" = all ] || exit 0
 
-# ---------- 3. the package and the dictionary ----------
+# ---------- 3. the packages and the dictionary ----------
 if [ -x "$APP/.node/bin/node" ]; then PATH="$APP/.node/bin:$PATH"; fi
 node scripts/launch.js --prepare || die "The set-up did not finish. Check the internet connection and run it again:  bash \"$APP/install.sh\""
 

@@ -27,7 +27,7 @@ const panelHeader = (label) => h('div', { class: 'row spread' },
   h('button', { class: 'btn quiet', onclick: closePanel }, 'Close'));
 
 /**
- * Where the word comes from. Wiktionary's own text is there at once; with Claude set up, a short
+ * Where the word comes from. Wiktionary's own text is there at once; with an AI set up, a short
  * retelling of it appears above a moment later (cached on the server, so each word is told once).
  * The source stays visible and linked, so the story can always be checked against it.
  */
@@ -37,10 +37,10 @@ function originBox(origin) {
   const box = h('div', { class: 'why' }, h('div', { class: 'why-label' }, 'Where it comes from'), source(origin.text));
   if (session.ai) {
     api('GET', '/story?text=' + encodeURIComponent(origin.word)).then((r) => {
-      if (r.source !== 'claude') return; // the recorded text is already showing
+      if (r.source !== 'ai') return; // the recorded text is already showing
       fill(box, h('div', { class: 'why-label' }, 'Where it comes from'),
         h('p', { class: 'why-text' }, r.story),
-        h('details', {}, h('summary', { class: 'muted small' }, 'Retold by Claude from this entry'), source(r.origin.text)));
+        h('details', {}, h('summary', { class: 'muted small' }, `Retold by ${session.aiName} from this entry`), source(r.origin.text)));
     }).catch(() => {}); // the recorded text is still there
   }
   return box;

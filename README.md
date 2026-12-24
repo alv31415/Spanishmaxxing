@@ -85,7 +85,7 @@ curl -fsSL https://raw.githubusercontent.com/alv31415/Spanishmaxxing/main/instal
 
 1. **Downloads the app's files**, only when it is run through the `curl` command of track 2. Run from inside the app's folder (track 1, or the ZIP), it skips this step.
 2. **Node.js 24**, the program that runs the app. If you have no suitable one, it downloads the official one (about 50 MB) from <https://nodejs.org>, checks that the download matches the published checksum, and puts it in `.node/` inside the app's folder.
-3. **The app's library** (`npm install`): the Claude library, in `node_modules/`.
+3. **The app's libraries** (`npm install`): the libraries that talk to Claude, OpenAI and Gemini, in `node_modules/`.
 4. **The dictionary** (`npm run setup`): two open datasets, about 100 MB, built into `data/reference.db`.
 
 It does not open the app, asks for no administrator password and installs nothing outside that folder: to uninstall, delete the folder (your cards are in it too). If it stops halfway, run `bash install.sh` inside the folder to carry on.
@@ -111,26 +111,37 @@ There are two ways to start the app. Which one you use has nothing to do with ho
 
 You start with an empty deck. The welcome screen offers 18 example cards to try the app with, or you can add your own on the **Add** page. The **?** link in the header lists the keyboard shortcuts.
 
-### Optional: Claude features
+### Optional: AI features
 
-Claude can draft translations, suggest related words, and retell a word's recorded origin as a short story. Without it the app still works fully from the dictionary.
+An AI can draft translations, suggest related words, and retell a word's recorded origin as a short story. Without one the app still works fully from the dictionary. There are two ways to use it:
 
-To turn it on, get an API key from <https://platform.claude.com>, paste it in **Settings → Claude** and press **Save key**. It works straight away. The key is kept only on your computer, in the `.env` file of the app folder, which git ignores; keep that file private. (You can also create the file by hand: copy `.env.example` to `.env`, put your key in it, and restart the app.)
+- **Any chatbot, no API key.** On the **Discover** page, press **Copy prompt**, paste it into ChatGPT, Claude, Gemini or any other chatbot, and paste its answer back. This covers word suggestions only. The prompt includes your cards.
+- **An API key**, which does everything in one click. You pay the provider for what you use; a ChatGPT or Claude subscription does not normally cover it. In **Settings → AI**, choose Claude, OpenAI or Gemini, paste your key and press **Save key**. It works straight away. You can save a key for each and switch between them, and change the model.
+
+| AI | Where to create a key |
+|---|---|
+| Claude | <https://platform.claude.com> |
+| OpenAI | <https://platform.openai.com/api-keys> |
+| Gemini | <https://aistudio.google.com/apikey> |
+
+Keys are kept only on your computer, in the `.env` file of the app folder, which git ignores; keep that file private. (You can also create it by hand from `.env.example`.)
+
+On **Discover**, open **What are you interested in?** to steer the suggestions ("cooking, a trip to Mexico"), or to rewrite the instructions the AI gets.
 
 ## What it does
 
 - **Stress colours.** The stressed syllable of each word is coloured, and the colour says how far it is from the end: aguda (can**ción**), llana (se**ma**na), esdrújula (**miér**coles) or sobresdrújula (**dí**gamelo). Press `s` to split words into syllables.
 - **Word origins.** Click any word in a breakdown to see where it comes from and which words share its origin: *miércoles* is the day of Mercury, and leads to the other days. Origins come from Wiktionary, with a link to the entry.
 - **Lookalikes.** *hambre* and *hombre*, *cansado* and *casando*, *semana* and *mañana*: when a card resembles one you have already studied, the two are shown together with the answer. In typing mode, a wrong answer that is really another word is remembered as a mix-up. Two new lookalikes are never introduced on the same day.
-- **Conjugation by pattern.** The Practice page schedules patterns (e → ie in the present, new stems in the preterite), so each time one comes due it can use a different verb. Questions are sentences with a gap when the dictionary has one. It also drills *ser* or *estar* and *por* or *para*.
+- **Conjugation by pattern.** The Practise grammar page schedules patterns (e → ie in the present, new stems in the preterite), so each time one comes due it can use a different verb. Questions are sentences with a gap when the dictionary has one. It also drills *ser* or *estar* and *por* or *para*.
 
 | Page | What it is for |
 |---|---|
-| **Review** | Study the cards that are due. `Space` flips, `1`–`4` grade, `u` undoes, `t` switches typing mode, `s` syllables, `b` breakdown, `p` plays the sound. |
+| **Review words** | Study the cards that are due. `Space` flips, `1`–`4` grade, `u` undoes, `t` switches typing mode, `s` syllables, `b` breakdown, `p` plays the sound. |
+| **Practise grammar** | Verbs by pattern, *ser/estar*, *por/para*. Works without any cards. |
 | **Cards** | Search (accents not needed), open, edit, delete and tag your cards. |
 | **Add** | Type a word or phrase; see its breakdown, its article, false friends and lookalikes; save it. |
-| **Practice** | Verbs by pattern, *ser/estar*, *por/para*. |
-| **Discover** | What to learn next: relatives of words you have, common words, and ideas from Claude. |
+| **Discover** | What to learn next: relatives of words you have, common words, and ideas from an AI, shaped by your interests. |
 | **Stats** | Activity, words you mix up, weakest patterns, where your words come from. |
 | **Settings** | New cards per day, directions, colours, sound, Spain or Latin America (with or without *vosotros*), which tenses to practise. |
 
@@ -143,9 +154,9 @@ To turn it on, get an API key from <https://platform.claude.com>, paste it in **
 | `npm run sandbox` | The sandbox as you last left it (empty the first time) |
 | `npm run sandbox -- --reset` | An empty deck, as a new user sees the app |
 | `npm run sandbox -- --copy` | A fresh copy of your real deck |
-| `npm run sandbox -- --no-ai` | Claude switched off for this run; combine it with the others |
+| `npm run sandbox -- --no-ai` | The AI switched off for this run; combine it with the others |
 
-The sandbox uses your real Claude key, and so your real credits, unless you add `--no-ai`. `npm test` runs the automated tests; they use a temporary deck and never contact Claude.
+The sandbox uses your real API keys, and so your real credits, unless you add `--no-ai`. `npm test` runs the automated tests; they use a temporary deck and never contact an AI.
 
 ## Troubleshooting
 

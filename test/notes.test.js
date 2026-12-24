@@ -51,11 +51,11 @@ test('search ignores accents and capitals, in both languages', async () => {
   });
 });
 
-test("Claude's ideas skip what you have, and adding one settles it", async () => {
-  const { claudeSuggestions, storedSuggestions, dismissSuggestion } = await import('../lib/suggest.js');
+test("The AI's ideas skip what you have, and adding one settles it", async () => {
+  const { aiSuggestions, storedSuggestions, dismissSuggestion } = await import('../lib/suggest.js');
   const idea = (spanish) => ({ spanish, english: 'x', relation: 'set', related_to: 'el gato', reason: 'r' });
   await withNotes([['el gato', 'cat']], async () => {
-    const res = await claudeSuggestions({ ask: async () => ({ ok: true, data: { suggestions: ['Gato', 'el perro', 'el perro', 'el pez', '!!'].map(idea) } }) });
+    const res = await aiSuggestions({ ask: async () => ({ ok: true, data: { suggestions: ['Gato', 'el perro', 'el perro', 'el pez', '!!'].map(idea) } }) });
     assert.deepEqual(res, { ok: true, added: 2 });
     const id = createNote({ spanish: 'El perro.', english: 'dog' });
     assert.deepEqual(storedSuggestions().map((s) => s.spanish), ['el pez']);

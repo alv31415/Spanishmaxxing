@@ -177,9 +177,10 @@ export async function reviewView(ctx) {
       h('div', { class: 'headline' }, es('¡Hola!')),
       h('p', {}, 'Welcome. This is a flashcard app for learning Spanish.'),
       h('ul', {},
-        h('li', {}, h('b', {}, 'Review. '), 'Cards come back just before you would forget them.'),
+        h('li', {}, h('b', {}, 'Review words. '), 'Cards come back just before you would forget them.'),
+        h('li', {}, h('b', {}, 'Practise grammar. '), 'Verb forms by pattern, ser or estar, por or para.'),
         h('li', {}, h('b', {}, 'Break down. '), 'See how words are built, where they come from, and which ones share an origin.'),
-        h('li', {}, h('b', {}, 'Grow. '), 'Get relatives of the words you already know, and practise verbs by pattern.')),
+        h('li', {}, h('b', {}, 'Grow. '), 'Get relatives of the words you already know.')),
       h('div', { class: 'row centered' },
         h('button', { class: 'btn primary', onclick: addStarter }, `Start with ${session.starterCount} example cards`),
         h('a', { class: 'btn', href: '#/add' }, 'Add my own first card')),
@@ -201,7 +202,7 @@ export async function reviewView(ctx) {
       h('p', { class: 'muted small' }, nextDue ? `Next card ${fmtDue(nextDue)}. ` : '', waitingNote(counts)),
       h('div', { class: 'row centered' },
         h('a', { class: 'btn', href: '#/add' }, 'Add a word'),
-        h('a', { class: 'btn', href: '#/practice' }, 'Practise verbs'),
+        h('a', { class: 'btn', href: '#/practice' }, 'Practise grammar'),
         h('a', { class: 'btn', href: '#/discover' }, 'Discover'))));
   }
 

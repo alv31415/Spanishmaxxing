@@ -88,7 +88,7 @@ export async function statsView(ctx) {
     s.mixups.length ? [h('h2', {}, 'Words you mix up'),
       h('table', {}, headerRow('Card', '', 'You answered', '', 'Times'), s.mixups.map(mixupRow))] : null,
     s.drills.length ? [h('h2', {}, 'Verb and grammar patterns, weakest first'),
-      h('table', {}, headerRow('Practice', 'Pattern', 'Answers', 'Lapses', 'Next'), s.drills.map(drillRow))] : null,
+      h('table', {}, headerRow('Grammar', 'Pattern', 'Answers', 'Lapses', 'Next'), s.drills.map(drillRow))] : null,
     s.origins.length ? [h('h2', {}, 'Where your words come from'),
       h('p', { class: 'muted small' }, 'Older languages named in the recorded origin of each word. One word can have passed through several.'),
       wordBars(s.origins, (lang) => lang)] : null,

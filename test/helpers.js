@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 const dir = mkdtempSync(path.join(tmpdir(), 'spanish-test-'));
 process.env.SPANISH_REF_DB = fileURLToPath(new URL('../data/reference.db', import.meta.url));
 process.env.SPANISH_DATA_DIR = dir;
-// Safety net: no test may reach Claude, even through the server and even with a key in .env.
+// Safety net: no test may reach an AI, even through the server and even with a key in .env.
 process.env.SPANISH_NO_AI = '1';
 // …and saving an API key in a test writes to the throwaway folder, never to the real .env.
 process.env.SPANISH_ENV_FILE = path.join(dir, '.env');

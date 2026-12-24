@@ -15,7 +15,7 @@ export function helpView(ctx) {
     h('p', {}, 'Each card is shown again just before you are likely to forget it. '
       + 'Review what is due each day; the app works out the timing from your grades.'),
 
-    h('h2', {}, 'Keyboard shortcuts on the Review page'),
+    h('h2', {}, 'Keyboard shortcuts on the Review words page'),
     h('table', {},
       row(kbd('space'), 'Flip the card. Pressed again, it grades the card Good.'),
       row([kbd('1'), kbd('2'), kbd('3'), kbd('4')], 'Grade: Again (forgot), Hard, Good, Easy.'),
@@ -27,10 +27,10 @@ export function helpView(ctx) {
 
     h('h2', {}, 'Pages'),
     h('table', {},
-      row('Review', 'Study the cards that are due today.'),
+      row('Review words', 'Remember what is on your cards: the ones due today.'),
+      row('Practise grammar', 'Conjugate verbs, and choose between ser and estar, por and para. Works without any cards.'),
       row('Cards', 'Search, open and edit your deck.'),
       row('Add', 'Make a new card from any Spanish word or phrase.'),
-      row('Practice', 'Conjugation by pattern, ser or estar, por or para.'),
       row('Discover', 'Suggestions for what to learn next.'),
       row('Stats', 'Your activity, where your words come from, and the ones you mix up.'),
       row('Settings', 'New cards per day, card directions, colours, sound, which tenses to practise.')),
@@ -38,7 +38,7 @@ export function helpView(ctx) {
     h('h2', {}, 'Tags'),
     h('p', {}, 'Tags are labels you make up to group cards, such as “colours” or “top 100”. '
       + 'A card can have several. Add them when creating a card or on its page.'),
-    h('p', {}, 'On the Cards page, click a tag to see only its cards. On the Review page, the menu next to the counts '
+    h('p', {}, 'On the Cards page, click a tag to see only its cards. On the Review words page, the menu next to the counts '
       + 'switches between all cards and one tag. Each card has a single schedule: reviewing it under one tag counts '
       + 'everywhere, and the daily limit of new cards is shared.'),
 

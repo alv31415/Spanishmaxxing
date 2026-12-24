@@ -224,6 +224,9 @@ label.check { display: flex; gap: 8px; align-items: center; color: var(--ink); f
 .linkword:hover { text-decoration: underline; text-underline-offset: 3px; }
 .example { font-size: 15px; } #panel td { padding: 5px 8px 5px 0; }
 details summary { cursor: pointer; margin-top: 6px; }
+.customise { margin: 10px 0; font-size: 14px; }        /* Discover: what the AI is told */
+.customise textarea, .steps textarea { font-size: 14px; }
+.steps { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 4px 16px 16px; margin: 14px 0; } /* Discover: using a chatbot */
 
 /* ---------- practice ---------- */
 .card.still { cursor: default; min-height: 240px; padding: 32px; }

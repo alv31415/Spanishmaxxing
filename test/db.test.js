@@ -7,7 +7,7 @@ import './helpers.js'; // first: it points the app at a throwaway data folder
 test('settings reject values that would break scheduling', async () => {
   const { setSettings, getSettings, openDb } = await import('../lib/db.js');
   const before = getSettings();
-  for (const bad of [{ retention: 0 }, { retention: 1 }, { newPerDay: -5 }, { newPerDay: 2.5 }, { directions: 'banana' }, { stressColors: 'yes' }, { accent: 'fr-FR' }, { drills: [] }, { drills: ['present', 'nope'] }, { model: '' }, { breakdownDepth: 'deep' }]) {
+  for (const bad of [{ retention: 0 }, { retention: 1 }, { newPerDay: -5 }, { newPerDay: 2.5 }, { directions: 'banana' }, { stressColors: 'yes' }, { accent: 'fr-FR' }, { drills: [] }, { drills: ['present', 'nope'] }, { provider: 'x' }, { breakdownDepth: 'deep' }]) {
     assert.throws(() => setSettings(bad), (e) => e.status === 400, JSON.stringify(bad));
   }
   assert.throws(() => setSettings({ newPerDay: 20, retention: 0 }), (e) => e.status === 400);
@@ -25,13 +25,14 @@ test('upgrade steps run once, in order, and a new database needs none', async ()
   const fresh = openDb();
   assert.equal(fresh.prepare('PRAGMA user_version').get().user_version, MIGRATIONS.length);
   assert.throws(() => fresh.exec("INSERT INTO notes(spanish, card_key, created_at) VALUES('a', 'k', 0), ('b', 'k', 0)"), /UNIQUE/);
-  // there are no steps yet, so try the machinery with one of our own
+  // an old file: the real steps, and one of our own that cannot run twice
   const old = new DatabaseSync(':memory:');
-  old.exec('CREATE TABLE t (x)');
+  old.exec("CREATE TABLE t (x); CREATE TABLE suggestions (source TEXT); INSERT INTO suggestions VALUES('claude'), ('offline')");
   MIGRATIONS.push((db) => db.exec('ALTER TABLE t ADD COLUMN y'));
   try {
     assert.equal(migrate(old), MIGRATIONS.length);
     assert.equal(migrate(old), MIGRATIONS.length); // running again would fail on the duplicate column
+    assert.deepEqual(old.prepare('SELECT source FROM suggestions').all().map((r) => r.source), ['ai', 'offline']);
   } finally { MIGRATIONS.pop(); }
 });
 

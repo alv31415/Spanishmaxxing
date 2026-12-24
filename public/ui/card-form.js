@@ -27,7 +27,7 @@ export async function cardForm({ text = '', onBreakdown = () => {}, onSaved = nu
   };
   const tags = tagEditor([], await api('GET', '/tags'));
   const status = h('span', { class: 'muted small' });
-  const draftButton = h('button', { class: 'btn', onclick: draft }, 'Draft with Claude');
+  const draftButton = h('button', { class: 'btn', onclick: draft }, `Draft with ${session.aiName}`);
   const saveButton = h('button', { class: 'btn primary', onclick: save }, 'Save card');
 
   const advice = h('div', { class: 'advice' }); // article, false friend and lookalike notes about what is typed
@@ -73,14 +73,14 @@ export async function cardForm({ text = '', onBreakdown = () => {}, onSaved = nu
   async function draft() {
     const spanish = fields.spanish.value.trim();
     if (!spanish) return;
-    await withBusy(draftButton, 'Asking Claude…', async () => {
+    await withBusy(draftButton, `Asking ${session.aiName}…`, async () => {
       const r = await api('POST', '/draft', { spanish });
       fields.english.value = r.english + (r.literal ? ` (lit. ${r.literal})` : '');
       if (r.note && !fields.notes.value) fields.notes.value = r.note;
       edited = true; // keep the draft even if the dictionary lookup returns later
-      status.textContent = r.source === 'claude'
-        ? 'Drafted by Claude — edit freely.'
-        : `Claude unavailable (${r.aiError}); used the dictionary.`;
+      status.textContent = r.source === 'ai'
+        ? `Drafted by ${session.aiName} — edit freely.`
+        : `${r.aiError} Used the dictionary.`;
     }).catch((e) => toast(e.message));
   }
 

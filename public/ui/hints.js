@@ -13,17 +13,17 @@ const HINTS = {
   cards: () => [
     'Everything in your deck. Click a card to edit it, see its breakdown and give it tags. '
     + 'Tags group cards any way you like (a card can have several); click one below to filter, '
-    + 'or pick it on the Review page to study just that group.',
+    + 'or pick it on the Review words page to study just that group.',
   ],
   add: () => [
     'A translation is filled in for you as you type. Check it, add tags if you like, then save.',
   ],
   practice: () => [
-    'Conjugation by pattern: get one verb right and the whole pattern waits longer. Type the form and press ', kbd('enter'), '.',
+    'Verb forms, ser or estar, por or para; the words on your cards are under Review words. Get one verb right and the whole pattern waits longer. Type the form and press ', kbd('enter'), '.',
   ],
   discover: () => [
     'Ideas for what to learn next, mostly relatives of words you already have. Add one with a click, or dismiss it. '
-    + 'With Claude set up you can also ask for ideas to grow one tag.',
+    + 'An AI can also suggest words connected to your deck, to one tag, or to your interests.',
   ],
   stats: () => [
     'How much you review, where your words come from, which ones you mix up, and how far along each tag is.',

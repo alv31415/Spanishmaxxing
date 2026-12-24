@@ -4,7 +4,7 @@
 //
 //   node scripts/launch.js              all of that
 //   node scripts/launch.js --prepare    only the installing (this is how install.sh uses it)
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
@@ -32,10 +32,11 @@ export function dictionaryReady(file) {
 
 /** Installs what is missing. Returns whether the dictionary is there; the app opens without it, but knows no words. */
 function prepare({ update }) {
-  if (update || !existsSync(path.join(ROOT, 'node_modules', '@anthropic-ai', 'sdk'))) {
-    console.log('\n▸ Installing the app\'s package');
-    // Only the optional Claude features need it, so carry on if this fails.
-    if (!npm('install --no-audit --no-fund')) console.warn('  That did not work. The app still opens; only the Claude features will be missing.');
+  const { dependencies } = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  if (update || Object.keys(dependencies).some((name) => !existsSync(path.join(ROOT, 'node_modules', name)))) {
+    console.log('\n▸ Installing the app\'s packages');
+    // Only the optional AI features need them, so carry on if this fails.
+    if (!npm('install --no-audit --no-fund')) console.warn('  That did not work. The app still opens; only the AI features will be missing.');
   }
   const dictionary = path.join(ROOT, 'data', 'reference.db');
   if (dictionaryReady(dictionary)) return true;
