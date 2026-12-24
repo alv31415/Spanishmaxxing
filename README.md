@@ -8,7 +8,7 @@ It is the Spanish sibling of [Mandarinmaxxing](https://github.com/alv31415/Manda
 
 [![A one-minute tour: adding a word, reviewing it, practising verbs and finding new words](docs/demo.gif)](docs/demo.mp4)
 
-*A one-minute tour, without sound. Click it for the sharper video.*
+*A one-minute tour of Spanishmaxxing. Click it for the sharper video.*
 
 ## Install
 
