@@ -58,6 +58,8 @@ git pull
 bash install.sh     # in case the new version needs something more; on Windows, npm install
 ```
 
+The `curl` command of track 2 does the same if you run it inside this folder.
+
 Your database is brought up to date by itself the next time the app starts.
 
 ### Track 2: plain files (no git)
@@ -80,14 +82,14 @@ curl -fsSL https://raw.githubusercontent.com/alv31415/Spanishmaxxing/main/instal
 
 **To update later:**
 
-- If you installed with the command, close the app and run the same command again (with the same `SPANISH_DIR`, if you used one). It replaces the app's files with the newest ones.
+- If you installed with the command, close the app and run the same command again (with the same `SPANISH_DIR`, if you used one). It replaces the app's files with the newest ones. When it finishes, open the app again: one left open keeps running the old version.
 - If you downloaded the ZIP, download and unzip it again, then copy your `data` folder and the `.env` file (if there is one; Finder shows it with `Cmd+Shift+.`) from the old folder into the new one before opening it.
 
 ### What the install script and the launcher do
 
 [`install.sh`](install.sh) is about 90 commented lines, which you can read before running. It does four things and skips any that are already done:
 
-1. **Downloads the app's files**, only when it is run through the `curl` command of track 2. Run from inside the app's folder (track 1, or the ZIP), it skips this step.
+1. **Downloads or updates the app's files**, only when it is run through the `curl` command of track 2. If the folder came from `git clone`, it updates it with `git pull`. Run as `bash install.sh`, it skips this step.
 2. **Node.js 24**, the program that runs the app. If you have no suitable one, it downloads the official one (about 50 MB) from <https://nodejs.org>, checks that the download matches the published checksum, and puts it in `.node/` inside the app's folder.
 3. **The app's libraries** (`npm install`): the libraries that talk to Claude, OpenAI and Gemini, in `node_modules/`.
 4. **The dictionary** (`npm run setup`): two open datasets, about 100 MB, built into `data/reference.db`.

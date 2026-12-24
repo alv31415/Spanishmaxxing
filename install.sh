@@ -8,7 +8,8 @@
 #   To another folder:   curl -fsSL …/install.sh | SPANISH_DIR="$HOME/Documents/Spanishmaxxing" bash
 #
 # What it does (steps already done are skipped, so it is safe to run again):
-#   1. Downloads the app, if this file is run on its own (run again later, it updates the app's files).
+#   1. Downloads the app, if this file is run on its own. Run again later, it updates the app: with
+#      `git pull` if the folder came from git, otherwise by downloading the files again.
 #   2. Node.js 24, which runs the app: if you have no suitable version, the official one from
 #      nodejs.org goes into the app's .node/ folder.
 #   3. The app's packages (npm install) and its dictionary (npm run setup); see scripts/launch.js.
@@ -30,24 +31,28 @@ need curl; need tar
 
 # ---------- 1. the app itself ----------
 # Run as a file inside the app's folder, that folder is the app. Piped from curl there is no file:
-# download a plain copy of the files. (A plain copy cannot "git pull"; to get later versions, run
-# the same curl command again. For a copy that updates with git, clone it instead: see the README.)
+# update the app in SPANISH_DIR, in the current folder if that is the app, or in ~/Spanishmaxxing;
+# if there is none yet, download a plain copy of the files.
 TARBALL="${SPANISH_TARBALL:-$REPO/archive/refs/heads/main.tar.gz}"
 fetch_files() { curl -fsSL "$TARBALL" | tar -xz -C "$APP" --strip-components=1 || die "The app could not be downloaded. Is there an internet connection?"; }
-HERE=""
+HERE=""; UPDATED=""
 if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; fi
 is_app() { [ -f "$1/package.json" ] && grep -q '"name": "spanishmaxxing"' "$1/package.json"; }
 if [ -n "$HERE" ] && is_app "$HERE"; then
   APP="$HERE"
 else
-  APP="${SPANISH_DIR:-$HOME/Spanishmaxxing}"
+  if [ -z "${SPANISH_DIR:-}" ] && is_app "$PWD"; then APP="$PWD"; else APP="${SPANISH_DIR:-$HOME/Spanishmaxxing}"; fi
   if is_app "$APP" && [ -d "$APP/.git" ]; then
-    say "The app in $APP was downloaded with git. To update it:  cd \"$APP\" && git pull"
+    say "Updating the app in $APP with git (your cards and settings are kept)"
+    # </dev/null: this script itself arrives through standard input, which git must not read
+    git -C "$APP" pull --ff-only </dev/null || die "The app was NOT updated: git could not do it (its message is above). If you changed the app's files yourself, that is usually why."
+    UPDATED=1
   elif is_app "$APP"; then
     # Unpacking over the old files replaces the app's code. Your cards (data/) and your API key
     # (.env) are not part of the download, so they are left exactly as they are.
     say "Updating the app in $APP (your cards and settings are kept)"
     fetch_files
+    UPDATED=1
   else
     [ -z "$(ls -A "$APP" 2>/dev/null)" ] || die "The folder $APP already exists and holds something else. Choose another with SPANISH_DIR=/another/folder"
     say "Downloading the app to $APP"
@@ -85,6 +90,7 @@ if [ -x "$APP/.node/bin/node" ]; then PATH="$APP/.node/bin:$PATH"; fi
 node scripts/launch.js --prepare || die "The set-up did not finish. Check the internet connection and run it again:  bash \"$APP/install.sh\""
 
 say "Done. The app is in: $APP"
+[ -z "$UPDATED" ] || echo "  It is now the newest version. If the app is open, close it and open it again."
 if [ "$OS" = darwin ]; then
   echo "  To open it, double-click \"start.command\" in that folder."
 fi
