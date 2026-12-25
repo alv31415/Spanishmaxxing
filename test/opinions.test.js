@@ -5,7 +5,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 import './helpers.js'; // first: it points the app at a throwaway data folder
-import { addOpinion, listOpinions, removeOpinion, opinionOn, opinionSection, opinionsFor } from '../lib/opinions.js';
+import { addOpinion, listOpinions, removeOpinion, opinionOn, opinionSection, opinionsFor, opinionsTold } from '../lib/opinions.js';
+import { undoRewrite } from '../lib/ai.js';
 import { story } from '../lib/lookup.js';
 import { sentenceNotes } from '../lib/grammar.js';
 import { suggestionPrompt } from '../lib/suggest.js';
@@ -95,6 +96,19 @@ test('a new opinion never makes the app ask again; "Write it again" asks once an
       assert.equal(await pattern('me gusta el café'), 'pattern 3');
       assert.equal(await pattern('no me gusta nada'), 'pattern 2');
       assert.equal(sent.length, 3);
+
+      // what Settings shows is the very text that is sent, for the kinds that have opinions
+      assert.deepEqual(opinionsTold(), [{ kind: 'sentence', text: opinionSection('sentence') }]);
+
+      // the answer a rewrite replaced can be put back, also after another try at it; once only
+      const another = await sentenceNotes('me gusta el café', { rewrite: 'pattern 3: note 3', again: true });
+      assert.equal(another.patterns[0].pattern, 'pattern 4');
+      assert.equal(undoRewrite(another.undo), true);
+      const back = await sentenceNotes('me gusta el café');
+      assert.equal(back.patterns[0].pattern, 'pattern 1');
+      assert.equal(back.undo, undefined);
+      assert.equal(undoRewrite(another.undo), false);
+      assert.equal(sent.length, 4);
     });
   } finally { clear(); openDb().exec('DELETE FROM ai_cache'); }
 });

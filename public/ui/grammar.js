@@ -3,7 +3,7 @@
 import { h, fill } from './dom.js';
 import { api } from './api.js';
 import { es, session, toast } from './common.js';
-import { opinionBar } from './opinion.js';
+import { opinionBar, undoRewrite } from './opinion.js';
 
 /**
  * Returns a box that fills itself in. It shows the offline notes at once, then swaps in the AI's
@@ -18,11 +18,18 @@ export function grammarBox(text, { onWords = () => {} } = {}) {
 
   // The AI's explanation as one text: what an opinion is attached to, and what a rewrite is told you have.
   const asText = (notes) => [...notes.patterns.map((p) => `${p.pattern}: ${p.note}`), ...notes.words.map((w) => `${w.text} = ${w.role}`)].join(' | ');
-  const rewrite = async (notes) => {
-    const next = await api('POST', '/grammar/rewrite', { text, current: asText(notes) });
+  const rewrite = async (notes, another) => {
+    const next = await api('POST', '/grammar/rewrite', { text, current: asText(notes), again: another });
     if (next.source !== 'ai') { toast(next.aiError || 'The AI could not write another one.'); return; }
     draw(next, false);
     if (next.words.length) onWords(next.words);
+  };
+  // After a rewrite: puts back the explanation it replaced, which is then the saved one again.
+  const goBack = async (notes) => {
+    await undoRewrite(notes.undo);
+    const saved = await api('GET', path + '&ai=1'); // answered from what is saved: nothing is sent
+    draw(saved, false);
+    if (saved.words.length) onWords(saved.words);
   };
 
   const draw = (notes, waiting) => {
@@ -42,7 +49,8 @@ export function grammarBox(text, { onWords = () => {} } = {}) {
       notes.source === 'dictionary' && !waiting ? h('p', { class: 'muted small' },
         'These are general notes on patterns found in it. With an AI set up in Settings, the explanation is about this sentence.') : null,
       notes.source === 'ai' ? opinionBar({
-        kind: 'sentence', text: asText(notes), context: text, question: 'Did this explanation help?', rewrite: () => rewrite(notes),
+        kind: 'sentence', text: asText(notes), context: text, question: 'Did this explanation help?', rewrite: (another) => rewrite(notes, another),
+        undo: notes.undo ? () => goBack(notes) : null,
       }) : null);
   };
 

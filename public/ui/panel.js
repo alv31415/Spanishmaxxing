@@ -7,7 +7,7 @@ import { session, es, stressNote, toast } from './common.js';
 import { cardEditor, memoryTable } from './card-editor.js';
 import { cardForm } from './card-form.js';
 import { compareBox } from './compare.js';
-import { opinionBar } from './opinion.js';
+import { opinionBar, undoRewrite } from './opinion.js';
 import { speakButton } from './speak.js';
 import { bareWord } from '../shared/spanish.js';
 import { equivalentsBox, regionToggle } from './equivalents.js';
@@ -44,10 +44,12 @@ function originBox(origin) {
       h('details', {}, h('summary', { class: 'muted small' }, `Retold by ${session.aiName} from this entry`), source(r.origin.text)),
       opinionBar({
         kind: 'story', text: r.story, context: origin.word, question: 'Does this story help?',
-        rewrite: async () => {
-          const next = await api('POST', '/story/rewrite', { text: origin.word, current: r.story });
+        rewrite: async (another) => {
+          const next = await api('POST', '/story/rewrite', { text: origin.word, current: r.story, again: another });
           if (next.source === 'ai') show(next); else toast(next.aiError || 'The AI could not tell it another way.');
         },
+        // a rewrite just made: the one it replaced can be put back, and is then what is asked for again
+        undo: r.undo ? async () => { await undoRewrite(r.undo); show(await api('GET', '/story?text=' + encodeURIComponent(origin.word))); } : null,
       }));
     api('GET', '/story?text=' + encodeURIComponent(origin.word)).then((r) => {
       if (r.source === 'ai') show(r); // otherwise the recorded text is already showing
