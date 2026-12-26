@@ -43,6 +43,12 @@ test('with an AI: roles are matched to the words of the tree, and a failure fall
     assert.equal(tree.children[1].gloss, 'job of que');
     assert.equal(applyRoles(breakdown(text), notes.words.slice(1)), false);
 
+    // sentences to try: cleaned, at most three, and marked when one is a card already (whatever its punctuation)
+    assert.deepEqual(notes.reuse, []); // an answer without them, like those saved before they existed
+    const tryIt = [{ spanish: ' tengo que irme ', english: 'I have to go' }, { spanish: 'Tienes que comer.', english: ' You have to eat. ' }, { spanish: '…', english: 'no words' }, { spanish: 'Tengo que dormir', english: '' }];
+    const withReuse = await sentenceNotes(text, { ask: async (q) => { const r = reply(q.words); r.data.reuse = tryIt; return r; } });
+    assert.deepEqual(withReuse.reuse.map((e) => [e.spanish, e.english, e.noteId !== null]), [['tengo que irme', 'I have to go', true], ['Tienes que comer.', 'You have to eat.', false]]);
+
     const other = await sentenceNotes(text, { ask: async () => reply(['Tengo que', 'irme']) });
     assert.deepEqual([other.source, other.words, other.patterns.length], ['ai', [], 1], 'cut differently: only its patterns are used');
     const failed = await sentenceNotes(text, { ask: async () => ({ ok: false, reason: 'No credits.' }) });

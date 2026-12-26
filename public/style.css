@@ -261,3 +261,9 @@ details summary { cursor: pointer; margin-top: 6px; }
 .opinions li { margin: 8px 0; font-size: 14px; display: flex; gap: 10px; align-items: baseline; }
 .opinions li > div { flex: 1; }
 .told { white-space: pre-wrap; font-size: 13px; margin: 4px 0 12px; }
+
+/* "Say it yourself": sentences to try under a sentence explanation; the words are buttons, and the sentence can be added as a card */
+.reuse { margin: 8px 0; } .reuse .es { font-size: 17px; } .reuse .muted { font-size: 14px; }
+.reuse .linkword { font: inherit; color: inherit; border-bottom: 1px dotted var(--muted); }
+.reuse .linkword:hover { text-decoration: none; border-bottom-color: var(--accent); color: var(--accent); }
+.reuse .row { gap: 10px; align-items: baseline; }

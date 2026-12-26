@@ -69,7 +69,7 @@ async function withFakeAi(answer, work) {
 }
 
 test('a new opinion never makes the app ask again; "Write it again" asks once and replaces the saved answer', async () => {
-  const notes = (n) => ({ patterns: [{ pattern: `pattern ${n}`, note: `note ${n}` }], words: [] });
+  const notes = (n) => ({ patterns: [{ pattern: `pattern ${n}`, note: `note ${n}` }], reuse: [], words: [] });
   const pattern = async (text, how) => (await sentenceNotes(text, how)).patterns[0].pattern;
   try {
     await withFakeAi((body, n) => notes(n), async (sent) => {

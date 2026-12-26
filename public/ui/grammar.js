@@ -2,7 +2,9 @@
 // (lib/grammar.js). Shown under a breakdown, for anything longer than one word.
 import { h, fill } from './dom.js';
 import { api } from './api.js';
-import { es, session, toast } from './common.js';
+import { es, session, toast, deckChanged } from './common.js';
+import { openPanel } from './panel.js';
+import { WORD } from '../shared/spanish.js';
 import { opinionBar, undoRewrite } from './opinion.js';
 
 /**
@@ -15,6 +17,38 @@ import { opinionBar, undoRewrite } from './opinion.js';
 export function grammarBox(text, { onWords = () => {} } = {}) {
   const box = h('div', { class: 'grammar', hidden: true });
   const path = '/grammar?text=' + encodeURIComponent(text);
+
+  /**
+   * One "Say it yourself" sentence. Each word is a button that opens the side panel on it, where it
+   * can be looked into and added as a card; "Add as card" adds the whole sentence as the AI wrote it.
+   */
+  const reuseRow = (e) => {
+    // the sentence, word by word; what lies between the words (spaces, punctuation) is printed as it is
+    const pieces = [];
+    let end = 0;
+    for (const m of e.spanish.matchAll(WORD)) {
+      if (m.index > end) pieces.push(e.spanish.slice(end, m.index));
+      pieces.push(h('button', { type: 'button', class: 'linkword', lang: 'es', title: 'Look inside, or add it as a card', onclick: () => openPanel({ text: m[0] }) }, m[0]));
+      end = m.index + m[0].length;
+    }
+    pieces.push(e.spanish.slice(end));
+    const have = () => h('span', { class: 'muted small' }, 'In your cards');
+    const addCard = async (ev) => {
+      const button = ev.target;
+      try {
+        await api('POST', '/notes', { spanish: e.spanish, english: e.english, source: 'ai' });
+        toast(`Added ${e.spanish}`);
+        deckChanged(); // the page behind recounts its cards
+      } catch (err) {
+        if (err.status !== 409) { toast(err.message); return; } // 409: it is a card already, which is what was wanted
+      }
+      button.replaceWith(have());
+    };
+    return h('div', { class: 'reuse' },
+      h('div', { class: 'es' }, pieces),
+      h('div', { class: 'row' }, h('span', { class: 'muted' }, e.english),
+        e.noteId ? have() : h('button', { type: 'button', class: 'btn quiet small', onclick: addCard }, 'Add as card')));
+  };
 
   // The AI's explanation as one text: what an opinion is attached to, and what a rewrite is told you have.
   const asText = (notes) => [...notes.patterns.map((p) => `${p.pattern}: ${p.note}`), ...notes.words.map((w) => `${w.text} = ${w.role}`)].join(' | ');
@@ -34,13 +68,18 @@ export function grammarBox(text, { onWords = () => {} } = {}) {
 
   const draw = (notes, waiting) => {
     if (notes.source === 'none') return;
-    if (!notes.patterns.length && !notes.words.length && !waiting) { box.hidden = true; return; }
+    if (!notes.patterns.length && !notes.words.length && !notes.reuse?.length && !waiting) { box.hidden = true; return; }
     box.hidden = false;
     fill(box,
       h('h2', {}, 'How this sentence works'),
       notes.patterns.map((p) => h('div', { class: 'pattern' },
         h('div', { class: 'name', lang: 'es' }, p.pattern),
         h('div', { class: 'muted' }, p.note))),
+      notes.reuse?.length ? [
+        h('div', { class: 'why-label mt16' }, 'Say it yourself'),
+        notes.reuse.map(reuseRow),
+        h('p', { class: 'muted small' }, 'Click a word to look inside it or add just that word; “Add as card” adds the whole sentence.'),
+      ] : null,
       notes.words.length ? [
         h('div', { class: 'why-label mt16' }, 'Each word here'),
         h('div', { class: 'roles' }, notes.words.map((w) => [h('span', {}, es(w.text)), h('span', { class: 'muted' }, w.role)])),

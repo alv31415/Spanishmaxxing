@@ -48,7 +48,7 @@ export function helpView(ctx) {
 
     h('h2', {}, 'Tips'),
     h('p', {}, 'The coloured syllable is the stressed one. The colour says how far it is from the end of the word; Settings has the key.'),
-    h('p', {}, 'Under the breakdown of a phrase, “How this sentence works” explains the patterns it is built from. With an AI set up, it also says what each word is doing there.'),
+    h('p', {}, 'Under the breakdown of a phrase, “How this sentence works” explains the patterns it is built from. With an AI set up, it also says what each word is doing there, and gives two sentences built the same way to try (“Say it yourself”): add one as a card, or click one of its words to add just that word.'),
     h('p', {}, 'Under what an AI wrote for you (a suggestion, the story of a word, a sentence explanation) there are two thumbs. Say whether it helped, and why if you like: the AI is told the next time it writes that kind of thing. After a thumb down on a story or an explanation, “Write it again” asks for a better one. Settings lists what you have said.'),
     h('p', {}, 'Click any word in a breakdown to see its meanings, where it comes from, words that share its origin, and its conjugation.'),
     h('p', {}, 'Use typing mode now and then. When a wrong answer is really another word, the app remembers the pair and shows the two side by side from then on.'),
