@@ -74,6 +74,7 @@ Step 1 also sends how many times the card had been answered when you saw it. If 
 | `public/ui/tree.js`, `panel.js` | The breakdown tree, and the side panel that opens from it |
 | `public/ui/compare.js` | The "easy to mix up" box |
 | `public/ui/equivalents.js` | The "In Latin America" box, and the Spain / Latin America buttons above a verb table |
+| `public/ui/letters.js` | The "How it is said" box, in the side panel and with a card's breakdown |
 | `public/ui/grammar.js` | The "How this sentence works" box under a breakdown |
 | `public/ui/opinion.js` | The two thumbs under something the AI wrote, and "Write it again" |
 | `public/ui/speak.js` | Playing sound (the Mac's voice from `lib/speech.js`, else the browser's) |
@@ -85,6 +86,7 @@ Step 1 also sends how many times the card had been answered when you saw it. If 
 |---|---|
 | `public/shared/spanish.js` | Syllables, stress, rhyme, checking a typed answer, and the "same card" key |
 | `public/shared/similar.js` | When two words are easy to confuse, and which letters tell them apart |
+| `public/shared/letters.js` | Letters that are not said the way they look (the h of *hola*) |
 | `public/shared/verbs.js` | Regular endings, and sorting verbs into patterns |
 | `public/shared/review-logic.js`, `latest-only.js`, `keys.js`, `tree-depth.js`, `tree-roles.js` | Small decisions of the pages |
 | `public/shared/feedback.js` | Where the feedback buttons on the Help page lead: the repository's address, and the text a new issue starts with |
@@ -243,6 +245,10 @@ Only words in your deck are compared, and Review shows only those you have alrea
 
 When a typed answer is wrong, `recordMixup()` checks whether it was another word. If so the pair is stored, and from then on each card shows the other, even if they look nothing alike.
 
+### Letters (`public/shared/letters.js`)
+
+`letterNotes()` lists the letters of a word that an English speaker would misread, by rules on the spelling alone. Compared with Wiktionary's pronunciations for 22,600 common words, about 15 disagree, nearly all loanwords. Words with letters Spanish does not use (*hobby*, *whisky*) and a short list of other loanwords get no notes, because the rules would mislead.
+
 ### The breakdown tree
 
 `breakdown(text)` returns a tree of plain objects: phrase → words → the dictionary word a form belongs to → prefix, base, ending. `seen` says how many of your cards contain a word in any form, which drives the solid or dashed outline. The server always sends the whole tree; how much is open is decided in the browser by `public/shared/tree-depth.js`.
@@ -254,6 +260,8 @@ When a typed answer is wrong, `recordMixup()` checks whether it was another word
 The menu calls this page **Practise grammar**, and Review **Review words**. The code and this document use the short names.
 
 What is scheduled is a **pattern**, such as "present: e → ie", not a verb form. It has the same memory numbers as a card, and each time it comes due it is asked with a different verb and person. Spanish has hundreds of thousands of verb forms but only a few dozen patterns, so this keeps the workload small and tests the rule, not one memorised answer.
+
+A new pattern is taught before it is asked. `verbLesson()` sends when the tense is used and one verb in full, normally another verb than the one asked, so that the rule has to be applied; where a rule cannot give the forms (*tuve*, *hice*), it shows the verb itself the first time. "Show the rule" opens the same lesson during any question, but never with the asked verb's own table.
 
 The forms always come from the dictionary. `patternOf()` only sorts them, by comparing the real forms with what a regular verb would have. Spelling changes that keep the sound (*busqué*, *cojo*) are their own pattern and are not called irregular.
 

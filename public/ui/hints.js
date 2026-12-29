@@ -19,7 +19,7 @@ const HINTS = {
     'A translation is filled in for you as you type. Check it, add tags if you like, then save.',
   ],
   practice: () => [
-    'Verb forms, ser or estar, por or para; the words on your cards are under Review words. Get one verb right and the whole pattern waits longer. Type the form and press ', kbd('enter'), '.',
+    'Verb forms, ser or estar, por or para; the words on your cards are under Review words. A new pattern is explained before it is asked, and “Show the rule” brings the explanation back. Type the form and press ', kbd('enter'), '.',
   ],
   discover: () => [
     'Ideas for what to learn next, mostly relatives of words you already have. Add one with a click, or dismiss it. '

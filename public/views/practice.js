@@ -1,5 +1,6 @@
 // The Practice page: conjugate a verb, or choose between ser/estar and por/para. What is scheduled is
 // the pattern (e -> ie in the present), so every question can use a different verb; see lib/practice.js.
+// A new pattern is taught first (the rule and one verb in full), then asked; the rule can be called up again.
 // Like Review, the page keeps a few variables and redraws itself from them.
 import { h, fill } from '../ui/dom.js';
 import { api } from '../ui/api.js';
@@ -19,6 +20,7 @@ export async function practiceView(ctx) {
   let drill = null, counts = null, nextDue = null;
   let free = false;      // practising beyond what is due; nothing is recorded
   let typed = '', verdict = null, answered = false, busy = false;
+  let learning = false;  // showing the lesson of a new pattern, before its first question
   let american = false;  // the verb table as used in Latin America
 
   /** What is read aloud: the whole sentence when there is one. */
@@ -28,6 +30,7 @@ export async function practiceView(ctx) {
     const r = await api('GET', '/practice/next' + (free ? '?free=1' : ''));
     ({ drill, counts, nextDue } = r);
     typed = ''; verdict = null; answered = false;
+    learning = Boolean(drill?.isNew);
     render();
     if (drill) prepare(spoken()); // so that the sound is ready when the answer is shown
   }
@@ -55,7 +58,7 @@ export async function practiceView(ctx) {
 
   // ---------- drawing ----------
   function render() {
-    if (!drill) renderDone(); else renderDrill();
+    if (!drill) renderDone(); else if (learning) renderLesson(); else renderDrill();
   }
 
   function renderDone() {
@@ -74,11 +77,49 @@ export async function practiceView(ctx) {
     es(s.before), answered ? h('b', { class: 'filled' }, es(drill.answer)) : h('span', { class: 'blank' }), es(s.after),
     h('div', { class: 'muted' }, s.english));
 
-  /** The six forms, with the letters that differ from a regular verb underlined. */
-  const table = () => h('table', { class: 'forms' }, (american ? latinAmericanRows(drill.table) : drill.table).map((r) => h('tr', { class: r.asked ? 'asked' : '' },
+  /** The six forms, with the letters that differ from a regular verb underlined; or, given the stem of a regular verb, with the endings bold. */
+  const table = (all, stem = '') => h('table', { class: 'forms' }, (american ? latinAmericanRows(all) : all).map((r) => h('tr', { class: r.asked ? 'asked' : '' },
     h('td', { class: 'muted' }, r.person),
-    h('td', {}, differences(r.form, r.regular).map(([piece, differs]) => (differs ? h('u', {}, piece) : piece))),
+    h('td', { lang: 'es' }, stem ? [stem, h('b', {}, r.form.slice(stem.length))] : differences(r.form, r.regular).map(([piece, differs]) => (differs ? h('u', {}, piece) : piece))),
     h('td', { class: 'muted small' }, r.form !== r.regular ? `not ${r.regular}` : ''))));
+
+  /** The rule with an example: the whole lesson of a new pattern, and what "Show the rule" opens. */
+  function lesson() {
+    const l = drill.lesson;
+    const irregular = l.table?.some((r) => r.form !== r.regular);
+    // a regular verb: what there is to learn is the ending, so that is made bold
+    const stem = l.table && !irregular ? (l.table[0].form.startsWith(l.verb) ? l.verb : l.verb.slice(0, -2)) : '';
+    return [
+      l.use ? h('p', { class: 'rule muted' }, l.use) : null,
+      h('p', { class: 'rule' }, drill.rule),
+      l.table ? h('div', {},
+        h('p', { class: 'muted small' }, 'For example ', es(l.verb), `, ${l.gloss}`, irregular ? ' (underlined: what differs from a regular verb)' : ' (bold: the endings)'),
+        table(l.table, stem)) : null,
+      l.examples.map(([spanish, english]) => h('div', { class: 'small' },
+        h('span', { lang: 'es' }, spanish.split('*').map((piece, i) => (i % 2 ? h('b', {}, piece) : piece))), h('span', { class: 'muted' }, ' ' + english))),
+    ];
+  }
+
+  const countsLine = () => [
+    h('p', { class: 'center muted small' }, 'Learn a pattern once, then practise it with different verbs. It comes back just before you would forget it.'),
+    h('div', { class: 'counts' },
+      h('span', {}, h('b', {}, counts.due), ' due'), h('span', {}, h('b', {}, counts.new), ' new'),
+      drill.free ? h('span', {}, 'extra practice, not recorded') : null)];
+
+  function renderLesson() {
+    const start = () => { learning = false; render(); };
+    fill(ctx.page, countsLine(),
+      h('div', { class: 'card still' },
+        h('div', { class: 'muted small' }, 'New pattern: read it first'),
+        h('div', { class: 'lesson-title' }, drill.tense, drill.pattern ? ` · ${drill.pattern}` : ''),
+        lesson()),
+      h('div', { class: 'row centered mt16' }, h('button', { class: 'btn primary', onclick: start }, 'Try it', kbd('space'))));
+    ctx.onKey((e) => {
+      if ((e.key !== ' ' && e.key !== 'Enter') || e.repeat) return;
+      e.preventDefault();
+      start();
+    });
+  }
 
   function renderDrill() {
     const verb = drill.kind === 'verb';
@@ -88,13 +129,16 @@ export async function practiceView(ctx) {
       placeholder: 'Type the form, then Enter',
       onkeydown: (e) => { e.stopPropagation(); if (isSubmitEnter(e)) { e.preventDefault(); check(e.target.value); } },
     });
-    fill(ctx.page,
-      h('div', { class: 'counts' },
-        h('span', {}, h('b', {}, counts.due), ' due'), h('span', {}, h('b', {}, counts.new), ' new'),
-        drill.free ? h('span', {}, 'extra practice, not recorded') : null),
+    // Opened in place, without drawing the page again, so that a half-typed answer stays.
+    const ruleBox = h('div', { class: 'info lesson', hidden: true }, answered ? null : lesson());
+    const ruleButton = h('button', { class: 'btn quiet', onclick: () => {
+      ruleBox.hidden = !ruleBox.hidden;
+      ruleButton.textContent = ruleBox.hidden ? 'Show the rule' : 'Hide the rule';
+      input?.focus();
+    } }, 'Show the rule');
+    fill(ctx.page, countsLine(),
       h('div', { class: 'card still' },
-        h('div', { class: 'muted' }, drill.tense, drill.pattern && (drill.isNew || answered) ? ` · ${drill.pattern}` : ''),
-        drill.isNew && !answered ? h('p', { class: 'rule' }, drill.rule) : null, // a pattern met for the first time is explained before it is asked
+        h('div', { class: 'muted' }, drill.tense, drill.pattern ? ` · ${drill.pattern}` : ''),
         verb ? h('div', { class: 'ask' }, h('b', {}, drill.person), ' · ',
           h('button', { class: 'linkword', title: 'Look inside this verb', onclick: () => answered && openPanel({ text: drill.verb }) }, es(drill.verb)),
           h('div', { class: 'muted small' }, drill.gloss)) : null,
@@ -102,10 +146,11 @@ export async function practiceView(ctx) {
         !verb && !answered ? h('div', { class: 'row centered' }, drill.options.map((o, i) => h('button', { class: 'btn choice', onclick: () => check(o) }, o, kbd(i + 1)))) : null,
         answered ? speakButton(spoken(), { shortcut: 'p' }) : null),
       input ? h('div', { class: 'typed' }, input) : null,
+      answered ? null : [h('div', { class: 'row centered mt12' }, ruleButton), ruleBox],
       answered ? [
         h('p', { class: `verdict center mt12 ${verdict}` }, VERDICTS[verdict], verdict === 'ok' || !typed ? '' : ` You wrote “${typed}”.`),
         h('p', { class: 'center muted small' }, drill.rule),
-        verb ? [regionToggle(american, (v) => { american = v; render(); }, { centered: true }), table()] : null,
+        verb ? [regionToggle(american, (v) => { american = v; render(); }, { centered: true }), table(drill.table)] : null,
         drill.free
           ? h('div', { class: 'row centered mt16' }, h('button', { class: 'btn primary', onclick: () => grade(3) }, 'Next', kbd('space')))
           : h('div', { class: 'grades' }, [1, 2, 3, 4].map((g) => h('button', { class: 'btn' + (g === suggested ? ' suggested' : ''), onclick: () => grade(g) },

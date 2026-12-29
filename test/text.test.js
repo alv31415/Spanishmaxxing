@@ -4,8 +4,27 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './helpers.js'; // first: it points the app at a throwaway data folder
 import { syllables, stress, rhyme, checkTyped, bareWord, cardKey } from '../public/shared/spanish.js';
+import { letterNotes, textLetterNotes } from '../public/shared/letters.js';
 import { likeness, differences } from '../public/shared/similar.js';
 import { patternOf, checkForm, regularForms } from '../public/shared/verbs.js';
+
+test('letters that are not said the way they look', () => {
+  const show = (w) => letterNotes(w).map((n) => n.letters).join(' | ');
+  assert.equal(show('hola'), 'h');
+  assert.equal(show('huevo'), 'hue | v');
+  assert.equal(show('calle'), 'll');
+  assert.equal(show('guitarra'), 'gue, gui | rr');
+  assert.equal(show('pingüino'), 'güe, güi');
+  assert.equal(show('gente'), 'ge, gi');
+  assert.equal(show('zapato'), 'z');
+  assert.equal(show('Gracias'), 'ce, ci');
+  assert.equal(show('quedado'), 'que, qui | d');
+  assert.equal(show('deshonra'), 'h | r');
+  for (const w of ['gato', 'mucho', 'casa', 'pero', 'agua', 'pizza', 'hobby', 'whisky', '']) assert.equal(show(w), '', w);
+  assert.match(letterNotes('México')[0].how, /like j/);
+  assert.equal(show('examen'), '', 'x is ks, as in English');
+  assert.deepEqual(textLetterNotes('¡Hola, hijo! Hola').map((n) => [n.letters, n.words]), [['h', ['hola', 'hijo']], ['j', ['hijo']]]);
+});
 
 test('words split into syllables', () => {
   for (const word of ['can-sa-do', 'miér-co-les', 'pa-ís', 'bue-no', 'le-er', 'pe-rro', 'ca-lle', 'gue-rra', 'pin-güi-no', 'que-so', 'trans-por-te',

@@ -10,6 +10,7 @@ import { openCardPanel } from '../ui/panel.js';
 import { prepare, speak, speakButton } from '../ui/speak.js';
 import { compareBox } from '../ui/compare.js';
 import { equivalentsBox } from '../ui/equivalents.js';
+import { lettersBox } from '../ui/letters.js';
 import { grammarBox } from '../ui/grammar.js';
 import { applyRoles } from '../shared/tree-roles.js';
 import { checkTyped } from '../shared/spanish.js';
@@ -284,7 +285,7 @@ export async function reviewView(ctx) {
         flipped ? h('div', { class: 'row' },
           h('button', { class: 'btn quiet', onclick: toggleTree }, tree ? 'Hide breakdown' : 'Break down', kbd('b')),
           h('button', { class: 'btn quiet', onclick: () => openCardPanel(card.note_id, { focus: true }) }, 'Edit')) : null),
-      tree ? [treeView(tree, treeState), grammar] : null);
+      tree ? [treeView(tree, treeState), lettersBox(card.spanish), grammar] : null);
     input?.focus();
 
     ctx.onKey((e) => {

@@ -8,6 +8,7 @@ import { treeView } from '../ui/tree.js';
 import { speakButton } from '../ui/speak.js';
 import { compareBox } from '../ui/compare.js';
 import { equivalentsBox } from '../ui/equivalents.js';
+import { lettersBox } from '../ui/letters.js';
 import { grammarBox } from '../ui/grammar.js';
 import { applyRoles } from '../shared/tree-roles.js';
 import { cardEditor, memoryTable } from '../ui/card-editor.js';
@@ -77,6 +78,7 @@ export async function noteView(ctx) {
 
     h('h2', {}, 'Breakdown'),
     treeBox,
+    lettersBox(note.spanish),
     grammar,
 
     h('h2', {}, 'Memory'),

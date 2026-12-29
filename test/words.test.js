@@ -140,6 +140,21 @@ test('practice: patterns are scheduled, a few new ones a day, and each question 
   assert.ok(seen.size >= 3);
 });
 
+test('practice: a new pattern comes with a lesson, and the rule never gives the answer away later', () => {
+  const now = quietDay();
+  setSettings({ drills: ['present', 'preterite', 'por-para'] });
+  openDb().exec('DELETE FROM drills');
+  const first = nextDrill({ now }).drill;
+  assert.ok(first.isNew && first.lesson.use && first.lesson.table.length === 6);
+  assert.notEqual(first.lesson.verb, first.verb, 'a regular pattern is shown on another verb');
+  for (const key of ['present:e-ie', 'preterite:strong', 'present:irregular', 'choice:por-para']) answerDrill(key, 3, { now });
+  for (let i = 0; i < 150; i++) {
+    const { drill: d } = nextDrill({ now, free: true });
+    if (d.kind === 'choice') assert.ok(d.lesson.examples.length && !d.lesson.table);
+    else assert.ok(!d.lesson.table || d.lesson.verb !== d.verb, d.key);
+  }
+});
+
 test('words that differ in Latin America are found in any form, both ways round', () => {
   const found = (text) => equivalents(text).map((e) => [e.word, e.place, e.others[0].word]);
   assert.deepEqual(found('los coches'), [['coche', 'Latin America', 'carro']]);

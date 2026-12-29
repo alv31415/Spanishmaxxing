@@ -32,7 +32,7 @@ export function helpView(ctx) {
     h('h2', {}, 'Pages'),
     h('table', {},
       row('Review words', 'Remember what is on your cards: the ones due today.'),
-      row('Practise grammar', 'Conjugate verbs, and choose between ser and estar, por and para. Works without any cards.'),
+      row('Practise grammar', 'Conjugate verbs, and choose between ser and estar, por and para. Each new pattern is explained before you are asked. Works without any cards.'),
       row('Cards', 'Search, open and edit your deck.'),
       row('Add', 'Make a new card from any Spanish word or phrase.'),
       row('Discover', 'Suggestions for what to learn next.'),
@@ -47,7 +47,7 @@ export function helpView(ctx) {
       + 'everywhere, and the daily limit of new cards is shared.'),
 
     h('h2', {}, 'Tips'),
-    h('p', {}, 'The coloured syllable is the stressed one. The colour says how far it is from the end of the word; Settings has the key.'),
+    h('p', {}, 'The coloured syllable is the stressed one. The colour says how far it is from the end of the word; Settings has the key. Below it, “How it is said” lists the letters that are not said the way they look, such as the silent h of hola: click a word, or break down a card, to see it.'),
     h('p', {}, 'Under the breakdown of a phrase, “How this sentence works” explains the patterns it is built from. With an AI set up, it also says what each word is doing there, and gives two sentences built the same way to try (“Say it yourself”): add one as a card, or click one of its words to add just that word.'),
     h('p', {}, 'Under what an AI wrote for you (a suggestion, the story of a word, a sentence explanation) there are two thumbs. Say whether it helped, and why if you like: the AI is told the next time it writes that kind of thing. After a thumb down on a story or an explanation, “Write it again” asks for a better one. Settings lists what you have said.'),
     h('p', {}, 'Click any word in a breakdown to see its meanings, where it comes from, words that share its origin, and its conjugation.'),

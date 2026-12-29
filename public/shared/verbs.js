@@ -7,6 +7,16 @@ export const TENSES = {
   present: 'Present', preterite: 'Preterite (finished past)', imperfect: 'Imperfect (ongoing past)', future: 'Future',
   conditional: 'Conditional (would)', subjunctive: 'Present subjunctive', 'subjunctive-past': 'Past subjunctive',
 };
+/** When each tense is used, in a line with an example, for the lesson that introduces a pattern. */
+export const TENSE_USES = {
+  present: 'What happens now, or usually: como is “I eat” and also “I am eating”.',
+  preterite: 'Something finished in the past: ayer comí paella, “yesterday I ate paella”.',
+  imperfect: 'What used to happen, or was going on: de niño comía mucho, “as a child I used to eat a lot”.',
+  future: 'What will happen: mañana comeré en casa, “tomorrow I will eat at home”.',
+  conditional: 'What would happen: comería más, pero no puedo, “I would eat more, but I can’t”.',
+  subjunctive: 'After wishes, doubts, and things that have not happened yet: quiero que comas, “I want you to eat”.',
+  'subjunctive-past': 'After past wishes, and after si for imagined things: si comiera más…, “if I ate more…”.',
+};
 /** Pairs of words that both translate as one English word: drilled by choosing between them in a sentence. */
 export const CONTRASTS = { 'ser-estar': 'ser or estar?', 'por-para': 'por or para?' };
 /** Everything the Practice page can drill, and what each is called in Settings. */

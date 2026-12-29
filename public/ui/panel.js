@@ -10,6 +10,7 @@ import { compareBox } from './compare.js';
 import { opinionBar, undoRewrite } from './opinion.js';
 import { speakButton } from './speak.js';
 import { bareWord } from '../shared/spanish.js';
+import { lettersBox } from './letters.js';
 import { equivalentsBox, regionToggle } from './equivalents.js';
 import { PERSONS, TENSES, latinAmericanRows } from '../shared/verbs.js';
 import { latestOnly } from '../shared/latest-only.js';
@@ -99,6 +100,7 @@ export async function openPanel(node) {
   add(panel,
     h('div', { class: 'glyph' }, es(d.add.toLowerCase().endsWith(text.toLowerCase()) ? d.add : text), affix ? null : speakButton(d.add)),
     affix ? null : h('p', { class: 'muted small' }, es(text, { syllables: true }), ' · ', stressNote(text) || 'one syllable'),
+    affix ? null : lettersBox(text),
     d.entries.map((e) => h('p', {}, h('i', { class: 'muted' }, e.pos, gender[e.gender] ? `, ${gender[e.gender]}` : ''),
       h('ul', { class: 'senses' }, e.senses.map((s) => h('li', {}, s.label ? h('span', { class: 'muted' }, `(${s.label}) `) : '', s.gloss))))),
     d.forms.map((f) => h('p', {}, h('i', { class: 'muted' }, f.how + ' of '), look(f.lemma), f.gloss ? `: ${f.gloss}` : '')),
