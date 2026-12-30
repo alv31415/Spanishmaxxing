@@ -4,14 +4,14 @@
 //
 //   node scripts/launch.js              all of that
 //   node scripts/launch.js --prepare    only the installing (this is how install.sh uses it)
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ensureLibraries } from './libraries.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const npm = (args) => spawnSync('npm ' + args, { cwd: ROOT, stdio: 'inherit', shell: true }).status === 0;
 
 /** The command that opens an address in the default browser on each system: [program, arguments]. */
 export function openCommand(url, platform = process.platform) {
@@ -31,17 +31,20 @@ export function dictionaryReady(file) {
 }
 
 /** Installs what is missing. Returns whether the dictionary is there; the app opens without it, but knows no words. */
-function prepare({ update }) {
-  const { dependencies } = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-  if (update || Object.keys(dependencies).some((name) => !existsSync(path.join(ROOT, 'node_modules', name)))) {
-    console.log('\n▸ Installing the app\'s packages');
-    // Only the optional AI features need them, so carry on if this fails.
-    if (!npm('install --no-audit --no-fund')) console.warn('  That did not work. The app still opens; only the AI features will be missing.');
+function prepare() {
+  // The libraries: installed the first time, and again when an update asks for other versions
+  // (scripts/libraries.js). Only the optional AI features need them, so carry on if this fails.
+  const libraries = ensureLibraries();
+  if (!libraries.ok) {
+    console.warn(libraries.problem === 'missing'
+      ? '  That did not work (offline?). The app still opens; only the AI features will be missing.'
+      : '  That did not work (offline?). The app still opens with the libraries it has; if an AI feature fails, open the app again when you are online.');
   }
   const dictionary = path.join(ROOT, 'data', 'reference.db');
   if (dictionaryReady(dictionary)) return true;
   console.log('\n▸ Building the dictionary (a 100 MB download, then under a minute; only this once)');
-  return npm('run setup') && dictionaryReady(dictionary);
+  // run with this same Node.js, which may be the app's own copy in .node/
+  return spawnSync(process.execPath, ['scripts/setup.js'], { cwd: ROOT, stdio: 'inherit' }).status === 0 && dictionaryReady(dictionary);
 }
 
 /** Is it this app that answers at `url`, rather than some other program? */
@@ -49,7 +52,7 @@ const isOurs = (url) => fetch(url + '/api/state').then((r) => r.json()).then((s)
 
 async function main() {
   const only = process.argv.includes('--prepare');
-  const ready = prepare({ update: only });
+  const ready = prepare();
   if (only) process.exit(ready ? 0 : 1);
   if (!ready) console.warn('\nThe dictionary could not be built (is there an internet connection?). Your cards still work; open the app again later to retry.');
 

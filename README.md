@@ -72,7 +72,7 @@ curl -fsSL https://raw.githubusercontent.com/alv31415/Spanishmaxxing/main/instal
 
 It downloads the app's files into the `Spanishmaxxing` folder of your user and prepares everything it needs, which takes a few minutes.
 
-To choose another folder, name it with `SPANISH_DIR` (it must be empty or not exist yet):
+To choose another folder, name it with `SPANISH_DIR` (it must be empty or not exist yet). It can be a full path, a path relative to where you run the command, or start with `~`:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/alv31415/Spanishmaxxing/main/install.sh | SPANISH_DIR="$HOME/Documents/Spanishmaxxing" bash
@@ -82,21 +82,21 @@ curl -fsSL https://raw.githubusercontent.com/alv31415/Spanishmaxxing/main/instal
 
 **To update later:**
 
-- If you installed with the command, close the app and run the same command again (with the same `SPANISH_DIR`, if you used one). It replaces the app's files with the newest ones. When it finishes, open the app again: one left open keeps running the old version.
+- If you installed with the command, close the app and run the same command again (with the same `SPANISH_DIR`, if you used one). It replaces the app's files with the newest ones, and reinstalls the libraries if the new version needs other ones. The download is checked before anything is replaced, so a connection that drops half-way changes nothing. Inside the app's own folders (`lib`, `public` and so on) everything is replaced, so keep files of your own elsewhere. When it finishes, open the app again: one left open keeps running the old version.
 - If you downloaded the ZIP, download and unzip it again, then copy your `data` folder and the `.env` file (if there is one; Finder shows it with `Cmd+Shift+.`) from the old folder into the new one before opening it.
 
 ### What the install script and the launcher do
 
-[`install.sh`](install.sh) is about 90 commented lines, which you can read before running. It does four things and skips any that are already done:
+[`install.sh`](install.sh) is about 150 commented lines, which you can read before running. It does four things and skips any that are already done:
 
 1. **Downloads or updates the app's files**, only when it is run through the `curl` command of track 2. If the folder came from `git clone`, it updates it with `git pull`. Run as `bash install.sh`, it skips this step.
 2. **Node.js 24**, the program that runs the app. If you have no suitable one, it downloads the official one (about 50 MB) from <https://nodejs.org>, checks that the download matches the published checksum, and puts it in `.node/` inside the app's folder.
-3. **The app's libraries** (`npm install`): the libraries that talk to Claude, OpenAI and Gemini, in `node_modules/`.
+3. **The app's libraries** (`npm install`): the libraries that talk to Claude, OpenAI and Gemini, in `node_modules/`. Only the optional AI features need them.
 4. **The dictionary** (`npm run setup`): two open datasets, about 100 MB, built into `data/reference.db`.
 
 It does not open the app, asks for no administrator password and installs nothing outside that folder: to uninstall, delete the folder (your cards are in it too). If it stops halfway, run `bash install.sh` inside the folder to carry on.
 
-**The launcher** (`start.command`) installs whatever is missing, then starts the app and opens it in your browser. On later runs it only starts the app.
+**The launcher** (`start.command`) installs whatever is missing, then starts the app and opens it in your browser. On later runs it only starts the app, unless an update (a `git pull`, a new ZIP) asks for other libraries than the ones installed: it then installs those first. Without internet it gives up on that after a couple of seconds and opens the app anyway.
 
 ## Run the app
 

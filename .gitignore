@@ -1,5 +1,7 @@
 .env
 node_modules/
 .node/
+.node.part/
+.update.part/
 data/
 .DS_Store

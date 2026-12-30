@@ -93,7 +93,7 @@ Step 1 also sends how many times the card had been answered when you saw it. If 
 
 These live under `public/` because a browser can only load files from that folder; the server and the tests import them from there.
 
-**Scripts and tests**: `install.sh` downloads the app and Node.js if needed; `start.command` is the file to double-click; both leave the rest (package, dictionary, opening the browser) to `scripts/launch.js`. `scripts/setup.js` builds the reference database, `scripts/sandbox.js` runs a safe test copy, and `test/*.test.js` has one file per area.
+**Scripts and tests**: `install.sh` downloads the app and Node.js if needed; `start.command` is the file to double-click; both leave the rest (libraries, dictionary, opening the browser) to `scripts/launch.js`. `scripts/libraries.js` decides whether the installed libraries are the ones this version asks for, by a fingerprint of `package.json` and `package-lock.json` kept in `node_modules/.installed-for`. `scripts/setup.js` builds the reference database, with `scripts/download.js` fetching its files, `scripts/sandbox.js` runs a safe test copy, and `test/*.test.js` has one file per area.
 
 A note on JavaScript modules: `import { x } from './file.js'` pulls a function out of another file, and `export function x` makes it available. That is the only mechanism connecting the files.
 

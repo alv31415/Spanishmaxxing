@@ -1,11 +1,19 @@
-// Opening the app by double-click (scripts/launch.js): what differs between systems, and what counts as installed.
+// Opening the app by double-click (scripts/launch.js): what differs between systems, and what counts as
+// installed (scripts/libraries.js). And setting up on a bad connection (scripts/download.js, scripts/setup.js).
 // Run all tests with: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import { createServer } from 'node:http';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import { DatabaseSync } from 'node:sqlite';
 import './helpers.js'; // first: it points the app at a throwaway data folder
 import { openCommand, dictionaryReady } from '../scripts/launch.js';
+import { ensureLibraries, librariesProblem } from '../scripts/libraries.js';
+import { download } from '../scripts/download.js';
 import { start } from '../server.js';
 
 test('each system opens the browser its own way', () => {
@@ -30,4 +38,77 @@ test('the dictionary only counts as installed once it holds words', () => {
 test('starting on a port in use is reported to the caller', async () => {
   const server = await start(0);
   try { await assert.rejects(start(server.address().port), { code: 'EADDRINUSE' }); } finally { server.close(); }
+});
+
+const folder = (name) => mkdtempSync(path.join(process.env.SPANISH_DATA_DIR, name + '-'));
+
+test('libraries are installed when one is missing or when an update changed the list, and not otherwise', () => {
+  const root = folder('libs');
+  const list = (version) => writeFileSync(path.join(root, 'package.json'), JSON.stringify({ dependencies: { ai: version } }));
+  let installs = 0;
+  // stands in for npm: `works` false is npm without the internet
+  const run = (works) => ensureLibraries(root, { log: () => {}, install: () => { installs++; if (works) mkdirSync(path.join(root, 'node_modules', 'ai'), { recursive: true }); return works; } });
+  list('1.0.0');
+  assert.deepEqual(run(false), { problem: 'missing', ok: false });
+  assert.equal(librariesProblem(root), 'missing', 'a failed install is tried again next time');
+  assert.deepEqual(run(true), { problem: 'missing', ok: true });
+  assert.deepEqual(run(true), { problem: null, ok: true });
+  assert.equal(installs, 2, 'nothing is installed when the libraries are right');
+  list('2.0.0'); // an update asks for another version: the folder is there, but it is the old one
+  assert.deepEqual(run(false), { problem: 'outdated', ok: false });
+  assert.deepEqual(run(true), { problem: 'outdated', ok: true });
+  assert.equal(librariesProblem(root), null);
+});
+
+test('a download is kept only when complete, and a silent connection is given up', async () => {
+  const dir = folder('download'), file = path.join(dir, 'words.txt');
+  const server = createServer((req, res) => {
+    if (req.url === '/missing') { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { 'content-length': 10 });
+    res.write('12345');
+    if (req.url === '/whole') setTimeout(() => res.end('67890'), 60);
+    if (req.url === '/cut') setTimeout(() => res.destroy(), 20);
+    // '/silent': the other half never comes
+  });
+  await new Promise((ready) => server.listen(0, '127.0.0.1', ready));
+  const at = (name) => `http://127.0.0.1:${server.address().port}/${name}`;
+  try {
+    await assert.rejects(download(at('missing'), file), /404/);
+    await assert.rejects(download(at('cut'), file), /Could not download/);
+    await assert.rejects(download(at('silent'), file, { quiet: 100 }), /nothing arrived/);
+    assert.deepEqual(readdirSync(dir), [], 'nothing is left behind that looks like a file');
+    await download(at('whole'), file, { quiet: 2000 });
+    assert.equal(readFileSync(file, 'utf8'), '1234567890');
+  } finally { server.closeAllConnections(); server.close(); }
+});
+
+test('setup: a damaged download is deleted, and the dictionary you had stays', async () => {
+  const { REF_SCHEMA } = await import('../lib/db.js');
+  const dir = folder('setup'), raw = path.join(dir, 'raw'), dictionary = path.join(dir, 'reference.db');
+  mkdirSync(raw);
+  const db = new DatabaseSync(dictionary);
+  db.exec(REF_SCHEMA.replaceAll('ref.', ''));
+  db.exec("INSERT INTO words(word, pos, gender, senses, etymology) VALUES('hola', 'intj', '', '[]', '')");
+  db.close();
+  const frequent = path.join(raw, 'es_50k.txt'), wiktionary = path.join(raw, 'wiktionary-es.jsonl.gz');
+  const run = () => spawnSync(process.execPath, [fileURLToPath(new URL('../scripts/setup.js', import.meta.url))],
+    { env: { ...process.env, SPANISH_DATA_DIR: dir, SPANISH_REF_DB: dictionary }, encoding: 'utf8' });
+  const words = Array.from({ length: 12000 }, (_, i) => `palabra${i} ${20000 - i}`).join('\n');
+  const entries = gzipSync('{"word":"casa","pos":"noun","senses":[{"glosses":["house"]}]}\n'.repeat(500));
+
+  // [the list of frequent words, the Wiktionary file, which of the two is damaged]
+  for (const [list, wiki, bad] of [
+    ['<html>Log in to the café network</html>', entries, frequent],
+    [words, entries.subarray(0, entries.length - 20), wiktionary],  // cut short
+    [words, Buffer.from('<html>'), wiktionary],                     // not compressed at all
+    [words, gzipSync('{"word": \n'), wiktionary],                   // unpacks, but makes no sense
+    [words, entries, wiktionary],                                   // readable, but far too few words
+  ]) {
+    writeFileSync(frequent, list); writeFileSync(wiktionary, wiki);
+    const r = run();
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /could not be read .* It was deleted/);
+    assert.deepEqual([existsSync(frequent), existsSync(wiktionary)], [bad !== frequent, bad !== wiktionary], 'only the damaged one is deleted');
+    assert.equal(dictionaryReady(dictionary), true);
+  }
 });

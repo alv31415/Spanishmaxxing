@@ -2,13 +2,13 @@
 //   Wiktionary     Spanish entries of the English Wiktionary, as extracted by kaikki.org: meanings,
 //                  gender, etymology, conjugation tables, example sentences (about 100 MB)
 //   FrequencyWords the 50,000 most frequent words in Spanish film subtitles
-// Safe to re-run: it only rebuilds reference data and never touches data/user.db.
-import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, renameSync } from 'node:fs';
+// Safe to re-run: it only rebuilds reference data. Your cards (data/user.db) are opened, to reach the
+// dictionary through the app's own code, but none is changed.
+import { createReadStream, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { createGunzip } from 'node:zlib';
-import { createInterface } from 'node:readline';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
+import { pipeline } from 'node:stream';
 import path from 'node:path';
+import { download } from './download.js';
 import { openDb, DATA_DIR, REF_SCHEMA } from '../lib/db.js';
 import { parseEntry } from '../lib/wiktionary.js';
 
@@ -23,21 +23,44 @@ for (const [file, url] of Object.entries(SOURCES)) {
   const dest = path.join(RAW, file);
   if (existsSync(dest)) continue;
   console.log(`downloading ${file} …`);
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`download failed (${res.status}) for ${url}`);
-  // write under another name first, so a download that is cut off is never mistaken for a finished one
-  await pipeline(Readable.fromWeb(res.body), createWriteStream(dest + '.part'));
-  renameSync(dest + '.part', dest);
+  await download(url, dest);
+}
+
+/** What to throw when a downloaded file is damaged. The file is deleted, so that running this again downloads it afresh. */
+function unreadable(file, why) {
+  rmSync(path.join(RAW, file), { force: true });
+  return new Error(`${file} could not be read (${why}). It was deleted: run this again to download it afresh.`);
+}
+
+/**
+ * The lines of a compressed file, one at a time. Unpacked, Wiktionary is far too big to hold in
+ * memory whole, so it is read in pieces; the end of a piece is usually the middle of a line, which
+ * is kept (`rest`) until the next piece completes it.
+ */
+async function* linesOf(file) {
+  // pipeline() passes a problem in either part on to whoever is reading, which .pipe() does not do
+  const pieces = pipeline(createReadStream(path.join(RAW, file)), createGunzip(), () => {}).setEncoding('utf8');
+  let rest = '';
+  for await (const piece of pieces) {
+    const lines = (rest + piece).split('\n');
+    rest = lines.pop();
+    yield* lines;
+  }
+  if (rest) yield rest;
 }
 
 const db = openDb();
 const rank = new Map(); // word -> 1 for the most frequent, 2 for the next, …
 for (const line of readFileSync(path.join(RAW, 'es_50k.txt'), 'utf8').split('\n')) {
-  const word = line.split(' ')[0].normalize('NFC');
-  if (word && !rank.has(word)) rank.set(word, rank.size + 1);
+  const [, word] = /^(\S+) \d+\s*$/.exec(line) ?? []; // "que 14421005": the word, and how often it was counted
+  if (word && !rank.has(word.normalize('NFC'))) rank.set(word.normalize('NFC'), rank.size + 1);
 }
+// A café's log-in page, saved in place of the file, has lines too, but not these.
+if (rank.size < 10000) throw unreadable('es_50k.txt', 'it is not the list of frequent words');
 
 console.log('reading Wiktionary (a minute or so) …');
+// Everything between BEGIN and COMMIT counts as one single change (a "transaction"). If anything goes
+// wrong on the way, ROLLBACK undoes all of it, and the dictionary you had is back as it was.
 db.exec('BEGIN');
 try {
   // dropped and made again, not just emptied, so that a change to the table definitions takes effect
@@ -50,9 +73,17 @@ try {
   const insConj = db.prepare('INSERT OR IGNORE INTO ref.conj(verb, tables) VALUES(?, ?)');
   const insExample = db.prepare('INSERT INTO ref.examples(word, spanish, english, quote) VALUES(?, ?, ?, ?)');
   let id = 0;
-  const lines = createInterface({ input: createReadStream(path.join(RAW, 'wiktionary-es.jsonl.gz')).pipe(createGunzip()), crlfDelay: Infinity });
-  for await (const line of lines) {
-    const e = parseEntry(JSON.parse(line));
+  const wiktionary = linesOf('wiktionary-es.jsonl.gz');
+  for (;;) {
+    let entry;
+    // Only this part is about the file: a full disk while storing the words must not cost you the download.
+    try {
+      const line = await wiktionary.next();
+      if (line.done) break;
+      if (!line.value.trim()) continue;
+      entry = JSON.parse(line.value);
+    } catch (e) { throw unreadable('wiktionary-es.jsonl.gz', e.message); }
+    const e = parseEntry(entry);
     for (const f of e.forms) insForm.run(f.form, f.lemma, f.how);
     if (!e.senses.length) continue;
     insWord.run(++id, e.word, e.pos, e.gender, JSON.stringify(e.senses), e.etymology, rank.get(e.word) ?? null);
@@ -61,6 +92,7 @@ try {
     if (e.conjugation) insConj.run(e.word, JSON.stringify(e.conjugation));
     for (const x of e.examples) insExample.run(e.word, x.spanish, x.english, x.quote);
   }
+  if (id < 10000) throw unreadable('wiktionary-es.jsonl.gz', `it holds only ${id} words`);
   // links and forms may name words that have no entry of their own; those lead nowhere
   db.exec('DELETE FROM ref.links WHERE other NOT IN (SELECT word FROM ref.words) OR word NOT IN (SELECT word FROM ref.words)');
   db.exec('DELETE FROM ref.forms WHERE lemma NOT IN (SELECT word FROM ref.words)');
