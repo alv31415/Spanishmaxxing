@@ -61,6 +61,11 @@ export const reviewScope = {
   get: () => Number(recall('scope')) || 0,
   set: (tagId) => remember('scope', tagId || null),
 };
+/** Opens Review narrowed to this tag. */
+export function reviewTag(tagId) {
+  reviewScope.set(tagId);
+  location.hash = '#/review';
+}
 
 // ---------- Spanish text ----------
 /**

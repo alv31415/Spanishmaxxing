@@ -56,6 +56,8 @@ Step 1 also sends how many times the card had been answered when you saw it. If 
 | `lib/notes.js`, `lib/tags.js` | Cards and tags |
 | `lib/starter.js` | The example cards offered to a new user |
 | `lib/stats.js`, `lib/suggest.js` | Statistics; suggestions |
+| `lib/wordlists.js` | Ready-made word lists (A1 to B2): fetching one, turning its words into cards a few a day, "check what I already know", noticing when the source changes a list and recording what that did |
+| `lib/spanishforge.js`, `lib/zip.js` | Reading the file those lists come in: what is taken from it and what is changed; unpacking a ZIP |
 | `lib/ai.js` | The AI providers, their keys, and sending them a question |
 | `lib/prompts.js` | What the AI is asked |
 | `lib/opinions.js` | Your thumbs up and down on what the AI wrote, and how they are told to it |
@@ -77,6 +79,7 @@ Step 1 also sends how many times the card had been answered when you saw it. If 
 | `public/ui/letters.js` | The "How it is said" box, in the side panel and with a card's breakdown |
 | `public/ui/grammar.js` | The "How this sentence works" box under a breakdown |
 | `public/ui/opinion.js` | The two thumbs under something the AI wrote, and "Write it again" |
+| `public/ui/wordlists.js` | The "Word lists" part of the Discover page (the check has its own page, `public/views/check.js`) |
 | `public/ui/speak.js` | Playing sound (the Mac's voice from `lib/speech.js`, else the browser's) |
 | `public/ui/card-form.js`, `card-editor.js` | Adding and editing a card, on a page or in the side panel |
 
@@ -131,17 +134,22 @@ sqlite> .quit
 | `drills` | One grammar pattern you have practised | `key`, `state`, `due`, `stability` |
 | `ai_cache` | A stored answer from an AI | `key`, `response`, `model` |
 | `opinions` | What you thought of something the AI wrote | `kind`, `verdict`, `reason`, `text`, `context` |
+| `word_lists` | A ready-made list you fetched | `id`, `tag`, `placement`, `paused`, `extra_day`, `extra_cards`, `etag`, `checked_at`, `pending` |
+| `list_words` | One word of a fetched list | `list_id`, `position`, `key`, `also`, `spanish`, `english`, `american`, `met` |
+| `list_changes` | One word a list's source changed after you fetched it | `list_id`, `ts`, `applied`, `kind`, `before`, `after`, `card` |
 | `settings` | One setting | `key`, `value` |
+
+There is also a *view*, `offered_words`. A view is a saved query that can be read like a table but stores nothing. This one is `list_words` without the American words, unless "Show Latin American words" is on. Every query that counts or hands out words reads it, so that rule is written in one place instead of ten.
 
 **Why notes and cards are separate.** A phrase has one set of facts but two things to remember: understanding it (ES → EN) and producing it (EN → ES). You forget these at different rates, so each gets its own schedule. Editing the note fixes both cards at once. This is the same model Anki uses.
 
-**Why tags need two tables.** A note can have several tags, and a tag can be on many notes. A single `tag` column on `notes` could hold only one, and a comma-separated list in that column would be awkward to search and rename. The standard answer is a third table with one row per pairing: `note_tags` says "note 12 has tag 3". Finding a tag's cards, or a card's tags, is then one lookup in that table. Renaming a tag changes one row in `tags` and every card follows. The code is in `lib/tags.js`.
+**Why tags need two tables.** A note can have several tags, and a tag can be on many notes. A single `tag` column on `notes` could hold only one, and a comma-separated list in that column would be awkward to search and rename. The standard answer is a third table with one row per pairing: `note_tags` says "note 12 has tag 3". Finding a tag's cards, or a card's tags, is then one lookup in that table. Renaming a tag changes one row in `tags` and every card follows. (A word list remembers the name of its tag in `word_lists.tag`, so `renameTag()` updates that too, and the tag cannot be deleted while the list is there.) The code is in `lib/tags.js`.
 
-**Tags and review.** Choosing a tag on the Review page only filters which cards the queue offers (the `SCOPE` condition in `lib/scheduler.js`). Progress lives on the card, never on the tag, so a card with two tags has one schedule and is done for both once reviewed. The daily limit of new cards is likewise counted across the whole deck. The page remembers the tag from one day to the next, so when the tag has nothing left, the "done" screen says how many cards are waiting outside it (`elsewhere`, worked out in `reviewNumbers()` in `server.js`) and offers a button back to all cards.
+**Tags and review.** Choosing a tag on the Review page only filters which cards the queue offers (the `SCOPE` condition in `lib/scheduler.js`). Progress lives on the card, never on the tag, so a card with two tags has one schedule and is done for both once reviewed. The daily limits of new cards are likewise counted across the whole deck. The page remembers the tag from one day to the next, so when the tag has nothing left, the "done" screen says how many cards are waiting outside it (`elsewhere`, worked out in `reviewNumbers()` in `server.js`) and offers a button back to all cards.
 
 **Tags elsewhere.** Stats has a "By tag" table (`stats()` in `lib/stats.js` joins `note_tags` to `cards` and `reviews`). On Discover, an AI can be asked for ideas to grow one tag: the tag's name and cards are sent along with the deck, each idea is stored with that tag name in `suggestions.tag`, and adding the idea gives the new card the tag. The offline suggestions do not use tags, because the dictionary knows which words are relatives of yours but not what topic they belong to.
 
-**Upgrading an existing database.** `USER_SCHEMA` in `lib/db.js` describes the newest shape of every table, and `CREATE TABLE IF NOT EXISTS` builds it for a brand-new file. It does nothing to a table that already exists, so a change to an existing table is also written as a numbered step in the `MIGRATIONS` list. Every SQLite file has one spare integer called `user_version`; the app stores in it how many steps that file has had. A brand-new file is marked as fully up to date straight away; an existing file runs only the steps it is missing, when the app starts. To change the schema: edit `USER_SCHEMA`, then append one function to `MIGRATIONS`. Never edit or reorder old steps, because existing files have already run them.
+**Upgrading an existing database.** `USER_SCHEMA` in `lib/db.js` describes the newest shape of every table, and `CREATE TABLE IF NOT EXISTS` builds it for a brand-new file. It does nothing to a table that already exists, so a change to an existing table is also written as a numbered step in the `MIGRATIONS` list. Every SQLite file has one spare integer called `user_version`; the app stores in it how many steps that file has had. A brand-new file is marked as fully up to date straight away; an existing file runs only the steps it is missing, when the app starts. To change the schema: edit `USER_SCHEMA`, then append one function to `MIGRATIONS`. Never edit or reorder old steps, because existing files have already run them. A whole new table needs no step: `CREATE TABLE IF NOT EXISTS` makes it in an old file too, which is how the word-list tables arrived.
 
 **What counts as the same card.** Two cards are the same when their words match, ignoring capitals and punctuation, so "hola" and "¡Hola!" cannot both exist. Accents and articles count: *si* and *sí*, *el cura* and *la cura* are different cards. Each note stores those words in a second column, `card_key`, which has a `UNIQUE` index. An index is a sorted lookup table the database keeps beside the real one: it makes "is there a note with this key?" instant however big the deck is, and `UNIQUE` makes the database itself refuse a second note with the same key. So the rule holds even if some future code forgets to check. `createNote` and `updateNote` in `lib/notes.js` look the key up first so they can give a friendly message, and the Add page, suggestions and statistics compare the same way (`cardKey()`).
 
@@ -209,7 +217,7 @@ New cards first pass through short **learning steps** (1, 5, 10 minutes) so you 
 
 1. Cards in a learning step that are due.
 2. Review cards that are due, most overdue first.
-3. A new card, if today's limit is not used up.
+3. A new card, if today's limit is not used up. There are two limits: one for your own cards and one for cards made by a word list (section 7).
 4. A learning card due within 20 minutes, so a session can finish.
 
 Five details worth knowing:
@@ -217,7 +225,7 @@ Five details worth knowing:
 - The study day starts at 04:00, so a late-night session counts for the day you started it.
 - A new card is held back if the other direction of the same note was studied today. Otherwise seeing ES → EN would give away EN → ES a minute later.
 - The "new" number above the card is how many new cards you will really be shown today, not how many are unstudied. Showing one card makes others wait (the rule above), so three things are allowed for: a phrase gives one new card a day; a phrase whose other card is due right now will have that one answered first (due cards always come before new ones), and its new card is held from then on; and a word that looks like one taken before it in the queue is held once that one has been met. `showableNew()` goes through the queue in order and leaves all of these out. A card that is due only later today changes nothing, because the new one can be shown before it, and neither does a due card of a direction you switched off.
-- The daily limit counts answers whose card was new just before (`prev.state = 0`; every answer stores in `prev` what the card was like). Undoing the answer deletes that row, so it gives the place back.
+- A daily limit counts answers whose card was new just before (`prev.state = 0`; every answer stores in `prev` what the card was like). Undoing the answer deletes that row, so it gives the place back.
 - A word you have not met yet is also held back for the day if it looks like a word met for the first time today (`HELD_ALIKE`). Learning *hambre* and *hombre* together is what makes people confuse them. Only two first meetings are kept apart: a word you already study in one direction is never held by this. SQL cannot judge likeness, so `db.js` teaches SQLite a function, `lookalike(a, b)`, that calls ours. It is slow compared with the rest, so the order of the work matters: first the few words met today, then only those are compared with the unmet words. The "Easy to mix up" setting switches the rule off.
 - The "done" screen says why new cards wait (`waitingNote()` in `public/shared/review-logic.js`). It uses the same numbers: `newHeld`, and `newHeldAlike` for those held by the lookalike rule.
 
@@ -295,23 +303,60 @@ Cards are counted only in the directions chosen in Settings (`studiedDirections(
 
 ## 7. Suggestions (`lib/suggest.js`)
 
-**Offline.** First relatives of words you have (from `links` and `roots`), at most two per word, the most common first; then the most frequent words of Spanish you do not have. Anything that looks like a word you are still learning is left out until you know it.
+**Offline.** First relatives of words you have (from `links` and `roots`), at most two per word, the most common first; then the most frequent words of Spanish you do not have. Words of a list you fetched are left out, because they arrive by themselves. Anything that looks like a word you are still learning is left out until you know it.
 
 **An AI.** The server sends cards from your deck (Spanish and English only) and asks for opposites, missing members of sets, words for the same conversation, and short sentences that show a useful structure. The reply is checked by code: words you have or were already offered are dropped.
 
 **Which cards are sent (`deckSelection()`).** Not the whole deck: at a few thousand cards that would be tens of thousands of tokens on every click, and more than many chatbots accept. The AI needs the deck for two things, to see what you collect and at what level and to have cards to hang ideas on, and 150 cards are enough for both. They are chosen in this order until there are 150:
 
 1. when the ideas are for one card: that card and up to 40 cards related to it;
-2. cards added in the last month, newest first (at most 50);
-3. cards you have studied, then the others.
+2. your own cards added in the last month, newest first (at most 50);
+3. your own cards you have studied, then your other own cards, then word-list cards you have studied.
+
+"Your own" means every card that did not come from a word list. A list card says nothing about your taste, and one you have not studied is not something you know, so those are never sent: the AI is told the name of the list instead ("has A1, do not suggest its words").
 
 Two cards are *related* when they contain the same word in any form, or words Wiktionary lists as relatives (*comer*, *la comida*). When a group in step 3 does not fit, its cards are taken two ways in turn. One is the least explored card: related to few others, and with few earlier suggestions hung on it, which pulls ideas towards corners of the deck nothing has grown from yet. The other is drawn at random, so the selection also resembles the whole deck and two requests in a row differ. For a tag, its cards are sent (the newest 150 at most) plus at least 30 others to show your level, so up to 180 in all.
 
-Not suggesting what you already have does not depend on what the AI was shown: `store()` drops any idea that is a card, is waiting on Discover, or was dismissed. The AI is also given the newest 200 waiting and dismissed ideas, so that it does not spend its answer on them.
+Not suggesting what you already have does not depend on what the AI was shown: `store()` drops any idea that is a card, is waiting on Discover, was dismissed, or is on a word list you fetched. The AI is also given the newest 200 waiting and dismissed ideas, so that it does not spend its answer on them.
 
 Two settings change what is asked: `interests` is added to the request, and `suggestPrompt` replaces the standard instructions (`SUGGEST_INSTRUCTIONS` in `lib/prompts.js`). The rules the app depends on are always added after them.
 
 Without an API key, `suggestionPrompt()` gives the same request as a text for any chatbot, and `pasteSuggestions()` reads the answer. Chatbots add remarks and leave out fields, so `parseSuggestions()` looks for the JSON inside the text and only insists on the Spanish and the English.
+
+### Word lists (`lib/wordlists.js`)
+
+A word list is somebody else's selection of useful words, here four levels made by SpanishForge. These decisions shape the code.
+
+**Why SpanishForge.** The obvious source, a list by an institution, does not exist in a form that may be reused: the Instituto Cervantes publishes its syllabus but not under an open licence. Of the open lists that were compared, this one has levels, meanings and grammar in one file, and the fewest mistakes. It was written by AI, which the page says plainly. All 4,700 entries were read through, and it was measured against lists made by people:
+
+| Compared with | Shared words | Result |
+|---|---|---|
+| The British school vocabulary (NCELP) | 1,412 | 99% share a meaning; for 96% it is the main one |
+| The levels of the iRead4Skills project | 2,590 | 66% have the same level, 99% are within one |
+| The syllabus of the Instituto Cervantes | the words found in both | 42% have the same level, 90% are within one |
+
+Of the words in the Cervantes syllabus, the lists contain 75% at A1, 67% at A2, 58% at B1 and 44% at B2: the gaps are real.
+
+**The words are not in the app.** `CATALOGUE` only describes each list. `fetchList()` downloads the file, and `readLevel()` in `lib/spanishforge.js` takes one level out of it. The file is a ZIP, and Node.js can undo the compression but has no function that opens a ZIP, so `lib/zip.js` does the little that is needed. A downloaded file is somebody else's data: `fileFromZip()` checks every position, the size and the checksum before trusting them, and `readLevel()` skips any entry not shaped like a word.
+
+**What is changed in the words (`lib/spanishforge.js`).**
+
+- Nouns get their article, by the same rule as everywhere else (`putArticle()`): *el agua*, *las gafas*.
+- A verb and its *-se* form are one card, under the form that is taught first. Where the other form means something else, the card says so: *dormir*, "to sleep; (with -se) to fall asleep". It does not write *dormirse* there, because on an English → Spanish card that would give the answer away.
+- Twelve spellings are really two words: *el cura* is a priest and *la cura* a cure. The source gives each spelling one entry, so `TWO_WORDS` spells them out by hand.
+- Set phrases have no frequency, so they are spread evenly through the list instead of all coming last.
+
+**A list word is not a card.** Nothing is added to your deck by fetching. A word becomes a note, with its cards, only when one of three functions makes it: `feedLists()` (the daily pace), `moreNow()` (ten at once) or `judgeWord()` (the check). No column records which words have become cards. A word is "waiting" exactly while no note has its key: `list_words.key` is compared with `notes.card_key`, the same key that forbids duplicate cards. `list_words.also` is a second key that counts, the noun without its article, so a card *gato* counts for *el gato*. Two things follow for free: a card you made yourself counts for the list, and deleting a card makes its word wait again, which is how the check page's undo works.
+
+**Two limits on new cards (`allowances()` in `lib/scheduler.js`).** A note made by a list has `source = 'list'`. New cards are counted in two pools, your own and the lists', each against its own setting (`newPerDay`, `listNewPerDay`), so neither can use up the other's day. With `oneNewLimit` on there is one pool, limited by `newPerDay`. `feedLists()` runs before the queue is read and makes just enough notes for today's list limit to be usable: it compares what the limit still allows with the list phrases already in line (`readyNewNotes()`). Running it twice therefore changes nothing. If it fails, `topUp()` in `server.js` lets the page carry on with the cards there are, and Discover and Review say what went wrong.
+
+**The check asks only about words you have probably met (`classify()`).** Asking about 700 words would be tedious, and your deck already says a lot. Each word gets a number in `list_words.met`: 2 if it is in one of your cards in any form (*comer*, when a card says *comemos*), 1 if it is a relative of a word you have (*la comida*), 0 otherwise. "Your cards" means the ones you made, plus list cards you have started. The numbers are worked out when the list is fetched and when you switch the check on, so the questions do not shift while you answer them. Words with a 0 arrive at the daily pace; a second, optional pass goes through them too.
+
+**A word you say you know still gets cards (`judgeWord()`).** They skip the learning steps: `knownCard()` in `lib/fsrs.js` puts them in the review state, due in 21 and 24 days so the two cards of a word do not answer each other. From then on they are ordinary cards, so a wrong claim corrects itself: "again" at that first review sends the card to relearning.
+
+**When the source changes a list (`checkLists()`).** Asking "has this file changed?" does not need the file. A web server sends a short fingerprint of a file along with it, called an ETag, and the app stores it in `word_lists.etag`. A later request carries it in a header (`If-None-Match`), and the server answers either "304 Not Modified" with no content, or the new file with its new fingerprint. All four levels are in one file, so lists fetched in the same version share one question. `server.js` starts this whenever a page asks for the app's state, without making the page wait, and at most once every ten minutes.
+
+A new file is compared with your copy word by word. If your level is the same, nothing happens. Otherwise the new version is stored whole in `word_lists.pending`, and that is all the check ever does. Discover then shows, for every word, what the list said before and after and what taking it in would do to your card (`listUpdate()`). `applyListUpdate()` takes it in, in one transaction (all of it or none of it). Only a card that was made by the list and still says exactly what the list gave it is rewritten. No card is deleted and no schedule changes. `ignoreListUpdate()` changes nothing and remembers the fingerprint, so the same version is not offered twice. Both write every word to `list_changes`.
 
 ## 8. The AI (`lib/ai.js` and `lib/prompts.js`)
 
@@ -392,7 +437,7 @@ There is no framework. The page is plain JavaScript split into small files, load
 
 `route()` in `app.js` runs at start-up and whenever the address changes:
 
-1. It asks the server for `/api/state` (settings, whether an AI is set up, how many cards you have) and stores the answer in `session` (`ui/common.js`), where any view can read it.
+1. It asks the server for `/api/state` (settings, whether an AI is set up, how many cards you have, how many word lists have a change waiting) and stores the answer in `session` (`ui/common.js`), where any view can read it.
 2. It creates a new, empty `<main>` element that is not on screen yet, and hands it to the view inside a small object called `ctx`.
 3. The view loads its data and draws into that element.
 4. When the view is done, the new element replaces the old page.
@@ -471,6 +516,8 @@ All styling is in `public/style.css`: the page code only names classes. The one 
 | Let another kind of AI answer be judged | Add the kind to `KINDS` and `WHAT` in `lib/opinions.js`, pass `opinionSection(kind)` as `extra` where it is requested, and put an `opinionBar` under it on the page |
 | Change how offline suggestions are ranked | `offlineSuggestions()` in `lib/suggest.js` |
 | Change the example cards for new users | `STARTER` in `lib/starter.js` |
+| Change how the words of a list are read or corrected | `lib/spanishforge.js`: `TWO_WORDS`, `ENGLISH_FIXES` and `AMERICAN` are the parts written by hand |
+| Offer another word list | An entry in `CATALOGUE` in `lib/wordlists.js`, and a function that turns its file into words, as `readLevel()` does |
 | Add a statistic | Compute it in `lib/stats.js`, draw it in `public/views/stats.js` |
 | Add a setting | A default and a validity rule in `lib/db.js`, a control in `public/views/settings.js`. No database upgrade step is needed: settings are stored as key/value rows |
 | Add a field to cards | The column in `lib/db.js` (see below), then `lib/notes.js`, then the forms in `ui/card-form.js` (adding: shown by the Add page and by the side panel) and `ui/card-editor.js` (editing: shown by the card's page and by the side panel) |

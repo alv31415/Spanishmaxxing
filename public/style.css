@@ -273,3 +273,19 @@ details summary { cursor: pointer; margin-top: 6px; }
 .reuse .linkword { font: inherit; color: inherit; border-bottom: 1px dotted var(--muted); }
 .reuse .linkword:hover { text-decoration: none; border-bottom-color: var(--accent); color: var(--accent); }
 .reuse .row { gap: 10px; align-items: baseline; }
+
+/* Discover: ready-made word lists */
+.wordlist { padding: 16px 4px; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; }
+.wordlist p { margin: 6px 0; }
+.wordlist details p { margin: 4px 0 8px; max-width: 62ch; }
+.wordlist .row.end { justify-content: flex-end; max-width: 260px; }
+.listbar { display: flex; height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; margin: 10px 0 6px; max-width: 420px; }
+.listbar .solid { background: var(--bar); }
+.listbar .learning { background: var(--bar); opacity: .4; }
+.changed { border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px 12px; margin: 10px 0; }
+.problem { border: 1px solid var(--danger); border-radius: 10px; padding: 8px 14px; margin: 10px 0; max-width: 62ch; }
+table.changes { font-size: 14px; margin: 8px 0; }
+table.changes td { vertical-align: top; }
+table.changes tr.set-aside td { opacity: .65; }
+nav a.news::after { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); margin-left: 5px; vertical-align: 2px; }
+@media (max-width: 600px) { .wordlist { grid-template-columns: 1fr; } .wordlist .row.end { justify-content: flex-start; max-width: none; } }

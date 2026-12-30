@@ -22,11 +22,12 @@ import { discoverView } from './views/discover.js';
 import { statsView } from './views/stats.js';
 import { settingsView } from './views/settings.js';
 import { helpView } from './views/help.js';
+import { checkView } from './views/check.js';
 
 // address -> view. '#/note/12' uses the 'note' view with 12 as its argument.
 const VIEWS = {
   review: reviewView, cards: cardsView, note: noteView, add: addView,
-  practice: practiceView, discover: discoverView, stats: statsView, settings: settingsView, help: helpView,
+  practice: practiceView, discover: discoverView, stats: statsView, settings: settingsView, help: helpView, check: checkView,
 };
 
 // The keyboard shortcuts of the page on screen (only Review and Practice have any). A view sets it with ctx.onKey().
@@ -93,6 +94,14 @@ installTooltips();
 
 const beginNavigation = latestOnly();
 
+/** A dot on "Discover" while the source of one of your word lists has a change waiting to be looked at. */
+let askedListNews = false;
+function listNews(count) {
+  const discover = $('#nav a[href="#/discover"]');
+  discover.classList.toggle('news', count > 0);
+  discover.title = count > 0 ? 'A word list has changed at its source: see what would change' : '';
+}
+
 /**
  * Shows the page for the current address. Runs at start-up and whenever the part after # changes.
  *
@@ -126,7 +135,7 @@ async function route(redraw = false) {
     closePanel();
     hush(); // stop a sentence still being read out on the page being left (a redraw leaves nothing)
   }
-  const navName = viewName === 'note' ? 'cards' : viewName; // a card's page belongs to the Cards tab
+  const navName = { note: 'cards', check: 'discover' }[viewName] ?? viewName; // a card's page belongs to the Cards tab, the check of a word list to Discover
   document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('active', a.getAttribute('href') === '#/' + navName));
 
   const page = h('main', { id: 'app' });
@@ -152,6 +161,13 @@ async function route(redraw = false) {
     const state = await api('GET', '/state');
     if (!isCurrent()) return;
     Object.assign(session, { settings: state.settings, ai: state.ai, aiOff: state.aiOff, aiName: state.aiName, providers: state.providers, deckSize: state.notes, starterCount: state.starterCount, about: state.about });
+    listNews(state.listUpdates);
+    // Asking for the state has just started a check of the word lists' source (server.js, checkListsQuietly),
+    // and its answer came back before the check did. So once, when the app is opened, ask again and wait for it.
+    if (!askedListNews) {
+      askedListNews = true;
+      api('GET', '/lists/waiting').then((r) => listNews(r.listUpdates), () => {}); // the page does not wait for this; no answer, no dot
+    }
     if (state.sandbox) showSandboxBadge();
     await VIEWS[viewName](ctx);
   } catch (e) {

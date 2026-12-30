@@ -115,7 +115,7 @@ There are two ways to start the app. Which one you use has nothing to do with ho
 
 ### First steps
 
-You start with an empty deck. The welcome screen offers 18 example cards to try the app with, or you can add your own on the **Add** page. The **?** link in the header lists the keyboard shortcuts.
+You start with an empty deck. The welcome screen offers 18 example cards to try the app with, or you can add your own on the **Add** page, or fetch a ready-made [word list](#word-lists) on **Discover**. The **?** link in the header lists the keyboard shortcuts.
 
 ### Optional: AI features
 
@@ -152,7 +152,7 @@ On **Discover**, open **What are you interested in?** to steer the suggestions (
 - **How a sentence works.** Under the breakdown of a phrase, the app explains why it is built that way: why *me gusta el café* is “coffee pleases me”, or why *cuando llegues* needs the subjunctive. It knows about 35 common patterns offline; with an AI set up, a button gets an explanation of that very sentence, with the job of every word.
 - **How it is said.** Click a word, or break down a card, to see which of its letters are not said the way they look: the silent *h* of *hola*, the *ll* of *calle*, the *c* of *gracias*. Sounds are those of Spain, with a note where Latin America differs.
 - **Conjugation by pattern.** Each new pattern is taught first, with its rule and one verb in full; “Show the rule” brings that back during a question. The Practise grammar page schedules patterns (e → ie in the present, new stems in the preterite), so each time one comes due it can use a different verb. Questions are sentences with a gap when the dictionary has one. It also drills *ser* or *estar* and *por* or *para*.
-- **Spain, with Latin America on the side.** The app teaches the Spanish of Spain. Switch on *Show equivalent words in Latin American Spanish* in Settings to see that a *coche* is a *carro* or an *auto*, and where. It covers about 100 common words. Every verb table can be switched to Latin America, with *ustedes* instead of *vosotros*.
+- **Spain, with Latin America on the side.** The app teaches the Spanish of Spain. Switch on *Show Latin American words* in Settings to see that a *coche* is a *carro* or an *auto*, and where. It covers about 100 common words. Every verb table can be switched to Latin America, with *ustedes* instead of *vosotros*.
 
 | Page | What it is for |
 |---|---|
@@ -160,9 +160,28 @@ On **Discover**, open **What are you interested in?** to steer the suggestions (
 | **Practise grammar** | Verbs by pattern, *ser/estar*, *por/para*. Works without any cards. |
 | **Cards** | Search (accents not needed), open, edit, delete and tag your cards. |
 | **Add** | Type a word or phrase; see its breakdown, its article, false friends and lookalikes; save it. |
-| **Discover** | What to learn next: relatives of words you have, common words, and ideas from an AI, shaped by your interests. |
+| **Discover** | Ready-made [word lists](#word-lists) from A1 to B2, and what to learn next: relatives of words you have, common words, and ideas from an AI, shaped by your interests. |
 | **Stats** | Activity, words you mix up, weakest patterns, where your words come from. |
-| **Settings** | New cards per day, directions, colours, sound, the "Easy to mix up" box, Latin American equivalents, which tenses to practise. |
+| **Settings** | New cards per day (separately for your own cards and for word lists), directions, colours, sound, the "Easy to mix up" box, Latin American words, which tenses to practise. |
+
+### Word lists
+
+**Discover** offers four ready-made lists, A1, A2, B1 and B2: about 4,650 words and set phrases with short meanings, by [SpanishForge](https://github.com/SpanishForge/phrases-data). The app does not come with these words. Pressing **Fetch** downloads them (0.4 MB) and stores the level you chose on your computer.
+
+- **A few words a day.** Fetching makes no cards by itself. Each day the app turns just enough of the list's words into cards to fill the daily limit, most common word first. A list of 1,000 words never lands in your deck at once.
+- **A limit of their own.** List cards have their own "new cards per day" in Settings (10 to start with, about 5 words a day), separate from the limit for your own cards. One switch puts both under a single limit instead.
+- **A pace, not a cap.** **More now** turns the next ten words into cards on the spot, as often as you like. You can start another list at any time, or pause one.
+- **Every card of a list carries its tag** (A1, for example), so **Review words** can show that list alone. A word you already have as a card is not duplicated: it gets the tag.
+- **Check what I already know first** (optional). The app asks only about words you have probably met: words in your cards, and their relatives. You guess, see the answer and say whether you knew it. A word you knew comes back once in about three weeks, to confirm; one you did not becomes a new card.
+- **When the source changes a list.** Opening the app asks SpanishForge whether its file has changed. If your list is affected, a dot appears on **Discover**, which shows every changed word and what it would do to your card. Nothing is taken in until you press **Update the list**; **Ignore** sets the change aside. A card you made or reworded is never overwritten, no card is deleted, and everything is kept in a record.
+- **Removing a list** keeps the cards it made.
+
+**How far to trust them.** The meanings and levels were written by AI models, and checked by another company's model. No teacher or institution stands behind them, and the levels are not official.
+
+- Before they were added here, all 4,700 entries were read through (also by an AI). Of the 1,412 words that are on a British school list too, 99% shared a meaning with it. Compared with the syllabus of the Instituto Cervantes, nine words in ten are within one level of where it puts them.
+- Expect the occasional odd entry (edit the card: your wording stays), and gaps: *diccionario* and *bocadillo* are missing, for example.
+- How common a word is comes from film subtitles, so the higher lists have more crime and war than a textbook, and a few vulgar or sexual words.
+- Words more usual in Latin America (*el jugo*, *el celular*) come only with **Settings → Show Latin American words** on.
 
 ## Try changes safely
 
@@ -175,7 +194,7 @@ On **Discover**, open **What are you interested in?** to steer the suggestions (
 | `npm run sandbox -- --copy` | A fresh copy of your real deck |
 | `npm run sandbox -- --no-ai` | The AI switched off for this run; combine it with the others |
 
-The sandbox uses your real API keys, and so your real credits, unless you add `--no-ai`. `npm test` runs the automated tests; they use a temporary deck and never contact an AI. They do need the dictionary, so start the app once first (or run `npm run setup`).
+The sandbox uses your real API keys, and so your real credits, unless you add `--no-ai`. `npm test` runs the automated tests; they use a temporary deck and never contact an AI. They do not use the internet either. They do need the dictionary, so start the app once first (or run `npm run setup`).
 
 ## Troubleshooting
 
@@ -198,7 +217,7 @@ Found something that does not work, or have an idea for the app? Both are welcom
 
 - **With a GitHub account:** [open an issue](https://github.com/alv31415/Spanishmaxxing/issues/new/choose) and pick "Something is not working" or "I have an idea". The **?** page in the app has buttons that do the same and fill in which version you are running.
 - **Without a GitHub account:** fill in [this short form](https://forms.gle/xEZEFmLiTAadQX6r9). Only the author sees the answers.
-- The app sends nothing by itself: no error reports and no usage statistics. What you write in an issue is public.
+- The app sends nothing about you: no error reports and no usage statistics. (If you fetched a word list, it asks GitHub, where the list is kept, whether the file has changed.) What you write in an issue is public.
 
 ## Build your own
 
@@ -219,4 +238,15 @@ This project is released under the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE
 The reference data is downloaded by `npm run setup`, is not part of this repository, and keeps its own licences:
 
 - [Wiktionary](https://en.wiktionary.org) (CC BY-SA 4.0), as extracted by [kaikki.org](https://kaikki.org/dictionary/Spanish/): meanings, origins, conjugations, examples
-- [FrequencyWords](https://github.com/hermitdave/FrequencyWords) (CC BY-SA 4.0): how common each word is, from film subtitles
+- [FrequencyWords](https://github.com/hermitdave/FrequencyWords) (CC BY-SA 4.0): how common each word is, from film subtitles ([OpenSubtitles](https://www.opensubtitles.org) 2018, through [OPUS](https://opus.nlpl.eu))
+
+The word lists are downloaded only when you fetch one, and are not part of this repository either:
+
+- [SpanishForge phrases-data](https://github.com/SpanishForge/phrases-data) ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)): the words, levels and meanings of the lists on **Discover**, written with AI. Their order comes from FrequencyWords (CC BY-SA 4.0, above). Changes made here:
+  - nouns get their article, and questions their question marks
+  - a verb and its *-se* form share one card
+  - twelve spellings that are two words (*el cura*, *la cura*) become two cards each, with meanings written for this app
+  - one misspelt meaning is corrected
+  - words more usual in Latin America are marked, and left out unless you ask for them
+
+  If you pass on cards made from these lists, the same licence applies to them: name SpanishForge, say what was changed, and share under CC BY-SA 4.0.

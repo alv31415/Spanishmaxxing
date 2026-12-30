@@ -26,6 +26,8 @@ process.env.SPANISH_DATA_DIR = dir;
 process.on('exit', () => rmSync(dir, { recursive: true, force: true })); // the throwaway folder goes when this test file's program ends
 // Safety net: no test may reach an AI, even through the server and even with a key in .env.
 process.env.SPANISH_NO_AI = '1';
+// Nor may the app go and ask the internet whether a word list has changed (server.js, checkListsQuietly).
+process.env.SPANISH_NO_LIST_CHECK = '1';
 // …and saving an API key in a test writes to the throwaway folder, never to the real .env.
 process.env.SPANISH_ENV_FILE = path.join(dir, '.env');
 

@@ -22,7 +22,7 @@ const HINTS = {
     'Verb forms, ser or estar, por or para; the words on your cards are under Review words. A new pattern is explained before it is asked, and “Show the rule” brings the explanation back. Type the form and press ', kbd('enter'), '.',
   ],
   discover: () => [
-    'Ideas for what to learn next, mostly relatives of words you already have. Add one with a click, or dismiss it. '
+    'Word lists from A1 to B2 can be fetched here: their words become cards a few each day. Below them are ideas for what to learn next, mostly relatives of words you already have. Add one with a click, or dismiss it. '
     + 'An AI can also suggest words connected to your deck, to one tag, or to your interests.',
   ],
   stats: () => [

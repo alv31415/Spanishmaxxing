@@ -1,10 +1,11 @@
-// The Discover page: ideas for what to learn next. Two lists: the AI's (connected by meaning) and
+// The Discover page: what to learn next. First the ready-made word lists (ui/wordlists.js), then two lists of ideas: the AI's (connected by meaning) and
 // the offline one (word families and common words). The AI can be asked directly, with an API key, or
 // through any chatbot: copy the prompt there, and paste its answer here.
 import { h, fill } from '../ui/dom.js';
 import { api } from '../ui/api.js';
 import { session, toast, es, goAdd, withBusy, copyText, plural } from '../ui/common.js';
 import { opinionBar } from '../ui/opinion.js';
+import { wordLists } from '../ui/wordlists.js';
 import { latestOnly } from '../shared/latest-only.js';
 import { oneAtATime } from '../shared/one-at-a-time.js';
 
@@ -150,13 +151,16 @@ export async function discoverView(ctx) {
       d.offline.map(suggestion));
   }
 
+  const lists = wordLists();
   fill(ctx.page,
     h('h1', {}, 'Discover'),
+    h('h2', {}, 'Word lists'),
+    lists.el,
     h('h2', {}, 'Connected to what you know'),
     h('div', { class: 'row' }, target, session.ai ? askButton : null,
       h('button', { class: 'btn', title: 'Ask any chatbot yourself, without an API key', onclick: copyPrompt }, 'Copy prompt')),
     customise,
     chatbot,
     box);
-  await draw();
+  await Promise.all([lists.draw(), draw()]);
 }

@@ -7,7 +7,7 @@ import './helpers.js'; // first: it points the app at a throwaway data folder
 test('settings reject values that would break scheduling', async () => {
   const { setSettings, getSettings, openDb } = await import('../lib/db.js');
   const before = getSettings();
-  for (const bad of [{ retention: 0 }, { retention: 1 }, { newPerDay: -5 }, { newPerDay: 2.5 }, { directions: 'banana' }, { stressColors: 'yes' }, { latinAmerica: 'yes' }, { autoExplain: 1 }, { drills: [] }, { drills: ['present', 'nope'] }, { provider: 'x' }, { breakdownDepth: 'deep' }]) {
+  for (const bad of [{ retention: 0 }, { retention: 1 }, { newPerDay: -5 }, { newPerDay: 2.5 }, { listNewPerDay: -1 }, { listNewPerDay: 501 }, { oneNewLimit: 1 }, { directions: 'banana' }, { stressColors: 'yes' }, { latinAmerica: 'yes' }, { autoExplain: 1 }, { drills: [] }, { drills: ['present', 'nope'] }, { provider: 'x' }, { breakdownDepth: 'deep' }]) {
     assert.throws(() => setSettings(bad), (e) => e.status === 400, JSON.stringify(bad));
   }
   assert.throws(() => setSettings({ newPerDay: 20, retention: 0 }), (e) => e.status === 400);
@@ -37,6 +37,17 @@ test('upgrade steps run once, in order, and a new database needs none', async ()
     // step 2: a saved AI answer stays, with an empty place for the model that wrote it
     assert.deepEqual({ ...old.prepare('SELECT * FROM ai_cache').get() }, { key: 'k', response: '{}', created_at: 5, model: '' });
   } finally { MIGRATIONS.pop(); }
+});
+
+test('a deck made before word lists existed gets their tables when it is opened, and keeps its cards', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { USER_SCHEMA } = await import('../lib/db.js');
+  const old = new DatabaseSync(':memory:');
+  old.exec(USER_SCHEMA);
+  old.exec("DROP VIEW offered_words; DROP TABLE list_words; DROP TABLE word_lists; DROP TABLE list_changes; INSERT INTO notes(spanish, card_key, created_at) VALUES('hola', 'hola', 0)");
+  for (let i = 0; i < 2; i++) old.exec(USER_SCHEMA); // what openDb() runs at every start
+  assert.equal(old.prepare('SELECT COUNT(*) n FROM offered_words').get().n, 0);
+  assert.equal(old.prepare('SELECT spanish FROM notes').get().spanish, 'hola');
 });
 
 test('the duplicate-card lookup uses the index, so it does not slow down as the deck grows', async () => {

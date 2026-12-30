@@ -1,7 +1,7 @@
 // The Settings page. Each control saves as soon as it changes; only the API keys have a Save button.
 import { h, fill } from '../ui/dom.js';
 import { api } from '../ui/api.js';
-import { es, session, toast, checkBox, outsideLink } from '../ui/common.js';
+import { es, session, toast, checkBox, outsideLink, plural } from '../ui/common.js';
 import { speakButton } from '../ui/speak.js';
 import { DRILLS } from '../shared/verbs.js';
 import { STRESS_KINDS, STRESS_NAMES } from '../shared/spanish.js';
@@ -99,13 +99,23 @@ export async function settingsView(ctx) {
   // What is typed is brought inside 0-500 whole cards, the range the server accepts, and the box then
   // shows the number that was saved (9999 becomes 500). An emptied box saves nothing and gets its
   // number back: empty must not mean 0, which would switch new cards off.
-  const saveNewPerDay = async (e) => {
+  const limitBox = (key) => h('input', { type: 'number', min: 0, max: 500, value: s[key], onchange: async (e) => {
     const box = e.target, typed = box.value.trim() === '' ? NaN : Number(box.value);
-    if (!Number.isFinite(typed)) { box.value = session.settings.newPerDay; return; }
+    if (!Number.isFinite(typed)) { box.value = session.settings[key]; return; }
     const n = Math.min(500, Math.max(0, Math.round(typed)));
     box.value = n;
-    await save({ newPerDay: n });
-  };
+    await save({ [key]: n });
+    drawLoad();
+  } });
+  // What the limits add up to. The factor is a rule of thumb, not a measurement: with the
+  // standard 90% recall, each new card a day ends up costing roughly nine reviews a day after a year.
+  const load = h('p', { class: 'muted small mt6' });
+  function drawLoad() {
+    const t = session.settings, perDay = t.newPerDay + (t.oneNewLimit ? 0 : t.listNewPerDay);
+    fill(load, t.oneNewLimit ? `One limit: up to ${plural(perDay, 'new card')} a day in all. ` : `If you use both, that is up to ${plural(perDay, 'new card')} a day. `,
+      `As a rough guide, after a year at ${perDay} a day expect around ${perDay * 9} reviews a day. Lower the numbers if the reviews pile up.`);
+  }
+  drawLoad();
 
   function toggleDrill(key, box) {
     const drills = Object.keys(DRILLS).filter((d) => (d === key ? box.checked : session.settings.drills.includes(d)));
@@ -115,8 +125,14 @@ export async function settingsView(ctx) {
 
   fill(ctx.page,
     h('h1', {}, 'Settings'),
-    h('label', {}, 'New cards per day'),
-    h('input', { type: 'number', min: 0, max: 500, value: s.newPerDay, onchange: saveNewPerDay }),
+    h('label', {}, 'New cards per day (your own cards)'),
+    limitBox('newPerDay'),
+    h('label', {}, 'New cards per day from word lists (the lists you fetch on the Discover page)'),
+    limitBox('listNewPerDay'),
+    checkBox(s.oneNewLimit, (e) => save({ oneNewLimit: e.target.checked }).then(drawLoad), 'Use one limit for everything: word-list cards count inside “New cards per day”'),
+    h('p', { class: 'muted small mt6' }, 'Kept separate, a word list does not slow your own cards down, nor the other way round. With one limit, the oldest cards come first. '
+      + 'A word has two cards, Spanish → English and English → Spanish, and meets one of them a day, so 10 cards a day is about 5 new words a day. “More now” on a word list adds to the day’s limit.'),
+    load,
     h('label', {}, 'Directions to study'),
     h('select', { onchange: (e) => save({ directions: e.target.value }) }, options(DIRECTIONS, s.directions)),
     h('label', {}, 'Target recall when a card comes due'),
@@ -132,14 +148,14 @@ export async function settingsView(ctx) {
     checkbox('mixUps', 'Show “Easy to mix up”: cards of yours that look or sound like the one in front of you'),
     h('p', { class: 'muted small mt6' }, 'On, it also keeps two such words a day apart when they are new: after you meet cansado for the first time, casado waits until the next day.'),
     h('h2', {}, 'Spain and Latin America'),
-    checkbox('latinAmerica', 'Show equivalent words in Latin American Spanish'),
+    checkbox('latinAmerica', 'Show Latin American words'),
     h('div', { class: 'info' },
       h('p', {}, 'This app teaches the Spanish of Spain: its words, its voice, and ', h('b', {}, 'vosotros'), '. Most of it is the same everywhere. The main differences:'),
       h('ul', {},
         h('li', {}, h('b', {}, 'Talking to several people. '), 'In Spain, friends are ', h('i', {}, 'vosotros'), ' (vosotros habláis), and ', h('i', {}, 'ustedes'), ' is formal. '
           + 'In Latin America, everyone is ', h('i', {}, 'ustedes'), ' (ustedes hablan), so vosotros is hardly used. The buttons above each verb table show both.'),
         h('li', {}, h('b', {}, 'Some everyday words. '), 'A car is ', h('i', {}, 'coche'), ' in Spain, ', h('i', {}, 'carro'), ' in Mexico and Colombia, and ', h('i', {}, 'auto'), ' in Argentina. '
-          + 'With the box ticked, such words are shown next to yours, with the countries that use them. Your cards are never changed.')),
+          + 'With the box ticked, such words are shown next to yours, with the countries that use them, and the word lists on Discover also bring the American words they have, such as el jugo and el celular. Cards you have are never changed.')),
       h('p', {}, 'Latin America is some twenty countries, so this is a guide to about 100 common words, not a complete list. '
         + 'Argentina, Uruguay and parts of Central America also say ', h('i', {}, 'vos'), ' instead of ', h('i', {}, 'tú'), ', which the tables do not show.')),
     h('h2', {}, 'Practise'),

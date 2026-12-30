@@ -1,6 +1,7 @@
 // The Help page (the "?" link): shortcuts, what each page is for, and how tags work.
 import { h, fill } from '../ui/dom.js';
 import { session, toast, kbd, outsideLink } from '../ui/common.js';
+import { CHECK_EXPLAINED } from '../ui/wordlists.js';
 import { resetHints } from '../ui/hints.js';
 import { issueUrl, FEEDBACK_FORM } from '../shared/feedback.js';
 
@@ -35,16 +36,25 @@ export function helpView(ctx) {
       row('Practise grammar', 'Conjugate verbs, and choose between ser and estar, por and para. Each new pattern is explained before you are asked. Works without any cards.'),
       row('Cards', 'Search, open and edit your deck.'),
       row('Add', 'Make a new card from any Spanish word or phrase.'),
-      row('Discover', 'Suggestions for what to learn next.'),
+      row('Discover', 'Ready-made word lists to fetch, from A1 to B2, and suggestions for what to learn next.'),
       row('Stats', 'Your activity, where your words come from, and the ones you mix up.'),
-      row('Settings', 'New cards per day, card directions, colours, sound, the “Easy to mix up” box, Latin American words, which tenses to practise.')),
+      row('Settings', 'New cards per day (for your own cards and for word lists), card directions, colours, sound, the “Easy to mix up” box, Latin American words, which tenses to practise.')),
 
     h('h2', {}, 'Tags'),
     h('p', {}, 'Tags are labels you make up to group cards, such as “colours” or “top 100”. '
       + 'A card can have several. Add them when creating a card or on its page.'),
     h('p', {}, 'On the Cards page, click a tag to see only its cards. On the Review words page, the menu next to the counts '
       + 'switches between all cards and one tag. Each card has a single schedule: reviewing it under one tag counts '
-      + 'everywhere, and the daily limit of new cards is shared.'),
+      + 'everywhere, and the daily limits of new cards are shared.'),
+
+    h('h2', {}, 'Word lists'),
+    h('p', {}, 'Discover offers the most common words of the levels A1, A2, B1 and B2. The app does not come with these words: “Fetch” downloads the list you chose. '
+      + 'Its words then become cards a few each day, most common first, and every card of the list carries the list’s tag, so the Review words page can show that list alone. '
+      + 'A word you already have as a card is not duplicated; it just gets the tag. The lists are by SpanishForge (CC BY-SA 4.0), with meanings and levels written by AI; Discover says how far to trust them.'),
+    h('p', {}, 'Your own cards and word lists each have their own daily limit of new cards (Settings); one switch there puts both under a single limit instead. '
+      + 'The limit is a pace, not a cap: “More now” turns the next ten words into cards on the spot, as often as you like, and you can start another list at any time.'),
+    h('p', {}, h('b', {}, 'Check what I already know first'), ' is an optional switch on each list. ', CHECK_EXPLAINED),
+    h('p', {}, 'When the app is opened it asks SpanishForge whether a list you have has changed. A change is shown on Discover first, with the cards it would touch, and nothing is taken in until you say so.'),
 
     h('h2', {}, 'Tips'),
     h('p', {}, 'The coloured syllable is the stressed one. The colour says how far it is from the end of the word; Settings has the key. Below it, “How it is said” lists the letters that are not said the way they look, such as the silent h of hola: click a word, or break down a card, to see it.'),

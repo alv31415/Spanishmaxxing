@@ -33,6 +33,7 @@ export async function reviewView(ctx) {
   let scope = reviewScope.get();                          // 0 = all cards, otherwise a tag id
   let tags = [];
   let card = null, counts = null, nextDue = null;
+  let listProblem = null; // why today's words from your word lists could not be added, if they could not
   let elsewhere = 0;     // while reviewing one tag: cards that could be studied now outside it
   let flipped = false;   // is the answer side showing?
   let verdict = null;    // result of checking a typed answer: 'ok' | 'accents' | 'article' | 'no' | null
@@ -68,6 +69,7 @@ export async function reviewView(ctx) {
     counts = r.counts;
     nextDue = r.nextDue;
     elsewhere = r.elsewhere;
+    listProblem = r.listProblem;
     tags = r.tags;
     // The server answers with tag = null if that tag no longer exists (deleted here in the panel, or
     // in another tab). The remembered choice is then dropped at once: see reviewScope.
@@ -249,10 +251,11 @@ export async function reviewView(ctx) {
         h('li', {}, h('b', {}, 'Review words. '), 'Cards come back just before you would forget them.'),
         h('li', {}, h('b', {}, 'Practise grammar. '), 'Verb forms by pattern, ser or estar, por or para.'),
         h('li', {}, h('b', {}, 'Break down. '), 'See how words are built, where they come from, and which ones share an origin.'),
-        h('li', {}, h('b', {}, 'Grow. '), 'Get relatives of the words you already know.')),
+        h('li', {}, h('b', {}, 'Grow. '), 'Fetch the most common words of a level, from A1 to B2, or get relatives of the words you already know.')),
       h('div', { class: 'row centered' },
         h('button', { class: 'btn primary', onclick: addStarter }, `Start with ${session.starterCount} example cards`),
-        h('a', { class: 'btn', href: '#/add' }, 'Add my own first card')),
+        h('a', { class: 'btn', href: '#/add' }, 'Add my own first card'),
+        h('a', { class: 'btn', href: '#/discover' }, 'Fetch a word list')),
       h('p', { class: 'muted small mt16' },
         'The examples are ordinary cards: you can edit or delete them later.')));
   }
@@ -271,6 +274,7 @@ export async function reviewView(ctx) {
       // the tag is remembered between visits, so without this line "nothing is due" could hide a full queue
       scope && elsewhere ? h('p', {}, `${plural(elsewhere, 'card')} ${elsewhere === 1 ? 'is' : 'are'} waiting outside this tag. `,
         h('button', { class: 'btn primary', onclick: () => chooseScope(0) }, 'Review all cards')) : null,
+      listProblem ? h('p', { class: 'problem small' }, listProblem) : null,
       h('p', { class: 'muted small' }, nextDue ? `Next card ${fmtDue(nextDue)}. ` : '', waitingNote(counts)),
       h('div', { class: 'row centered' },
         h('a', { class: 'btn', href: '#/add' }, 'Add a word'),
