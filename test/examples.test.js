@@ -1,0 +1,149 @@
+// "In context": finding a card's word in your other cards, and the AI's example sentences (lib/examples.js).
+// Nothing here reaches a real AI. Run all tests with: npm test
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fakeKey, quietDay, REPLY, withFakeAi, withKeys, withServer } from './helpers.js'; // first: it points the app at a throwaway data folder
+import { openDb, setSettings } from '../lib/db.js';
+import { createNote, deleteNote, updateNote } from '../lib/notes.js';
+import { addOpinion } from '../lib/opinions.js';
+import { answer, nextCard } from '../lib/scheduler.js';
+import { examplesFor, generateExamples } from '../lib/examples.js';
+
+const db = openDb();
+const add = (spanish, more = {}) => createNote({ spanish, english: `(${spanish})`, ...more });
+const shown = (id) => examplesFor(id).map((e) => e.spanish);
+const reply = (...sentences) => async () => ({ ok: true, data: { examples: sentences.map((spanish) => ({ spanish, english: 'x', sense: 's' })) } });
+
+test('a longer card with the word in any form is an example of it; the reading that fits is taken', () => {
+  ['Ayer dormí mal', 'Me dormí en el sofá', 'La casa es grande', 'Mi hermana se casa mañana', 'Trabajo en Madrid', 'El trabajo es duro', 'Fue un día largo',
+    'El cura habla mucho', 'La cura es fácil', 'Tengo mucha hambre', 'Me di cuenta tarde', 'Me gustan los gatos', 'Dímelo ahora mismo', 'los findes largos molan'].forEach((s) => add(s));
+  for (const [card, wanted] of Object.entries({
+    dormir: ['Ayer dormí mal', 'Me dormí en el sofá'], dormirse: ['Me dormí en el sofá'],
+    'la casa': ['La casa es grande'], casarse: ['Mi hermana se casa mañana'],
+    'el trabajo': ['El trabajo es duro'], trabajar: ['Trabajo en Madrid'],
+    'el cura': ['El cura habla mucho'], 'la cura': ['La cura es fácil'],
+    'tener hambre': ['Tengo mucha hambre'], 'darse cuenta': ['Me di cuenta tarde'], 'me gusta': ['Me gustan los gatos'],
+    'el gato': ['Me gustan los gatos'], 'largo/a': ['Fue un día largo', 'los findes largos molan'],
+    ir: [], // "Fue un día largo" is ser
+    'el finde': ['los findes largos molan'],
+  })) assert.deepEqual(shown(add(card)), wanted, card);
+  // a word is found in a short phrase too, but never in itself with an article
+  const hunger = add('hambre');
+  assert.deepEqual(shown(hunger), ['tener hambre', 'Tengo mucha hambre']);
+  add('el perro');
+  assert.deepEqual(shown(add('perro')), []);
+  // a card that is a sentence itself has no examples
+  assert.equal(examplesFor(add('Mañana me levanto a las siete')), null);
+  assert.equal(examplesFor(999999), null);
+  // shortest first, four at most
+  ['Un libro muy largo de verdad', 'Leo un libro', 'Este libro es mío', 'Busco un libro bueno', 'Es mi libro favorito'].forEach((s) => add(s));
+  assert.deepEqual(shown(add('el libro')), ['Leo un libro', 'Este libro es mío', 'Busco un libro bueno', 'Es mi libro favorito']);
+});
+
+test('one spelling, two words: the neighbours decide, and when they do not, the sentence is used for neither', () => {
+  // sentence | the card it is an example of ('' = none) | a card with the same spelling that it is no example of
+  for (const line of `Mi primo vino ayer|venir|el vino
+Dos vasos de vino|el vino|venir
+Yo como mucho|comer|como
+Es alto como su padre|como|comer
+Como pan todos los días||como
+El tren no para aquí|parar|para
+El coche para en la esquina|parar|para
+Es para ti|para|parar
+He hecho la cena|hacer|el hecho
+Es un hecho conocido|el hecho|hacer
+Fue al cine solo|ir|ser
+Se fue sin decir nada|irse|ser
+Fue una noche larga|ser|ir
+No sé nada de él|saber|ser
+Me siento en la silla|sentarse|sentir
+Me siento muy bien|sentir|sentarse
+Ella viste de negro|vestir|ver
+Mi abuelo cuenta historias|contar|la cuenta
+Mi trabajo me gusta|el trabajo|trabajar
+Tengo muchas dudas|la duda|dudar
+Mi primo nada muy bien|nadar|nada
+La mesa está limpia|limpio|limpiar
+Mi madre limpia la mesa|limpiar|limpio
+Las aguas del río|el agua|
+Le di un regalo|dar|decir
+Dímelo ahora mismo|decir|dar
+¡Sal de aquí!|salir|la sal`.split('\n')) {
+    const [sentence, yes, no] = line.split('|'), long = add(sentence);
+    if (yes) { const id = add(yes); assert.deepEqual(shown(id), [sentence], `${sentence}: is an example of ${yes}`); deleteNote(id); }
+    if (no) { const id = add(no); assert.deepEqual(shown(id), [], `${sentence}: is no example of ${no}`); deleteNote(id); }
+    deleteNote(long);
+  }
+});
+
+test('the AI\'s sentences: those without the word are dropped, the rest are saved and come first; asking again replaces them', async () => {
+  const id = add('llevar'); add('Llevo gafas'); add('el paraguas'); add('Hoy no quiero salir de casa');
+  let asked;
+  const res = await generateExamples(id, { ask: async (q) => { asked = q; return reply('Lleva una caja.', 'Trae una caja.', ' ¿Lo llevas tú? ', 'Llevo gafas.')(); } });
+  assert.deepEqual([asked.word, asked.english, asked.deck], ['llevar', '(llevar)', ['el paraguas', 'Llevo gafas']], 'words and short phrases, newest first, without the card itself');
+  assert.deepEqual(res.examples.map((e) => [e.spanish, e.source]), [['Lleva una caja.', 'ai'], ['¿Lo llevas tú?', 'ai'], ['Llevo gafas.', 'ai']], 'a sentence that is your card as well comes once');
+  // forms the search in your own cards would not trust are fine in a sentence written for this word
+  const ir = add('ir'), say = add('decir'), like = add('me gusta');
+  assert.equal((await generateExamples(ir, { ask: reply('Fue al cine.') })).ok, true);
+  assert.equal((await generateExamples(say, { ask: reply('Dímelo ya.') })).ok, true);
+  assert.equal((await generateExamples(like, { ask: reply('¿Te gusta el café?') })).ok, true);
+  // a refusal, or an answer with nothing usable, leaves the saved ones alone
+  assert.equal((await generateExamples(id, { ask: async () => ({ ok: false, reason: 'No credits.' }) })).reason, 'No credits.');
+  assert.match((await generateExamples(id, { ask: reply('Trae una caja.') })).reason, /no usable sentences/);
+  assert.equal(shown(id).length, 3);
+  await generateExamples(id, { ask: reply('Llevamos dos años aquí.') });
+  assert.deepEqual(shown(id), ['Llevamos dos años aquí.', 'Llevo gafas']);
+  // changing the card to another word hides its old sentences; changing it back shows them again
+  updateNote(id, { spanish: 'traer' });
+  assert.deepEqual(shown(id), []);
+  updateNote(id, { spanish: 'llevar' });
+  assert.equal(shown(id).length, 2);
+  deleteNote(id);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM ai_examples WHERE note_id = ?').get(id).n, 0);
+});
+
+test('what cannot be asked, and a card deleted while the AI is writing', async () => {
+  await assert.rejects(generateExamples(999999, { ask: reply('x') }), (e) => e.status === 404);
+  await assert.rejects(generateExamples(add('Mañana me levanto a las siete'), { ask: reply('x') }), (e) => e.status === 400);
+  const id = add('correr');
+  await assert.rejects(generateExamples(id, { ask: async () => { deleteNote(id); return reply('Corro mucho.')(); } }), (e) => e.status === 404);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM ai_examples').get().n, 0);
+});
+
+test('the AI is told only words you have: not the word-list cards you have not studied', async () => {
+  const id = add('comer'), waiting = add('la mesa', { source: 'list' });
+  let deck;
+  const ask = async (q) => { deck = q.deck; return { ok: false, reason: '' }; };
+  await generateExamples(id, { ask });
+  assert.deepEqual(deck, []);
+  answer(db.prepare('SELECT id FROM cards WHERE note_id = ?').get(waiting).id, 3, { now: quietDay() });
+  await generateExamples(id, { ask });
+  assert.deepEqual(deck, ['la mesa']);
+});
+
+test('over HTTP, with a pretend AI: only the app\'s page may ask, every press is a new request, opinions go along, and Review shows the sentences', () => withKeys({ ANTHROPIC_API_KEY: fakeKey() }, () => withServer(async ({ port }) => {
+  const id = add('llevar');
+  add('Llevo gafas'); add('Lleva razón siempre');
+  // the pretend AI takes the place of fetch, so the requests to our own server are made with http
+  const { request } = await import('node:http');
+  const call = (method, path, headers = {}) => new Promise((resolve, reject) => {
+    const req = request({ port, method, path: '/api' + path, headers }, (res) => { let t = ''; res.on('data', (d) => { t += d; }); res.on('end', () => resolve({ status: res.statusCode, ...JSON.parse(t) })); });
+    req.on('error', reject); req.end();
+  });
+  const page = { 'x-spanishmaxxing': 'page' };
+  await withFakeAi((_, n) => ({ json: REPLY.anthropic(JSON.stringify({ examples: ['Llevo una caja.', 'Lleva dos años aquí.', '¿Llevas dinero?'].map((s) => ({ spanish: s.replace('.', ` ${n}.`), english: 'x', sense: 's' })) })) }), async (sent) => {
+    assert.equal((await call('POST', `/notes/${id}/examples`)).status, 403);
+    assert.equal(sent.length, 0);
+    assert.equal((await call('POST', `/notes/${id}/examples`, page)).ok, true);
+    addOpinion({ kind: 'example', verdict: -1, reason: 'too formal', text: 'Llevo una caja 1.', context: 'llevar' });
+    await call('POST', `/notes/${id}/examples`, page);
+    assert.equal(sent.length, 2, 'never answered from the saved answers');
+    assert.ok(!sent[0].text.includes('THE LEARNER THOUGHT'));
+    assert.match(sent[1].text, /EARLIER EXAMPLE SENTENCES[^]*too formal/);
+    assert.deepEqual((await call('GET', `/notes/${id}`)).examples.map((e) => e.spanish), ['Llevo una caja 2.', 'Lleva dos años aquí 2.', '¿Llevas dinero?', 'Llevo gafas', 'Lleva razón siempre']);
+    setSettings({ newPerDay: 50 });
+    assert.equal(nextCard().note_id, id);
+    assert.equal((await call('GET', '/review/next')).card.examples.length, 5);
+    assert.equal(sent.length, 2, 'showing them asks nothing');
+  });
+})));

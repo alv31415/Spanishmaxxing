@@ -52,6 +52,7 @@ Step 1 also sends how many times the card had been answered when you saw it. If 
 | `lib/false-friends.js` | Spanish words that look like a different English word |
 | `lib/latin-american.js` | Everyday words that differ between Spain and Latin America |
 | `lib/grammar.js` | "How this sentence works": what each word does in a sentence, and its patterns |
+| `lib/examples.js` | "In context": sentences that use a card's word, from your own cards and from the AI |
 | `lib/lookup.js` | What the page asks about text that is not a card yet, and the story of a word |
 | `lib/notes.js`, `lib/tags.js` | Cards and tags |
 | `lib/starter.js` | The example cards offered to a new user |
@@ -78,6 +79,7 @@ Step 1 also sends how many times the card had been answered when you saw it. If 
 | `public/ui/equivalents.js` | The "In Latin America" box, and the Spain / Latin America buttons above a verb table |
 | `public/ui/letters.js` | The "How it is said" box, in the side panel and with a card's breakdown |
 | `public/ui/grammar.js` | The "How this sentence works" box under a breakdown |
+| `public/ui/examples.js` | The "In context" list of example sentences |
 | `public/ui/opinion.js` | The two thumbs under something the AI wrote, and "Write it again" |
 | `public/ui/wordlists.js` | The "Word lists" part of the Discover page (the check has its own page, `public/views/check.js`) |
 | `public/ui/speak.js` | Playing sound (the Mac's voice from `lib/speech.js`, else the browser's) |
@@ -134,6 +136,7 @@ sqlite> .quit
 | `drills` | One grammar pattern you have practised | `key`, `state`, `due`, `stability` |
 | `ai_cache` | A stored answer from an AI | `key`, `response`, `model` |
 | `opinions` | What you thought of something the AI wrote | `kind`, `verdict`, `reason`, `text`, `context` |
+| `ai_examples` | An example sentence the AI wrote for a note (the dictionary's own are in `ref.examples`) | `note_id`, `spanish`, `english`, `sense` |
 | `word_lists` | A ready-made list you fetched | `id`, `tag`, `placement`, `paused`, `extra_day`, `extra_cards`, `etag`, `checked_at`, `pending` |
 | `list_words` | One word of a fetched list | `list_id`, `position`, `key`, `also`, `spanish`, `english`, `american`, `met` |
 | `list_changes` | One word a list's source changed after you fetched it | `list_id`, `ts`, `applied`, `kind`, `before`, `after`, `card` |
@@ -295,6 +298,27 @@ The breakdown explains one word at a time, which cannot say why it is *me gusta*
 
 The page (`ui/grammar.js`) first asks with `?ai=saved`. The server answers with the AI's explanation if this sentence was explained before, which costs nothing because it is in `ai_cache`, and with the offline notes otherwise. The AI itself is asked with `?ai=1`, when you press the button or at once if you chose that in Settings. When the roles arrive, `applyRoles()` puts them into the tree in place of the dictionary meanings, but only if they match its words one for one.
 
+### Words in context (`lib/examples.js`)
+
+"In context" lists sentences that use a card's word. They come from two places, and `examplesFor()` puts them together: sentences the AI wrote for the card, which are saved in `ai_examples`, and longer cards of your own, which are looked for each time, so nothing is stored for them and they can never be out of date. A card of more than four words is a sentence itself and gets none.
+
+The interesting part is deciding whether a sentence contains a word, `uses()`:
+
+- **Any form counts.** Each word of the sentence is taken back to its dictionary form (`lemmasOf()`), so *dormí* is an example of *dormir*. Pronouns stuck to a verb are taken off first: *dímelo* → *di* → *decir*. A verb with *-se* also needs a *me*, *te*, *se*… nearby, so "Ayer dormí mal" is no example of *dormirse*.
+- **One spelling can be two words.** *Casa* is a house, or "marries". `readingsAt()` lets the neighbouring words decide:
+  - A verb comes after *me*, *te*, *se*, *no* or *yo* (*se casa*, *no para*), and after *he*, *ha* comes a participle (*he hecho*).
+  - A noun has something before it (*mucho trabajo*, *de vino*). So a would-be noun that opens the sentence ("Trabajo en Madrid") or follows another noun ("Mi primo vino ayer") is a verb.
+  - *Fue* is *ir* before *al* and after *se*, and *ser* before *un* or *muy*.
+  - An article of the other gender rules a noun out, which keeps *el cura* and *la cura* apart.
+  - When none of this settles it ("Como pan": I eat bread, or like bread), the sentence counts for neither word. No example is better than a wrong one.
+
+  The rules were tuned on some 240 tricky sentences, then tried on 81 new ones: 77 were right, 4 were left unused and none was wrong. Taking the usual reading each time, as a first version did, got 53 right and 14 wrong. Some mistakes will remain: in "La mata cada día" (he kills her every day), *mata* is taken for *la mata*, a bush.
+- **The AI's sentences are checked more loosely.** It was asked for this very word, so any possible reading will do. A sentence without the word is dropped before saving.
+
+The dictionary's own sentences are left out on purpose. They were tried here: they do not say when they are slang or Mexican ("El museo se mira chingón"), which on a card would be taken as normal Spanish of Spain. They stay in the side panel, among everything else about the word.
+
+Asking again replaces the saved sentences. If you change the card to another word, its old sentences no longer contain it, so they are not shown, but they are not deleted either: correcting a typo should not throw away something you paid for.
+
 ### Statistics (`lib/stats.js`)
 
 Every number on the Stats page is computed on request from the notes and the `reviews` log. Nothing is stored, so it cannot drift out of date.
@@ -360,7 +384,7 @@ A new file is compared with your copy word by word. If your level is the same, n
 
 ## 8. The AI (`lib/ai.js` and `lib/prompts.js`)
 
-`lib/prompts.js` holds what is asked, behind four functions: `draftCard`, `explainSentence`, `suggestWords`, `tellStory`. `lib/ai.js` sends it to the provider chosen in Settings, through the Vercel AI SDK, which translates one kind of request into what Claude, OpenAI or Gemini expects. Requests go straight to the provider, not through Vercel.
+`lib/prompts.js` holds what is asked, behind five functions: `draftCard`, `exampleSentences`, `explainSentence`, `suggestWords`, `tellStory`. `lib/ai.js` sends it to the provider chosen in Settings, through the Vercel AI SDK, which translates one kind of request into what Claude, OpenAI or Gemini expects. Requests go straight to the provider, not through Vercel.
 
 Design rules:
 
@@ -369,7 +393,7 @@ Design rules:
 - **Cached.** Answers are stored in `ai_cache`, so asking about the same phrase twice costs nothing. An answer is filed under a hash (a fixed-length fingerprint) of two things only: the kind of question and its subject, such as the sentence or the word. The model, the wording of the instructions and the meaning on your card are deliberately left out, so an answer you paid for is still found after you change model or edit the card; "Write it again" is how you replace one. Which model wrote an answer is still recorded, in the column `model` beside it; it is just not part of the label. Three rules keep the cache honest (`askJson()` in `lib/ai.js`):
   - Only a usable answer is saved. Each prompt says what usable means (`usable` in `lib/prompts.js`: a translation that is not empty, an explanation with a pattern or with a role for every word). Saving first and judging afterwards would hand the same bad answer back on every retry.
   - A saved answer is checked again when read. If the fields asked for have changed since, it counts as not saved.
-  - Suggestions are neither read from the cache nor written to it, because asking again should produce new ones.
+  - Suggestions and example sentences are neither read from the cache nor written to it, because asking again should produce new ones (example sentences are kept in their own table instead).
 
   If the same answer is asked for twice at the same moment, the second request waits for the first instead of being sent as well.
 - **Asked when you say so.** A word's story and a sentence's explanation are not requested just because you opened something. The page first looks for a saved one (`?ai=saved`, which never sends a request) and otherwise shows a button. The setting `autoExplain` ("Ask the AI as soon as I open a word or a sentence", off by default) makes it ask at once instead.
@@ -378,7 +402,7 @@ Design rules:
 
 The provider (`provider`) and the model for each one (`models`) are settings in `lib/db.js`; the default is Claude with `claude-opus-5-5`.
 
-**Your opinions (`lib/opinions.js`).** Three things the AI writes are a matter of taste: suggestions, the story of where a word comes from, and the sentence explanation. Under each, the page shows two thumbs (`public/ui/opinion.js`). A thumb and its reason are stored in the `opinions` table. A drafted translation is left out on purpose: it is right or wrong, and a wrong one is fixed by editing the card.
+**Your opinions (`lib/opinions.js`).** Four things the AI writes are a matter of taste: suggestions, example sentences, the story of where a word comes from, and the sentence explanation. Under each, the page shows two thumbs (`public/ui/opinion.js`). A thumb and its reason are stored in the `opinions` table. A drafted translation is left out on purpose: it is right or wrong, and a wrong one is fixed by editing the card.
 
 - **How the AI hears of them.** `opinionSection(kind)` writes the 8 most recent liked and the 8 most recent disliked of that kind as a short paragraph, each with your reason. It is added to the next request of that kind. The list is short because every line is sent, and paid for, on every request.
 - **Saved answers are not disturbed.** An answer in `ai_cache` is filed under a hash of the kind of question and its subject. If the opinions were part of that, every new opinion would change the hash, and the app would ask again about every word and sentence it already had an answer for. So `askJson()` takes them separately, as `extra`: they are sent with the request but are not part of the hash.
@@ -509,6 +533,7 @@ All styling is in `public/style.css`: the page code only names classes. The one 
 | Change the order cards appear | `nextCard()` in `lib/scheduler.js` |
 | Add a false friend | `lib/false-friends.js` |
 | Add a word that differs in Latin America | `WORDS` in `lib/latin-american.js` |
+| Change what counts as an example of a word | `uses()` and `readingsAt()` in `lib/examples.js`, with a case in `test/examples.test.js` |
 | Add a sentence pattern | `PATTERNS` in `lib/grammar.js`, with an example in `test/grammar.test.js` |
 | Change when two words count as lookalikes | `likeness()` in `public/shared/similar.js` |
 | Change which verb patterns exist | `PATTERNS` and `patternOf()` in `public/shared/verbs.js` |

@@ -71,7 +71,7 @@ export async function settingsView(ctx) {
 
   // ---------- your opinions of what the AI wrote (thumbs given around the app; lib/opinions.js) ----------
   const opinionsBox = h('div');
-  const KIND = { suggestion: 'Suggestion', story: 'Where it comes from', sentence: 'Sentence explanation' };
+  const KIND = { suggestion: 'Suggestion', example: 'Example sentences', story: 'Where it comes from', sentence: 'Sentence explanation' };
   const short = (t, max = 110) => (t.length > max ? t.slice(0, max - 1) + '…' : t);
   async function drawOpinions() {
     const { opinions, told } = await api('GET', '/opinions');

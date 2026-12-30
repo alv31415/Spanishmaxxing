@@ -79,6 +79,7 @@ test("only the app's own pages can make the server ask the AI: a link to such an
     post('/grammar/rewrite', { text: 'me gusta', current: 'x' }),
   ]) assert.deepEqual([await status(request), await status(request, true)], [403, 200], request[0]);
   // the test deck is empty, so past the check this one answers 400: no cards to base suggestions on
+  assert.deepEqual([await status(post('/notes/1/examples', {})), await status(post('/notes/1/examples', {}), true)], [403, 404]); // no such card
   const ideas = post('/suggestions/generate', {});
   assert.deepEqual([await status(ideas), await status(ideas, true)], [403, 400]);
   // never cost anything: open as before

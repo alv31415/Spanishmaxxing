@@ -17,6 +17,7 @@ import { nextDrill, answerDrill } from './lib/practice.js';
 import { stats } from './lib/stats.js';
 import { offlineSuggestions, storedSuggestions, aiSuggestions, suggestionPrompt, pasteSuggestions, dismissSuggestion } from './lib/suggest.js';
 import { aiState, setApiKey, undoRewrite } from './lib/ai.js';
+import { examplesFor, generateExamples } from './lib/examples.js';
 import { SUGGEST_INSTRUCTIONS } from './lib/prompts.js';
 import { speech } from './lib/speech.js';
 import { addStarterDeck, STARTER } from './lib/starter.js';
@@ -146,6 +147,7 @@ const routes = [
     if (card) {
       card.lookalikes = lookalikes(card.spanish, { noteId: card.note_id, studiedOnly: true });
       card.equivalents = equivalents(card.spanish); // what it is called in Latin America
+      card.examples = examplesFor(card.note_id); // sentences that use it, shown with the answer
     }
     return { card, ...numbers, tag, tags };
   }],
@@ -171,8 +173,9 @@ const routes = [
   ['GET', '/api/notes/:id', ({ params }) => {
     const note = getNote(id(params.id));
     if (!note) throw httpError(404, 'No such card.');
-    return { note, tree: breakdown(note.spanish), lookalikes: lookalikes(note.spanish, { noteId: note.id }), equivalents: equivalents(note.spanish) };
+    return { note, tree: breakdown(note.spanish), lookalikes: lookalikes(note.spanish, { noteId: note.id }), equivalents: equivalents(note.spanish), examples: examplesFor(note.id) };
   }],
+  ['POST', '/api/notes/:id/examples', fromPageOnly(({ params }) => generateExamples(id(params.id)))], // asks the AI for new ones
   ['PUT', '/api/notes/:id', ({ params, body }) => updateNote(id(params.id), body)],
   ['DELETE', '/api/notes/:id', ({ params }) => {
     deleteNote(id(params.id));

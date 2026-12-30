@@ -11,6 +11,7 @@ import { prepare, speak, speakButton } from '../ui/speak.js';
 import { compareBox } from '../ui/compare.js';
 import { equivalentsBox } from '../ui/equivalents.js';
 import { lettersBox } from '../ui/letters.js';
+import { exampleList } from '../ui/examples.js';
 import { grammarBox } from '../ui/grammar.js';
 import { applyRoles } from '../shared/tree-roles.js';
 import { checkTyped } from '../shared/spanish.js';
@@ -216,7 +217,7 @@ export async function reviewView(ctx) {
     takeNumbers(numbers);
     const { spanish, english, notes, needs_check } = data.note;
     const retexted = spanish !== card.spanish;
-    Object.assign(card, { spanish, english, notes, needs_check });
+    Object.assign(card, { spanish, english, notes, needs_check, examples: data.examples });
     // The Spanish itself was edited: the explanation and the word roles on screen describe the old
     // sentence, so they are dropped and the explanation is looked up again, for the new one.
     if (retexted) { roles = null; grammar = tree ? explain() : null; }
@@ -342,6 +343,7 @@ export async function reviewView(ctx) {
         flipped ? h('div', { class: 'row' },
           h('button', { class: 'btn quiet', onclick: toggleTree }, tree ? 'Hide breakdown' : 'Break down', kbd('b')),
           h('button', { class: 'btn quiet', onclick: () => openCardPanel(card.note_id, { focus: true }) }, 'Edit')) : null),
+      flipped && card.examples?.length ? [h('h2', {}, 'In context'), exampleList(card.examples.slice(0, 4))] : null, // the AI's three, if there are any, and one of yours,
       tree ? [treeView(tree, treeState), lettersBox(card.spanish), grammar] : null);
     input?.focus();
 

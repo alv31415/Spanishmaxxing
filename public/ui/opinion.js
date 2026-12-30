@@ -10,7 +10,7 @@ import { oneAtATime } from '../shared/one-at-a-time.js';
 
 /**
  * The row of controls under something the AI wrote.
- *   kind      'suggestion' | 'story' | 'sentence'
+ *   kind      'suggestion' | 'example' | 'story' | 'sentence'
  *   text      what is judged, as plain text
  *   context   what it was for (the word, the sentence), told to the AI with the opinion
  *   question  the words before the thumbs: "Did this help?"

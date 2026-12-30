@@ -119,7 +119,7 @@ You start with an empty deck. The welcome screen offers 18 example cards to try 
 
 ### Optional: AI features
 
-An AI can draft translations, explain how a sentence works, suggest related words, and retell a word's recorded origin as a short story. Without one the app still works fully from the dictionary. There are two ways to use it:
+An AI can draft translations, explain how a sentence works, write example sentences for a word, suggest related words, and retell a word's recorded origin as a short story. Without one the app still works fully from the dictionary. There are two ways to use it:
 
 - **Any chatbot, no API key.** On the **Discover** page, press **Copy prompt**, paste it into ChatGPT, Claude, Gemini or any other chatbot, and paste its answer back. This covers word suggestions only. The prompt includes up to 150 of your cards (up to 180 when the ideas are for one tag).
 - **An API key**, which does everything in one click. You pay the provider for what you use; a ChatGPT or Claude subscription does not normally cover it. In **Settings → AI**, choose Claude, OpenAI or Gemini, paste your key and press **Save key**. It works straight away. You can save a key for each and switch between them, and change the model.
@@ -132,11 +132,11 @@ An AI can draft translations, explain how a sentence works, suggest related word
 
 Keys are kept only on your computer, in the `.env` file of the app folder, which git ignores; keep that file private. (You can also create it by hand from `.env.example`.)
 
-**When the AI is asked.** Only when you press a button. What it wrote is saved, so opening the same word or sentence again shows it for free, even after you switch to another AI. If you would rather have a word's story and a sentence's explanation appear by themselves, tick **Settings → Ask the AI as soon as I open a word or a sentence**; each new one is then a small paid request.
+**When the AI is asked.** Only when you press a button. What it wrote is saved, so opening the same card, word or sentence again shows it for free, even after you switch to another AI. If you would rather have a word's story and a sentence's explanation appear by themselves, tick **Settings → Ask the AI as soon as I open a word or a sentence**; each new one is then a small paid request.
 
 On **Discover**, open **What are you interested in?** to steer the suggestions ("cooking, a trip to Mexico"), or to rewrite the instructions the AI gets.
 
-**Telling the AI what you think.** Under an AI suggestion, the story of where a word comes from and a sentence explanation there are two thumbs: 👍 and 👎, with room to say why ("too basic", "shorter and funnier").
+**Telling the AI what you think.** Under an AI suggestion, the AI's example sentences, the story of where a word comes from and a sentence explanation there are two thumbs: 👍 and 👎, with room to say why ("too basic", "shorter and funnier").
 
 - What you say is told to the AI the next time it writes that kind of thing, so it adapts to your taste.
 - After a 👎 on a story or an explanation, **Write it again** asks for a new one that fixes what you criticised. The new one is shown in its place with three choices: **Keep this**, **Another**, or **Go back to the previous one**, so a rewrite that turns out worse costs you nothing but the request. A 👎 on a suggestion also dismisses it.
@@ -149,6 +149,7 @@ On **Discover**, open **What are you interested in?** to steer the suggestions (
 - **Word origins.** Click any word in a breakdown to see where it comes from and which words share its origin: *miércoles* is the day of Mercury, and leads to the other days. Origins come from Wiktionary, with a link to the entry.
 - **Pages stay as you left them.** Look at another page in the middle of a card, or open a card from a search, and come back: the card, the search, the tag and the scroll position are still there.
 - **Lookalikes.** *hambre* and *hombre*, *cansado* and *casando*, *semana* and *mañana*: when a card resembles one you have already studied, the two are shown together with the answer. In typing mode, a wrong answer that is really another word is remembered as a mix-up. Two lookalikes are never met for the first time on the same day. Settings can switch the box and this rule off.
+- **In context.** A word learned alone is recognised alone. So a card's page, and the answer side in a review, show sentences that use the word, in any form: *duermo* and *dormí* count for *dormir*. They are longer cards of your own, found by themselves. With an AI set up, a button asks for three short sentences showing the word's different uses (*llevar gafas*, *llevar una caja*, *llevo dos años aquí*), built mostly from words you have; they are saved with the card.
 - **How a sentence works.** Under the breakdown of a phrase, the app explains why it is built that way: why *me gusta el café* is “coffee pleases me”, or why *cuando llegues* needs the subjunctive. It knows about 35 common patterns offline; with an AI set up, a button gets an explanation of that very sentence, with the job of every word.
 - **How it is said.** Click a word, or break down a card, to see which of its letters are not said the way they look: the silent *h* of *hola*, the *ll* of *calle*, the *c* of *gracias*. Sounds are those of Spain, with a note where Latin America differs.
 - **Conjugation by pattern.** Each new pattern is taught first, with its rule and one verb in full; “Show the rule” brings that back during a question. The Practise grammar page schedules patterns (e → ie in the present, new stems in the preterite), so each time one comes due it can use a different verb. Questions are sentences with a gap when the dictionary has one. It also drills *ser* or *estar* and *por* or *para*.

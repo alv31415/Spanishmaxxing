@@ -10,6 +10,7 @@ import { compareBox } from './compare.js';
 import { opinionBar, undoRewrite } from './opinion.js';
 import { speakButton } from './speak.js';
 import { bareWord } from '../shared/spanish.js';
+import { examplesBox } from './examples.js';
 import { lettersBox } from './letters.js';
 import { equivalentsBox, regionToggle } from './equivalents.js';
 import { PERSONS, TENSES, latinAmericanRows } from '../shared/verbs.js';
@@ -163,7 +164,7 @@ export async function openCardPanel(noteId, { back = closePanel, focus = false }
     if (stillLatest()) toast('That card no longer exists.');
     return;
   }
-  const { note } = data;
+  const { note, examples } = data;
   // After a delete there is nothing to go back to: the item behind may be the deleted card itself.
   const editor = await cardEditor({ note, onSaved: back, onCancel: back, onDeleted: closePanel });
   if (!stillLatest()) return;
@@ -172,6 +173,7 @@ export async function openCardPanel(noteId, { back = closePanel, focus = false }
     panelHeader('your card'),
     h('div', { class: 'glyph' }, es(note.spanish), speakButton(note.spanish)),
     h('p', {}, note.english),
+    examplesBox(note.id, examples, note.spanish),
     h('h2', {}, 'Memory'),
     memoryTable(note),
     h('h2', {}, 'Edit'),

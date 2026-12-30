@@ -9,6 +9,7 @@ import { speakButton } from '../ui/speak.js';
 import { compareBox } from '../ui/compare.js';
 import { equivalentsBox } from '../ui/equivalents.js';
 import { lettersBox } from '../ui/letters.js';
+import { examplesBox } from '../ui/examples.js';
 import { grammarBox } from '../ui/grammar.js';
 import { applyRoles } from '../shared/tree-roles.js';
 import { cardEditor, memoryTable } from '../ui/card-editor.js';
@@ -23,6 +24,7 @@ export async function noteView(ctx) {
     return;
   }
   const { note, tree, lookalikes, equivalents } = data;
+  let { examples } = data;
 
   const suggestRelated = (e) => askAi(e.target, async () => {
     const r = await api('POST', '/suggestions/generate', { noteId: Number(id) }).catch((err) => ({ ok: false, reason: err.message }));
@@ -38,12 +40,19 @@ export async function noteView(ctx) {
   // only refresh the breakdown, where a newly added part now counts as "already in your cards".
   const savedText = (n) => JSON.stringify([n.spanish, n.english, n.notes, n.tags, n.needs_check]);
   const treeState = newTreeState(session.settings.breakdownDepth); // so a refresh keeps what you opened
+  const ownCards = (list) => JSON.stringify(list?.filter((e) => e.source === 'card'));
+  const examplesHolder = h('div', {}, examplesBox(note.id, examples, note.spanish));
   const treeBox = h('div', {}, treeView(tree, treeState));
   ctx.onDeckChanged(async () => {
     const fresh = await apiOrNull('/notes/' + id); // null: deleted from the panel
     if (!ctx.isCurrent()) return; // you already went to another page
     if (!fresh || savedText(fresh.note) !== savedText(note)) ctx.reload();
-    else { applyRoles(fresh.tree, roles); fill(treeBox, treeView(fresh.tree, treeState)); }
+    else {
+      applyRoles(fresh.tree, roles);
+      fill(treeBox, treeView(fresh.tree, treeState));
+      // a card just added or deleted may be one of the examples; if not, the box is left alone, with anything half-typed in it
+      if (ownCards(fresh.examples) !== ownCards(examples)) { examples = fresh.examples; fill(examplesHolder, examplesBox(note.id, examples, note.spanish)); }
+    }
   });
   // When the AI's account of the sentence arrives, each word of the tree shows its job in this
   // sentence instead of its dictionary meaning. Kept in `roles` to put back after a refresh.
@@ -80,6 +89,7 @@ export async function noteView(ctx) {
     treeBox,
     lettersBox(note.spanish),
     grammar,
+    examplesHolder,
 
     h('h2', {}, 'Memory'),
     memoryTable(note),
