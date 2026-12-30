@@ -6,20 +6,42 @@
 // loads lib/ only inside its functions, never at the top.
 //
 // `node --test` runs each test file as a separate program, so each file gets its own empty deck.
-import { mkdtempSync } from 'node:fs';
+import { afterEach } from 'node:test';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// The tests use the real dictionary (data/reference.db), not a small made-up one: what they check
+// is the app's behaviour with the data it really runs on. So the dictionary must be built first,
+// and a test that names a meaning or an origin depends on what Wiktionary says today.
+const dictionary = fileURLToPath(new URL('../data/reference.db', import.meta.url));
+if (!existsSync(dictionary)) {
+  console.error('\nThe tests need the dictionary, which is not built yet. Run "npm run setup" once, then "npm test" again.\n');
+  process.exit(1);
+}
 const dir = mkdtempSync(path.join(tmpdir(), 'spanish-test-'));
-process.env.SPANISH_REF_DB = fileURLToPath(new URL('../data/reference.db', import.meta.url));
+process.env.SPANISH_REF_DB = dictionary;
 process.env.SPANISH_DATA_DIR = dir;
+process.on('exit', () => rmSync(dir, { recursive: true, force: true })); // the throwaway folder goes when this test file's program ends
 // Safety net: no test may reach an AI, even through the server and even with a key in .env.
 process.env.SPANISH_NO_AI = '1';
 // …and saving an API key in a test writes to the throwaway folder, never to the real .env.
 process.env.SPANISH_ENV_FILE = path.join(dir, '.env');
 
 export const DAY = 86400000, MIN = 60000; // milliseconds
+
+// After every test the deck is emptied: cards, reviews, tags, settings, saved answers. So each test
+// starts from an empty deck whatever the one before it did, and a test that fails half-way (before
+// its own tidying up) cannot make the tests after it fail too.
+// Only your data's tables are emptied; the dictionary (the tables under `ref.`) is left alone.
+afterEach(async () => {
+  const { openDb } = await import('../lib/db.js');
+  const db = openDb();
+  const tables = db.prepare("SELECT name FROM main.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all();
+  db.exec('PRAGMA foreign_keys = OFF'); // the order of emptying then does not matter
+  try { for (const { name } of tables) db.exec(`DELETE FROM main."${name}"`); } finally { db.exec('PRAGMA foreign_keys = ON'); }
+});
 
 /** A card that has never been studied, for tests of the memory model. */
 export const fresh = { state: 0, due: 0, stability: 0, difficulty: 0, reps: 0, lapses: 0, last_review: null };
@@ -45,3 +67,57 @@ export function quietDay() {
   d.setHours(12, 0, 0, 0);
   return d.getTime();
 }
+
+/**
+ * Starts the app's server on a free port, runs the test body, and stops the server again, also
+ * when the body fails. The body receives { base, port }: base is 'http://127.0.0.1:<port>'.
+ */
+export async function withServer(fn) {
+  const { start } = await import('../server.js');
+  const server = await start(0); // port 0: the system picks a free one
+  const { port } = server.address();
+  try { return await fn({ base: `http://127.0.0.1:${port}`, port }); } finally { await new Promise((done) => server.close(done)); }
+}
+
+// ---------- a pretend AI ----------
+// No test reaches a real AI. The ones that exercise the AI code set a made-up key (withKeys) and
+// replace fetch, the function every request to a provider goes through (withFakeAi).
+const KEY_NAMES = ['ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'GEMINI_API_KEY'];
+export const fakeKey = (end = '') => 'test-key-' + 'x'.repeat(30) + end;
+
+/** Runs `work` with only the given keys set, then puts the real environment back. */
+export async function withKeys(keys, work) {
+  const before = Object.fromEntries(KEY_NAMES.map((k) => [k, process.env[k]]));
+  const put = (values) => KEY_NAMES.forEach((k) => { if (values[k] === undefined) delete process.env[k]; else process.env[k] = values[k]; });
+  put(keys);
+  try { return await work(); } finally {
+    put(before);
+    process.env.SPANISH_NO_AI = '1';
+    delete process.env.SPANISH_SANDBOX;
+    rmSync(process.env.SPANISH_ENV_FILE, { force: true });
+  }
+}
+
+/**
+ * Lets the AI code run against `answer` instead of the internet. `answer(request, n)` gets the n-th
+ * request ({ url, headers, body, text }: body is the JSON that was sent, text the same as a string)
+ * and returns { status = 200, json }. `work` receives the list of requests sent so far.
+ */
+export async function withFakeAi(answer, work) {
+  const real = globalThis.fetch, sent = [];
+  globalThis.fetch = async (url, init) => {
+    const request = { url: String(url), headers: Object.fromEntries(new Headers(init.headers)), body: JSON.parse(init.body), text: init.body };
+    sent.push(request);
+    const { status = 200, json } = answer(request, sent.length);
+    return new Response(JSON.stringify(json), { status, headers: { 'content-type': 'application/json' } });
+  };
+  process.env.SPANISH_NO_AI = '0';
+  try { return await work(sent); } finally { globalThis.fetch = real; process.env.SPANISH_NO_AI = '1'; }
+}
+
+/** How each provider wraps the text of an answer: REPLY.anthropic('{"english": "cat"}') */
+export const REPLY = {
+  anthropic: (text) => ({ id: 'm', type: 'message', role: 'assistant', model: 'm', content: [{ type: 'text', text }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } }),
+  openai: (text) => ({ id: 'r', object: 'response', created_at: 1, status: 'completed', model: 'm', output: [{ id: 'o', type: 'message', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text, annotations: [] }] }], usage: { input_tokens: 1, output_tokens: 1 } }),
+  google: (text) => ({ candidates: [{ content: { role: 'model', parts: [{ text }] }, finishReason: 'STOP', index: 0 }], usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1, totalTokenCount: 2 } }),
+};

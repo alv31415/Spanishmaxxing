@@ -1,7 +1,7 @@
 // The Settings page. Each control saves as soon as it changes; only the API keys have a Save button.
 import { h, fill } from '../ui/dom.js';
 import { api } from '../ui/api.js';
-import { es, session, toast } from '../ui/common.js';
+import { es, session, toast, checkBox, outsideLink } from '../ui/common.js';
 import { speakButton } from '../ui/speak.js';
 import { DRILLS } from '../shared/verbs.js';
 import { STRESS_KINDS, STRESS_NAMES } from '../shared/spanish.js';
@@ -59,7 +59,7 @@ export async function settingsView(ctx) {
         h('button', { class: 'btn primary', onclick: savePasted }, 'Save key'),
         p.keyHint ? h('button', { class: 'btn', onclick: () => saveKey('') }, 'Remove key') : null),
       h('p', { class: 'muted small mt6' },
-        p.keyHint ? null : ['Create one at ', h('a', { href: p.keyUrl, target: '_blank', rel: 'noopener' }, p.keyUrl.replace('https://', '')), '. '],
+        p.keyHint ? null : ['Create one at ', outsideLink(p.keyUrl, p.keyUrl.replace('https://', '')), '. '],
         `Kept only on this computer (in the .env file of the app folder) and sent only to ${p.company}. You can save a key for each AI and switch between them.`,
         session.aiOff ? ' The AI is switched off for this run.' : ''),
       h('label', { for: 'model' }, 'Model'),
@@ -95,9 +95,7 @@ export async function settingsView(ctx) {
   await drawOpinions();
 
   const options = (pairs, current) => pairs.map(([value, label]) => h('option', { value, selected: current === value }, label));
-  const checkbox = (key, label) => h('label', { class: 'check' },
-    h('input', { type: 'checkbox', checked: s[key], onchange: (e) => save({ [key]: e.target.checked }) }),
-    label);
+  const checkbox = (key, label) => checkBox(s[key], (e) => save({ [key]: e.target.checked }), label);
   // What is typed is brought inside 0-500 whole cards, the range the server accepts, and the box then
   // shows the number that was saved (9999 becomes 500). An emptied box saves nothing and gets its
   // number back: empty must not mean 0, which would switch new cards off.
@@ -145,8 +143,7 @@ export async function settingsView(ctx) {
       h('p', {}, 'Latin America is some twenty countries, so this is a guide to about 100 common words, not a complete list. '
         + 'Argentina, Uruguay and parts of Central America also say ', h('i', {}, 'vos'), ' instead of ', h('i', {}, 'tú'), ', which the tables do not show.')),
     h('h2', {}, 'Practise'),
-    Object.entries(DRILLS).map(([key, label]) => h('label', { class: 'check' },
-      h('input', { type: 'checkbox', checked: s.drills.includes(key), onchange: (e) => toggleDrill(key, e.target) }), label)),
+    Object.entries(DRILLS).map(([key, label]) => checkBox(s.drills.includes(key), (e) => toggleDrill(key, e.target), label)),
     h('h2', {}, 'Stress colours'),
     h('table', {}, Object.keys(STRESS_KINDS).map((kind) => h('tr', {},
       h('td', { class: 'stress-sample' }, es(STRESS_SAMPLES[kind], { syllables: true })),

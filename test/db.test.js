@@ -46,3 +46,36 @@ test('the duplicate-card lookup uses the index, so it does not slow down as the 
   assert.match(plan, /USING (COVERING )?INDEX/);
   assert.doesNotMatch(plan, /SCAN/);
 });
+
+test('an upgrade step that fails leaves no half-done step behind, and the upgrade carries on from there next time', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { migrate, MIGRATIONS } = await import('../lib/db.js');
+  // the real steps, then one that changes something and only afterwards fails, for want of a table
+  const old = new DatabaseSync(':memory:');
+  old.exec("CREATE TABLE suggestions (source TEXT); INSERT INTO suggestions VALUES('claude'); CREATE TABLE t (x); INSERT INTO t VALUES(1)");
+  const real = MIGRATIONS.length, version = () => old.prepare('PRAGMA user_version').get().user_version, x = () => old.prepare('SELECT x FROM t').get().x;
+  MIGRATIONS.push((db) => { db.exec('UPDATE t SET x = x + 1'); db.exec('INSERT INTO later VALUES(1)'); });
+  try {
+    for (let i = 0; i < 2; i++) {
+      assert.throws(() => migrate(old), /no such table: later/, 'trying again fails the same way');
+      assert.equal(version(), real, 'the steps that worked are recorded as done');
+      assert.equal(old.prepare('SELECT source FROM suggestions').get().source, 'ai', 'and what they did is kept');
+      assert.equal(x(), 1, 'the first half of the failed step was taken back');
+      assert.equal(old.isTransaction, false, 'nothing is left open');
+    }
+    old.exec('CREATE TABLE later (y)'); // the cause is fixed
+    assert.equal(migrate(old), real + 1);
+    assert.deepEqual([version(), x()], [real + 1, 2], 'the step ran in full, once');
+  } finally { MIGRATIONS.pop(); }
+});
+
+test('a transaction inside a transaction joins it: all of it is saved, or none', async () => {
+  const { openDb, tx } = await import('../lib/db.js');
+  const { createNote } = await import('../lib/notes.js');
+  const db = openDb(), cards = () => db.prepare('SELECT COUNT(*) n FROM cards').get().n;
+  const two = () => { createNote({ spanish: 'uno', english: 'one' }); createNote({ spanish: 'dos', english: 'two' }); };
+  assert.throws(() => tx(db, () => { two(); throw new Error('stop'); }), /stop/);
+  assert.deepEqual([cards(), db.isTransaction], [0, false]);
+  tx(db, two);
+  assert.deepEqual([cards(), db.isTransaction], [4, false]);
+});

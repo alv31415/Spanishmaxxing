@@ -41,6 +41,12 @@ function reviewScope(query) {
   const tag = tags.find((t) => t.id === Number(query.get('tag')))?.id ?? null;
   return { tag, tags };
 }
+// Two shapes that recur in the table of routes below.
+/** An id that may be absent (?tag=3, or no tag at all): the id, or null. */
+const optionalId = (value) => (value ? id(value) : null);
+/** For a route whose work returns nothing worth sending: does the work, then answers { ok: true }. */
+const done = (work) => (request) => { work(request); return { ok: true }; };
+
 const reviewNumbers = (now, tag) => {
   const inScope = counts(now, db, tag);
   // When reviewing one tag: how many cards could be studied right now outside it. The page says so
@@ -91,34 +97,33 @@ const routes = [
   ['GET', '/api/review/next', ({ query }) => {
     const now = Date.now();
     const { tag, tags } = reviewScope(query);
-    const card = nextCard(now, db, tag);
+    // the numbers first: choosing the card needs the count of new cards, which is then not worked out twice
+    const numbers = reviewNumbers(now, tag);
+    const card = nextCard(now, db, tag, numbers.counts);
     // words you already know that this one is easily taken for; the page shows them with the answer
     if (card) {
       card.lookalikes = lookalikes(card.spanish, { noteId: card.note_id, studiedOnly: true });
       card.equivalents = equivalents(card.spanish); // what it is called in Latin America
     }
-    return { card, ...reviewNumbers(now, tag), tag, tags };
+    return { card, ...numbers, tag, tags };
   }],
   // The numbers around the card without the card: for refreshing the page while a card is on screen.
   ['GET', '/api/review/counts', ({ query }) => {
     const { tag, tags } = reviewScope(query);
     return { ...reviewNumbers(Date.now(), tag), tag, tags };
   }],
-  ['POST', '/api/review/answer', ({ body }) => {
-    answer(id(body.cardId), body.rating, {
-      mode: body.mode === 'type' ? 'type' : 'flip',
-      durationMs: Number(body.durationMs) || null,
-      expectReps: Number.isInteger(body.reps) ? body.reps : null,
-    });
-    return { ok: true };
-  }],
+  ['POST', '/api/review/answer', done(({ body }) => answer(id(body.cardId), body.rating, {
+    mode: body.mode === 'type' ? 'type' : 'flip',
+    durationMs: Number(body.durationMs) || null,
+    expectReps: Number.isInteger(body.reps) ? body.reps : null,
+  }))],
   // a wrong typed answer: was it another word you know? Then the pair is remembered (lib/similar.js)
   ['POST', '/api/review/mixup', ({ body }) => ({
     mixup: recordMixup(id(body.noteId), body.typed, body.direction === 'es2en' ? 'es2en' : 'en2es'),
   })],
   ['POST', '/api/review/undo', () => ({ cardId: undo() })],
 
-  ['GET', '/api/notes', ({ query }) => listNotes(query.get('q') || '', query.get('tag') ? id(query.get('tag')) : null)],
+  ['GET', '/api/notes', ({ query }) => listNotes(query.get('q') || '', optionalId(query.get('tag')))],
   ['POST', '/api/notes', ({ body }) => getNote(createNote(body))],
   ['GET', '/api/notes/:id', ({ params }) => {
     const note = getNote(id(params.id));
@@ -134,10 +139,7 @@ const routes = [
 
   ['GET', '/api/tags', () => listTags()],
   ['PUT', '/api/tags/:id', ({ params, body }) => renameTag(id(params.id), body.name)],
-  ['DELETE', '/api/tags/:id', ({ params }) => {
-    deleteTag(id(params.id));
-    return { ok: true };
-  }],
+  ['DELETE', '/api/tags/:id', done(({ params }) => deleteTag(id(params.id)))],
 
   ['GET', '/api/breakdown', ({ query }) => describe(query.get('text'))],
   ['GET', '/api/word/:word', ({ params }) => wordDetail(params.word)],
@@ -174,10 +176,7 @@ const routes = [
 
   // ?free=1 keeps practising when nothing is due
   ['GET', '/api/practice/next', ({ query }) => nextDrill({ free: query.get('free') === '1' })],
-  ['POST', '/api/practice/answer', ({ body }) => {
-    answerDrill(body.key, body.rating, { expectReps: Number.isInteger(body.reps) ? body.reps : null });
-    return { ok: true };
-  }],
+  ['POST', '/api/practice/answer', done(({ body }) => answerDrill(body.key, body.rating, { expectReps: Number.isInteger(body.reps) ? body.reps : null }))],
 
   ['GET', '/api/stats', () => stats()],
 
@@ -186,17 +185,14 @@ const routes = [
 
   ['GET', '/api/suggestions', () => ({ connected: storedSuggestions(), offline: offlineSuggestions() })],
   ['POST', '/api/suggestions/generate', fromPageOnly(({ body }) => aiSuggestions({
-    focusNoteId: body.noteId ? id(body.noteId) : null,
-    tagId: body.tagId ? id(body.tagId) : null,
+    focusNoteId: optionalId(body.noteId),
+    tagId: optionalId(body.tagId),
   }))],
   // without an API key: a prompt to copy into any chatbot, and its answer pasted back
-  ['GET', '/api/suggestions/prompt', ({ query }) => ({ prompt: suggestionPrompt({ tagId: query.get('tag') ? id(query.get('tag')) : null }) })],
+  ['GET', '/api/suggestions/prompt', ({ query }) => ({ prompt: suggestionPrompt({ tagId: optionalId(query.get('tag')) }) })],
   ['GET', '/api/suggestions/instructions', () => ({ standard: SUGGEST_INSTRUCTIONS })],
-  ['POST', '/api/suggestions/paste', ({ body }) => pasteSuggestions(body.text, { tagId: body.tagId ? id(body.tagId) : null })],
-  ['POST', '/api/suggestions/dismiss', ({ body }) => {
-    dismissSuggestion(body.spanish);
-    return { ok: true };
-  }],
+  ['POST', '/api/suggestions/paste', ({ body }) => pasteSuggestions(body.text, { tagId: optionalId(body.tagId) })],
+  ['POST', '/api/suggestions/dismiss', done(({ body }) => dismissSuggestion(body.spanish))],
 ];
 
 // '/api/notes/:id' becomes a pattern that captures the id: /^\/api\/notes\/(?<id>[^/]+)$/

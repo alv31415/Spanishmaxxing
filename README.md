@@ -175,7 +175,7 @@ On **Discover**, open **What are you interested in?** to steer the suggestions (
 | `npm run sandbox -- --copy` | A fresh copy of your real deck |
 | `npm run sandbox -- --no-ai` | The AI switched off for this run; combine it with the others |
 
-The sandbox uses your real API keys, and so your real credits, unless you add `--no-ai`. `npm test` runs the automated tests; they use a temporary deck and never contact an AI.
+The sandbox uses your real API keys, and so your real credits, unless you add `--no-ai`. `npm test` runs the automated tests; they use a temporary deck and never contact an AI. They do need the dictionary, so start the app once first (or run `npm run setup`).
 
 ## Troubleshooting
 

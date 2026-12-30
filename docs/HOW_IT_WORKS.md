@@ -93,7 +93,7 @@ Step 1 also sends how many times the card had been answered when you saw it. If 
 
 These live under `public/` because a browser can only load files from that folder; the server and the tests import them from there.
 
-**Scripts and tests**: `install.sh` downloads the app and Node.js if needed; `start.command` is the file to double-click; both leave the rest (libraries, dictionary, opening the browser) to `scripts/launch.js`. `scripts/libraries.js` decides whether the installed libraries are the ones this version asks for, by a fingerprint of `package.json` and `package-lock.json` kept in `node_modules/.installed-for`. `scripts/setup.js` builds the reference database, with `scripts/download.js` fetching its files, `scripts/sandbox.js` runs a safe test copy, and `test/*.test.js` has one file per area.
+**Scripts and tests**: `install.sh` downloads the app and Node.js if needed; `start.command` is the file to double-click; both leave the rest (libraries, dictionary, opening the browser) to `scripts/launch.js`. `scripts/libraries.js` decides whether the installed libraries are the ones this version asks for, by a fingerprint of `package.json` and `package-lock.json` kept in `node_modules/.installed-for`. `scripts/setup.js` builds the reference database, with `scripts/download.js` fetching its files, `scripts/sandbox.js` runs a safe test copy, and `test/*.test.js` has one file per area. `test/helpers.js` is what they share: a throwaway deck, a server to send requests to and a pretend AI.
 
 A note on JavaScript modules: `import { x } from './file.js'` pulls a function out of another file, and `export function x` makes it available. That is the only mechanism connecting the files.
 
@@ -173,7 +173,9 @@ ORDER BY c.due LIMIT 1
 
 Read it as: take cards (`c`) together with the note each belongs to (`n`); keep those in review state that are due; return the earliest one. `:now` is a *named parameter*: the code supplies its value separately (`.get({ now })`), and SQLite treats it strictly as data. Values are never pasted into the SQL text, which is what makes it impossible for odd input to change the query.
 
-`tx(db, fn)` in `db.js` runs several writes as one *transaction*: either all of them happen or none do. `answer()` uses it so a card can never be updated without its log row.
+`tx(db, fn)` in `db.js` runs several writes as one *transaction*: either all of them happen or none do. `answer()` uses it so a card can never be updated without its log row. A `tx()` called inside another one joins it: SQLite has no transactions within transactions, so the outer one decides for both.
+
+**Keeping work that would only be repeated.** To say "3 of your cards use this word", `deckIndex()` in `lib/breakdown.js` reads every card and notes which dictionary words each contains. That is wanted at every pause in your typing on the Add page, though the cards rarely change in between. So the last index is kept and used again until the database has changed. SQLite itself says whether it has: `total_changes()` counts the rows this program has written, and `PRAGMA data_version` moves when another program writes. Asking SQLite is safer than having every function that edits a card remember to throw the index away, because one that forgot would show old numbers. Inside a transaction nothing is kept, since the transaction could still be undone.
 
 ## 4. Spaced repetition (`lib/fsrs.js`)
 
@@ -214,7 +216,7 @@ Five details worth knowing:
 
 - The study day starts at 04:00, so a late-night session counts for the day you started it.
 - A new card is held back if the other direction of the same note was studied today. Otherwise seeing ES → EN would give away EN → ES a minute later.
-- The "new" number above the card is how many new cards you will really be shown today, not how many are unstudied. Showing one new card makes others wait (the rule above), so `showableNew()` goes through the queue in order and leaves out the phrases an earlier one would hold back. It does not look ahead at reviews: if the other direction of a phrase is due today, answering that review holds the phrase's new card, and the number drops by one.
+- The "new" number above the card is how many new cards you will really be shown today, not how many are unstudied. Showing one card makes others wait (the rule above), so three things are allowed for: a phrase gives one new card a day; a phrase whose other card is due right now will have that one answered first (due cards always come before new ones), and its new card is held from then on; and a word that looks like one taken before it in the queue is held once that one has been met. `showableNew()` goes through the queue in order and leaves all of these out. A card that is due only later today changes nothing, because the new one can be shown before it, and neither does a due card of a direction you switched off.
 - The daily limit counts answers whose card was new just before (`prev.state = 0`; every answer stores in `prev` what the card was like). Undoing the answer deletes that row, so it gives the place back.
 - A word you have not met yet is also held back for the day if it looks like a word met for the first time today (`HELD_ALIKE`). Learning *hambre* and *hombre* together is what makes people confuse them. Only two first meetings are kept apart: a word you already study in one direction is never held by this. SQL cannot judge likeness, so `db.js` teaches SQLite a function, `lookalike(a, b)`, that calls ours. It is slow compared with the rest, so the order of the work matters: first the few words met today, then only those are compared with the unmet words. The "Easy to mix up" setting switches the rule off.
 - The "done" screen says why new cards wait (`waitingNote()` in `public/shared/review-logic.js`). It uses the same numbers: `newHeld`, and `newHeldAlike` for those held by the lookalike rule.
@@ -477,6 +479,8 @@ All styling is in `public/style.css`: the page code only names classes. The one 
 Adding a column to a table that already exists takes two edits in `lib/db.js`: add it to `USER_SCHEMA` (for new databases) and append a step to `MIGRATIONS` (for existing ones). Section 3 explains why. The app then upgrades your `user.db` by itself the next time it starts.
 
 When you fix a bug, add a test that fails without the fix. Put it in the file for that area (`test/scheduler.test.js`, `test/notes.test.js`, …), name it after the behaviour it protects, and copy the shape of a neighbouring test. Any new file named `test/<something>.test.js` is picked up by `npm test` automatically; start it with `import './helpers.js'`.
+
+Three things to know about the tests. They use the real dictionary, so it must have been built once (by starting the app, or with `npm run setup`). The deck is emptied after every test, so each one starts from nothing and cannot depend on the one before it. And `helpers.js` has what most tests need: `withNotes()` makes cards, `withServer()` starts a server on a free port, and `withFakeAi()` answers in place of the AI, so a test can check what was sent and what happens with any answer, good or broken, without spending anything.
 
 ### Trying changes safely: the sandbox
 

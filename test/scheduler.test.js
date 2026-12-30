@@ -97,7 +97,7 @@ test('two new lookalikes are not introduced on the same day', async () => {
 });
 
 test('the number of new cards is exactly how many you are then shown, in every order and under a limit', async () => {
-  const { openDb, setSettings, getSettings } = await import('../lib/db.js');
+  const { setSettings, getSettings } = await import('../lib/db.js');
   const before = getSettings().newPerDay;
   const words = [['cansado', 'tired'], ['casado', 'married'], ['cazado', 'hunted'], ['azul', 'blue'], ['hombre', 'man'], ['hambre', 'hunger'], ['perro', 'dog'], ['pero', 'but']];
   /** Studies until nothing new is left, as the page would, and returns how many new cards came by. */
@@ -106,7 +106,9 @@ test('the number of new cards is exactly how many you are then shown, in every o
     for (let c = nextCard(now); c; c = nextCard(now)) {
       const promised = counts(now).new;
       answer(c.id, 4, { now });
-      if (c.state === 0) { met++; assert.equal(counts(now).new, promised - 1, `after ${c.spanish}`); }
+      // a new card takes one off the number; a review leaves it alone, also when it holds the phrase's new card
+      if (c.state === 0) met++;
+      assert.equal(counts(now).new, c.state === 0 ? promised - 1 : promised, `after ${c.spanish}`);
     }
     return met;
   };
@@ -118,8 +120,6 @@ test('the number of new cards is exactly how many you are then shown, in every o
         // two of the words are known already in one direction, one of them since long ago
         answer(cardOf(ids[1], 'es2en').id, 4, { now: now - 40 * DAY });
         answer(cardOf(ids[5], 'en2es').id, 4, { now: now - 2 * DAY });
-        // not due these days: answering a review holds the other direction, which the number does not foresee
-        openDb().prepare('UPDATE cards SET due = ? WHERE state = 2').run(now + 30 * DAY);
         for (const day of [now, now + DAY, now + 2 * DAY]) {
           const promised = counts(day).new;
           assert.ok(promised <= newPerDay && (promised > 0 || day !== now));
@@ -180,4 +180,74 @@ test("the day's limit counts new cards met, going by what each answer recorded",
       assert.deepEqual([counts(now).new, counts(now).limitReached], [1, false]);
     });
   } finally { setSettings({ newPerDay: before }); }
+});
+
+test('undo takes back the latest answer, one at a time, and only answers given in the last day', () => withNotes([['deshacer', 'undo'], ['volver', 'go back']], ({ ids, db, cardOf }) => {
+  const reviews = () => db.prepare('SELECT COUNT(*) n FROM reviews').get().n, now = (i) => ({ ...cardOf(ids[i], 'es2en') });
+  const first = now(0), second = now(1);
+  assert.equal(undo(), null, 'nothing has been answered');
+
+  answer(first.id, 3);
+  answer(second.id, 1);
+  answer(first.id, 4); // the same card a second time
+  assert.equal(now(0).reps, 2);
+  assert.equal(undo(), first.id, 'the latest answer first');
+  assert.equal(now(0).reps, 1, 'back to how the card was after its first answer, not to new');
+  assert.equal(undo(), second.id);
+  assert.deepEqual(now(1), second, 'exactly as it was before being answered');
+  assert.equal(undo(), first.id);
+  assert.deepEqual(now(0), first);
+  assert.deepEqual([undo(), reviews()], [null, 0], 'every answer taken back');
+
+  // an answer older than a day stays: undo is for a slip of the finger, not for rewriting history
+  answer(first.id, 3, { now: Date.now() - DAY - MIN });
+  assert.deepEqual([undo(), reviews(), now(0).reps], [null, 1, 1]);
+  answer(second.id, 3);
+  assert.deepEqual([undo(), undo(), reviews()], [second.id, null, 1]);
+}));
+
+test('the number of new cards leaves out a phrase whose other card is due now: answering that one will hold it', async () => {
+  const { openDb, setSettings, getSettings } = await import('../lib/db.js');
+  const before = getSettings().newPerDay;
+  try {
+    for (const mixUps of [true, false]) {
+      setSettings({ mixUps });
+      await withNotes([['el gato', 'the cat'], ['azul', 'blue']], ({ ids, cardOf }) => {
+        const db = openDb(), now = quietDay();
+        const due = (when) => db.prepare('UPDATE cards SET state = 2, stability = 5, difficulty = 5, reps = 1, last_review = ?, due = ? WHERE id = ?')
+          .run(now - 5 * DAY, when, cardOf(ids[0], 'es2en').id);
+
+        // el gato: one card is a review due now, the other is new. azul: both are new.
+        due(now - 1000);
+        assert.equal(counts(now).new, 1, 'only azul can still give a new card today');
+        assert.equal(counts(now).newHeld, 0, 'nothing is held yet');
+        const first = nextCard(now);
+        assert.deepEqual([first.note_id, first.state], [ids[0], 2], 'what is due comes before anything new');
+        answer(first.id, 3, { now });
+        const after = counts(now + 1000);
+        assert.deepEqual([after.new, after.newHeld], [1, 1], 'the number has not moved: it was right before the review was answered');
+        assert.equal(nextCard(now + 1000).note_id, ids[1]);
+
+        // a card due only later today holds nothing yet: the new card can be shown before it
+        db.prepare('DELETE FROM reviews').run();
+        due(now + 3 * 60 * MIN);
+        assert.equal(counts(now).new, 2);
+
+        // a due card of a direction you switched off will not be shown, so it holds nothing either
+        due(now - 1000);
+        assert.equal(counts(now).new, 1);
+        setSettings({ directions: 'en2es' });
+        assert.equal(counts(now).new, 2);
+        setSettings({ directions: 'both' });
+
+        // "limit reached" is only said when the limit is the reason: here the one phrase left would be held anyway
+        db.prepare('DELETE FROM notes WHERE id = ?').run(ids[1]);
+        setSettings({ newPerDay: 0 });
+        assert.equal(counts(now).limitReached, false);
+        due(now + 3 * 60 * MIN);
+        assert.equal(counts(now).limitReached, true);
+        setSettings({ newPerDay: before });
+      });
+    }
+  } finally { setSettings({ mixUps: true, directions: 'both', newPerDay: before }); }
 });

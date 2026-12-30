@@ -1,7 +1,7 @@
 // Spain and Latin America: the box that says what a word is called on the other side (coche: carro),
 // and the switch above a verb table. The words come from lib/latin-american.js.
 import { h } from './dom.js';
-import { es, session } from './common.js';
+import { es, session, pickChip } from './common.js';
 
 /** The box for what equivalents() found in a text, or null when there is nothing or it is switched off in Settings. */
 export function equivalentsBox(items) {
@@ -15,7 +15,5 @@ export function equivalentsBox(items) {
 
 /** Two buttons over a verb table: Spain's persons, or Latin America's. `set` receives true for Latin America. */
 export const regionToggle = (american, set, { centered = false } = {}) => h('div', { class: 'region' + (centered ? ' centered' : '') },
-  [['Spain', false], ['Latin America', true]].map(([label, value]) => h('button', {
-    type: 'button', class: 'chip pick' + (american === value ? ' on' : ''), 'aria-pressed': String(american === value), onclick: () => set(value),
-  }, label)),
+  [['Spain', false], ['Latin America', true]].map(([label, value]) => pickChip(american === value, label, { type: 'button', 'aria-pressed': String(american === value), onclick: () => set(value) })),
   american ? h('span', { class: 'muted small' }, 'ustedes instead of vosotros') : null);

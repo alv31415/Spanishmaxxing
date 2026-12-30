@@ -1,7 +1,7 @@
 // The breakdown tree (phrase -> words -> word parts). Clicking something in it
 // opens the side panel (panel.js).
 import { h, fill } from './dom.js';
-import { es, session } from './common.js';
+import { es, session, pickChip } from './common.js';
 import { openPanel } from './panel.js';
 import { DEPTHS, newTreeState, isOpen, toggle, setDepth } from '../shared/tree-depth.js';
 
@@ -41,10 +41,7 @@ export function treeView(tree, state = newTreeState(session.settings.breakdownDe
     return h('li', {}, button, fold, parts);
   };
 
-  const depthButton = ([depth, label]) => h('button', {
-    class: 'chip pick' + (state.depth === depth ? ' on' : ''),
-    onclick: () => { setDepth(state, depth); draw(); },
-  }, label);
+  const depthButton = ([depth, label]) => pickChip(state.depth === depth, label, { onclick: () => { setDepth(state, depth); draw(); } });
 
   function draw() {
     // A phrase is drawn as a row of small trees (one per word) that wraps, instead of one very wide tree.

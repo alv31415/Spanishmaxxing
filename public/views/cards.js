@@ -4,7 +4,7 @@
 // Kept while the app is open in this browser tab; reloading the page starts afresh.
 import { h, fill } from '../ui/dom.js';
 import { api } from '../ui/api.js';
-import { es, fmtDue, plural, reviewScope } from '../ui/common.js';
+import { es, fmtDue, plural, reviewScope, pickChip } from '../ui/common.js';
 import { latestOnly } from '../shared/latest-only.js';
 
 export async function cardsView(ctx) {
@@ -48,7 +48,7 @@ export async function cardsView(ctx) {
         'No tags yet. Open a card to give it one, for example “colours” or “top 100”.'));
       return;
     }
-    const chip = (id, label) => h('button', { class: 'chip pick' + (id === tag ? ' on' : ''), onclick: () => selectTag(id) }, label);
+    const chip = (id, label) => pickChip(id === tag, label, { onclick: () => selectTag(id) });
     const current = tags.find((t) => t.id === tag);
     const actions = !current ? null : h('span', { class: 'row tag-actions' },
       h('a', {

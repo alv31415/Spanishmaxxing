@@ -3,7 +3,7 @@
 // also happen here, so that the page behind (a review in progress, say) is left as it is.
 import { $, h, add, fill } from './dom.js';
 import { api, apiOrNull } from './api.js';
-import { session, es, stressNote, toast, askAi } from './common.js';
+import { session, es, stressNote, toast, askAi, pickChip, outsideLink } from './common.js';
 import { cardEditor, memoryTable } from './card-editor.js';
 import { cardForm } from './card-form.js';
 import { compareBox } from './compare.js';
@@ -41,7 +41,7 @@ const panelHeader = (label) => h('div', { class: 'row spread' },
 function originBox(origin) {
   const label = () => h('div', { class: 'why-label' }, 'Where it comes from');
   const source = (text) => h('p', { class: 'why-text' }, text, ' ',
-    h('a', { class: 'muted small', href: origin.url, target: '_blank', rel: 'noopener' }, 'Wiktionary ↗'));
+    outsideLink(origin.url, 'Wiktionary ↗', { class: 'muted small' }));
   const box = h('div', { class: 'why' }, label(), source(origin.text));
   const path = '/story?text=' + encodeURIComponent(origin.word);
 
@@ -86,7 +86,7 @@ function verbTable(tables) {
   };
   const draw = () => fill(box,
     h('div', { class: 'tags' }, Object.keys(TENSES).filter((t) => tables[t].some(Boolean)).map((t) =>
-      h('button', { class: 'chip pick' + (t === tense ? ' on' : ''), onclick: () => { tense = t; draw(); } }, TENSES[t].replace(/ \(.*/, '')))),
+      pickChip(t === tense, TENSES[t].replace(/ \(.*/, ''), { onclick: () => { tense = t; draw(); } }))),
     regionToggle(american, (v) => { american = v; draw(); }),
     h('table', {}, rows().map((r) => h('tr', {}, h('td', { class: 'muted' }, r.person), h('td', {}, es(r.form))))));
   draw();
