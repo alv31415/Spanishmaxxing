@@ -26,7 +26,7 @@ export async function noteView(ctx) {
 
   const suggestRelated = (e) => askAi(e.target, async () => {
     const r = await api('POST', '/suggestions/generate', { noteId: Number(id) }).catch((err) => ({ ok: false, reason: err.message }));
-    if (r.ok) location.hash = '#/discover';
+    if (r.ok) { if (ctx.isCurrent()) location.hash = '#/discover'; else toast('New ideas are waiting on the Discover page'); }
     else toast(r.reason);
   });
 
@@ -59,7 +59,7 @@ export async function noteView(ctx) {
     note,
     onSaved: () => {}, // nothing more to do: saving announces a deck change, which the lines above handle
     onDeleted: () => { location.hash = '#/cards'; },
-    extra: h('button', { class: 'btn', onclick: suggestRelated }, 'Suggest related'),
+    extra: session.ai ? h('button', { class: 'btn', onclick: suggestRelated }, 'Suggest related') : null,
   });
 
   fill(ctx.page,

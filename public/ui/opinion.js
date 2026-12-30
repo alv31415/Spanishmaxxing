@@ -5,6 +5,8 @@
 import { h, fill } from './dom.js';
 import { api } from './api.js';
 import { session, toast } from './common.js';
+import { isSubmitEnter, composing } from '../shared/keys.js';
+import { oneAtATime } from '../shared/one-at-a-time.js';
 
 /**
  * The row of controls under something the AI wrote.
@@ -27,8 +29,11 @@ export function opinionBar({ kind, text, context = '', question = 'Did this help
   let busy = false;    // true while the AI is writing it again
   let undecided = Boolean(undo); // a new version on screen that you have not said you keep
 
+  const saving = oneAtATime(); // Enter pressed twice saves once
   async function save(verdict, reason) {
-    try { mine = await api('POST', '/opinions', { kind, verdict, reason, text, context }); } catch (e) { toast(e.message); return; }
+    const saved = await saving.run(() => api('POST', '/opinions', { kind, verdict, reason, text, context }).catch((e) => { toast(e.message); }));
+    if (!saved) return; // it failed, or this press was the second one and did nothing
+    mine = saved;
     choosing = 0;
     toast(`Saved: ${session.ai ? session.aiName : 'the AI'} will be told next time.`);
     draw();
@@ -58,8 +63,8 @@ export function opinionBar({ kind, text, context = '', question = 'Did this help
       // the page behind may listen for keys (space and 1–4 on the Review page): typing here is not for it
       onkeydown: (e) => {
         e.stopPropagation();
-        if (e.key === 'Enter') { e.preventDefault(); save(choosing, reason.value); }
-        if (e.key === 'Escape') { choosing = 0; draw(); }
+        if (isSubmitEnter(e)) { e.preventDefault(); save(choosing, reason.value); }
+        if (e.key === 'Escape' && !composing(e)) { choosing = 0; draw(); }
       },
       onkeyup: (e) => e.stopPropagation(), onkeypress: (e) => e.stopPropagation(),
     });
@@ -84,7 +89,8 @@ export function opinionBar({ kind, text, context = '', question = 'Did this help
   draw();
   // what you already said of this very text, if anything
   api('GET', `/opinions?kind=${kind}&text=${encodeURIComponent(text)}`)
-    .then((r) => { if (r.mine && !choosing && !mine) { mine = r.mine; draw(); } }).catch(() => {});
+    .then((r) => { if (r.mine && !choosing && !mine) { mine = r.mine; draw(); } })
+    .catch((e) => console.error(e)); // the thumbs still work without it; the console says what went wrong
   return box;
 }
 

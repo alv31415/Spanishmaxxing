@@ -1,7 +1,7 @@
 // Small pieces used by several pages: what we know about the session, messages, Spanish text, labels.
 import { $, h } from './dom.js';
 import { STRESS_KINDS, STRESS_NAMES, WORD, stress } from '../shared/spanish.js';
-import { isSubmitEnter } from '../shared/keys.js';
+import { isSubmitEnter, composing } from '../shared/keys.js';
 
 /** Facts refreshed from GET /api/state on every navigation (see route() in app.js). */
 export const session = {
@@ -50,6 +50,17 @@ export function remember(key, value) {
     if (value == null) localStorage.removeItem(key); else localStorage.setItem(key, String(value));
   } catch { /* storage unavailable: the choice just will not be remembered */ }
 }
+
+/**
+ * The tag the Review page is narrowed to (0: all cards), remembered between visits by its id.
+ * The database can give the id of a deleted tag to a later one, and the remembered choice would then
+ * quietly mean that other tag. So every page that is told which tags exist and finds this one gone
+ * forgets it at once: Review (takeNumbers) and Cards (drawTags).
+ */
+export const reviewScope = {
+  get: () => Number(recall('scope')) || 0,
+  set: (tagId) => remember('scope', tagId || null),
+};
 
 // ---------- Spanish text ----------
 /**
@@ -153,7 +164,7 @@ export const askAi = (button, work) => withBusy(button, `Asking ${session.aiName
 /** Escape pressed anywhere inside `el` runs `cancel`, and goes no further (it would otherwise close the whole side panel). */
 export function escapeTo(el, cancel) {
   el.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
+    if (e.key !== 'Escape' || composing(e)) return;
     e.stopPropagation();
     cancel();
   });

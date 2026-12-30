@@ -70,7 +70,7 @@ function originBox(origin) {
   // A story told before is shown whatever the setting. With no story, also when asking at once
   // failed, the recorded text stays and the button offers to ask (and says what is wrong if it cannot).
   const atOnce = session.ai && session.settings.autoExplain;
-  api('GET', path + (atOnce ? '' : '&ai=saved')).catch(() => ({})).then((r) => {
+  api('GET', path + (atOnce ? '' : '&ai=saved')).catch((e) => { console.error(e); return {}; }).then((r) => {
     if (r.source === 'ai') show(r); else if (session.ai) box.append(askButton());
   });
   return box;

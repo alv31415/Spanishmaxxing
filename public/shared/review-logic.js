@@ -41,8 +41,14 @@ export function waitingNote(counts) {
     return `${cards(counts.newTotal)} waiting; today's limit of new cards is reached (change it in Settings).`;
   }
   if (counts.newHeld) {
-    return `${cards(counts.newHeld)} held until tomorrow: you studied the other direction, or a very similar word, today, `
-      + 'and seeing both on one day would give the answer away or mix them up.';
+    // two reasons a new card waits a day; the sentence names the ones that apply, and how many each holds
+    const alike = counts.newHeldAlike, sibling = counts.newHeld - alike;
+    const other = 'you studied the other direction today, and seeing both on one day would give the answer away';
+    const like = (it) => `${it} like a word you met for the first time today, and learning both on one day is how they get mixed up`;
+    const looks = like(alike === 1 ? 'it looks or sounds' : 'they look or sound');
+    if (!alike) return `${cards(sibling)} held until tomorrow: ${other}.`;
+    if (!sibling) return `${cards(alike)} held until tomorrow: ${looks}.`;
+    return `${cards(counts.newHeld)} held until tomorrow: ${sibling} because ${other}; ${alike} because ${looks}.`;
   }
   return '';
 }
@@ -67,3 +73,18 @@ export function deckChangeAction({ shown, current, busy = false, noteFound = tru
   if (current !== shown || busy) return 'ignore';
   return noteFound ? 'update' : 'reload';
 }
+
+/**
+ * Coming back to the Review page: is the card the server offers the one you were in the middle of,
+ * unchanged? Only then is the page put back as you left it (flipped, what you typed, the breakdown).
+ * @param kept  what the page remembered when you left: { cardId, reps, face } or null
+ * @param card  the card offered now, or null
+ * `reps` differs once the card has been answered (in another tab, say); `face` is the card's text,
+ * which differs if it was edited meanwhile. Either way what was remembered no longer fits.
+ */
+export function sameCardAsLeft(kept, card) {
+  return Boolean(kept && card && kept.cardId === card.id && kept.reps === card.reps && kept.face === faceOf(card));
+}
+
+/** The text of a card as one string, to notice an edit. */
+export const faceOf = (card) => JSON.stringify([card.direction, card.spanish, card.english]);

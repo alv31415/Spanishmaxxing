@@ -36,12 +36,13 @@ export function grammarBox(text, { onWords = () => {} } = {}) {
     const have = () => h('span', { class: 'muted small' }, 'In your cards');
     const addCard = async (ev) => {
       const button = ev.target;
+      button.disabled = true; // a second press has nothing left to do
       try {
         await api('POST', '/notes', { spanish: e.spanish, english: e.english, source: 'ai' });
         toast(`Added ${e.spanish}`);
         deckChanged(); // the page behind recounts its cards
       } catch (err) {
-        if (err.status !== 409) { toast(err.message); return; } // 409: it is a card already, which is what was wanted
+        if (err.status !== 409) { toast(err.message); button.disabled = false; return; } // 409: it is a card already, which is what was wanted
       }
       button.replaceWith(have());
     };

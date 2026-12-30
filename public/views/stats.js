@@ -1,7 +1,7 @@
 // The Stats page. All numbers come from one request, GET /api/stats (lib/stats.js); this file only draws them.
 import { h, fill } from '../ui/dom.js';
 import { api } from '../ui/api.js';
-import { dayLabel, directionLabel, es, fmtDue } from '../ui/common.js';
+import { dayLabel, directionLabel, es, fmtDue, plural } from '../ui/common.js';
 import { openPanel } from '../ui/panel.js';
 import { STRESS_KINDS, STRESS_NAMES } from '../shared/spanish.js';
 
@@ -34,11 +34,14 @@ export async function statsView(ctx) {
   ctx.page.className = 'wide';
   const s = await api('GET', '/stats');
   const t = s.totals;
+  // A card added, edited or deleted in the side panel changes the numbers: draw the page again.
+  // (The router keeps the panel open and the page where you had scrolled.)
+  ctx.onDeckChanged(ctx.reload);
 
   // ---------- tables ----------
   const tagRow = (g) => h('tr', {},
     h('td', {}, g.name), h('td', {}, g.notes), h('td', {}, g.new), h('td', {}, g.learning), h('td', {}, g.review), h('td', {}, g.due),
-    h('td', { 'data-tip': g.attempts ? `${g.attempts} answers so far` : 'No reviews yet' }, g.recall == null ? '—' : percent(g.recall)));
+    h('td', { 'data-tip': g.attempts ? `${plural(g.attempts, 'answer')} so far` : 'No reviews yet' }, g.recall == null ? '—' : percent(g.recall)));
   const byTag = !s.tags.length ? null : [
     h('h2', {}, 'By tag'),
     h('p', { class: 'muted small' },
@@ -65,7 +68,7 @@ export async function statsView(ctx) {
 
   const activityTip = (r) => {
     const recalled = r.reviews ? `, ${percent(r.correct / r.reviews)} recalled` : '';
-    return `${dayLabel(r.day)}: ${r.reviews} reviews${recalled}`;
+    return `${dayLabel(r.day)}: ${plural(r.reviews, 'review')}${recalled}`;
   };
 
   fill(ctx.page,

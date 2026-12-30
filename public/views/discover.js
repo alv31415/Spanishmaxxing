@@ -3,8 +3,10 @@
 // through any chatbot: copy the prompt there, and paste its answer here.
 import { h, fill } from '../ui/dom.js';
 import { api } from '../ui/api.js';
-import { session, toast, es, goAdd, withBusy, copyText } from '../ui/common.js';
+import { session, toast, es, goAdd, withBusy, copyText, plural } from '../ui/common.js';
 import { opinionBar } from '../ui/opinion.js';
+import { latestOnly } from '../shared/latest-only.js';
+import { oneAtATime } from '../shared/one-at-a-time.js';
 
 export async function discoverView(ctx) {
   const box = h('div'), chatbot = h('div');
@@ -25,7 +27,7 @@ export async function discoverView(ctx) {
       return api('POST', '/suggestions/generate', { tagId: tagId() });
     }).catch((e) => ({ ok: false, reason: e.message }));
     if (!r.ok) { toast(r.reason); return; }
-    toast(`${r.added} new ideas`);
+    toast(plural(r.added, 'new idea'));
     await draw();
   }
 
@@ -41,14 +43,14 @@ export async function discoverView(ctx) {
     async function paste() {
       try {
         const { added } = await withBusy(addButton, 'Reading…', () => api('POST', '/suggestions/paste', { text: answer.value, tagId: forTag }));
-        toast(`${added} new ideas`);
+        toast(plural(added, 'new idea'));
       } catch (e) { toast(e.message); return; }
       fill(chatbot);
       await draw();
     }
     fill(chatbot, h('div', { class: 'steps' },
       h('p', {}, h('b', {}, copied ? '1. The prompt is copied. ' : '1. Copy the prompt below. '), 'Paste it into any chatbot (ChatGPT, Claude, Gemini…) and send it.'),
-      h('details', { open: !copied }, h('summary', { class: 'muted small' }, 'See the prompt (it includes your cards)'),
+      h('details', { open: !copied }, h('summary', { class: 'muted small' }, `See the prompt (it includes up to ${forTag ? 180 : 150} of your cards)`),
         h('textarea', { rows: 8, readonly: true, value: text, onfocus: (e) => e.target.select() })),
       h('p', {}, h('b', {}, '2. Copy its answer '), 'and paste it here.'),
       answer,
@@ -106,32 +108,42 @@ export async function discoverView(ctx) {
   }
 
   const chip = (text, attrs = {}) => h('span', { class: 'chip', ...attrs }, text);
-  const suggestion = (s) => h('div', { class: 'sugg' },
-    h('div', {},
-      h('div', {}, es(s.spanish)),
-      h('div', {}, s.english),
-      h('div', { class: 'why' }, s.reason),
-      h('div', { class: 'row mt6' },
-        s.tag ? chip('tag: ' + s.tag, { class: 'chip tag', title: 'Adding this card gives it this tag' }) : null,
-        s.relation ? chip(s.relation) : null,
-        s.related_to ? chip('↔ ' + s.related_to) : null,
-        s.rank ? chip('top ' + Math.ceil(s.rank / 100) * 100, { title: 'How common it is in Spanish' }) : null),
-      // An idea from the AI can be judged. A thumb down also dismisses it: the reason is what the AI learns from.
-      s.source === 'ai' ? opinionBar({
-        kind: 'suggestion', text: `${s.spanish} (${s.english})`, context: s.reason, question: 'Good idea?',
-        onSaved: (verdict) => { if (verdict < 0) dismiss(s); },
-      }) : null),
-    h('div', { class: 'row top' },
-      h('button', { class: 'btn', onclick: () => addCard(s) }, 'Add'),
-      h('button', { class: 'btn quiet', title: 'See what it is made of', onclick: () => goAdd(s.spanish) }, 'Look'),
-      h('button', { class: 'btn quiet', title: 'Do not suggest again', onclick: () => dismiss(s) }, 'Dismiss')));
+  function suggestion(s) {
+    // Until the list is drawn again, an idea just handled is still on screen: a second press on it does
+    // nothing. Each idea has its own guard, so you can go on to the next one without waiting.
+    const handling = oneAtATime();
+    return h('div', { class: 'sugg' },
+      h('div', {},
+        h('div', {}, es(s.spanish)),
+        h('div', {}, s.english),
+        h('div', { class: 'why' }, s.reason),
+        h('div', { class: 'row mt6' },
+          s.tag ? chip('tag: ' + s.tag, { class: 'chip tag', title: 'Adding this card gives it this tag' }) : null,
+          s.relation ? chip(s.relation) : null,
+          s.related_to ? chip('↔ ' + s.related_to) : null,
+          s.rank ? chip('top ' + Math.ceil(s.rank / 100) * 100, { title: 'How common it is in Spanish' }) : null),
+        // An idea from the AI can be judged. A thumb down also dismisses it: the reason is what the AI learns from.
+        s.source === 'ai' ? opinionBar({
+          kind: 'suggestion', text: `${s.spanish} (${s.english})`, context: s.reason, question: 'Good idea?',
+          onSaved: (verdict) => { if (verdict < 0) handling.run(() => dismiss(s)); },
+        }) : null),
+      h('div', { class: 'row top' },
+        h('button', { class: 'btn', onclick: () => handling.run(() => addCard(s)) }, 'Add'),
+        h('button', { class: 'btn quiet', title: 'See what it is made of', onclick: () => goAdd(s.spanish) }, 'Look'),
+        h('button', { class: 'btn quiet', title: 'Do not suggest again', onclick: () => handling.run(() => dismiss(s)) }, 'Dismiss')));
+  }
 
+  const beginDraw = latestOnly(); // two ideas handled quickly draw the list twice: only the newer list counts
   async function draw() {
+    const stillLatest = beginDraw();
     const d = await api('GET', '/suggestions');
+    if (!stillLatest()) return;
     fill(box,
       d.connected.length ? d.connected.map(suggestion) : h('p', { class: 'muted' },
         'An AI can suggest opposites, missing members of sets, and useful phrases based on your cards. ',
-        session.ai ? null : ['Press “Copy prompt” to use any chatbot, or add an API key in ', h('a', { href: '#/settings' }, 'Settings'), ' to do it in one click.']),
+        session.ai ? null
+          : session.aiOff ? 'The AI is switched off for this run. “Copy prompt” still works with any chatbot.' // a key may well be saved: do not ask for one
+            : ['Press “Copy prompt” to use any chatbot, or add an API key in ', h('a', { href: '#/settings' }, 'Settings'), ' to do it in one click.']),
       h('h2', {}, 'Relatives of your words, and common words'),
       h('p', { class: 'muted small' },
         'From the dictionary, works offline. Words that look like one you are still learning are left out until you know it.'),

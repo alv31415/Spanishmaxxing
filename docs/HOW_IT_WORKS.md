@@ -88,7 +88,7 @@ Step 1 also sends how many times the card had been answered when you saw it. If 
 | `public/shared/similar.js` | When two words are easy to confuse, and which letters tell them apart |
 | `public/shared/letters.js` | Letters that are not said the way they look (the h of *hola*) |
 | `public/shared/verbs.js` | Regular endings, and sorting verbs into patterns |
-| `public/shared/review-logic.js`, `latest-only.js`, `keys.js`, `tree-depth.js`, `tree-roles.js` | Small decisions of the pages |
+| `public/shared/review-logic.js`, `latest-only.js`, `one-at-a-time.js`, `keys.js`, `tree-depth.js`, `tree-roles.js` | Small decisions of the pages |
 | `public/shared/feedback.js` | Where the feedback buttons on the Help page lead: the repository's address, and the text a new issue starts with |
 
 These live under `public/` because a browser can only load files from that folder; the server and the tests import them from there.
@@ -137,7 +137,7 @@ sqlite> .quit
 
 **Why tags need two tables.** A note can have several tags, and a tag can be on many notes. A single `tag` column on `notes` could hold only one, and a comma-separated list in that column would be awkward to search and rename. The standard answer is a third table with one row per pairing: `note_tags` says "note 12 has tag 3". Finding a tag's cards, or a card's tags, is then one lookup in that table. Renaming a tag changes one row in `tags` and every card follows. The code is in `lib/tags.js`.
 
-**Tags and review.** Choosing a tag on the Review page only filters which cards the queue offers (the `SCOPE` condition in `lib/scheduler.js`). Progress lives on the card, never on the tag, so a card with two tags has one schedule and is done for both once reviewed. The daily limit of new cards is likewise counted across the whole deck.
+**Tags and review.** Choosing a tag on the Review page only filters which cards the queue offers (the `SCOPE` condition in `lib/scheduler.js`). Progress lives on the card, never on the tag, so a card with two tags has one schedule and is done for both once reviewed. The daily limit of new cards is likewise counted across the whole deck. The page remembers the tag from one day to the next, so when the tag has nothing left, the "done" screen says how many cards are waiting outside it (`elsewhere`, worked out in `reviewNumbers()` in `server.js`) and offers a button back to all cards.
 
 **Tags elsewhere.** Stats has a "By tag" table (`stats()` in `lib/stats.js` joins `note_tags` to `cards` and `reviews`). On Discover, an AI can be asked for ideas to grow one tag: the tag's name and cards are sent along with the deck, each idea is stored with that tag name in `suggestions.tag`, and adding the idea gives the new card the tag. The offline suggestions do not use tags, because the dictionary knows which words are relatives of yours but not what topic they belong to.
 
@@ -210,11 +210,14 @@ New cards first pass through short **learning steps** (1, 5, 10 minutes) so you 
 3. A new card, if today's limit is not used up.
 4. A learning card due within 20 minutes, so a session can finish.
 
-Two details worth knowing:
+Five details worth knowing:
 
 - The study day starts at 04:00, so a late-night session counts for the day you started it.
 - A new card is held back if the other direction of the same note was studied today. Otherwise seeing ES → EN would give away EN → ES a minute later.
-- A new card is also held back for the day if it looks like a word you met for the first time today. Learning *hambre* and *hombre* together is what makes people confuse them. SQL cannot judge likeness, so `db.js` teaches SQLite a function, `lookalike(a, b)`, that calls ours.
+- The "new" number above the card is how many new cards you will really be shown today, not how many are unstudied. Showing one new card makes others wait (the rule above), so `showableNew()` goes through the queue in order and leaves out the phrases an earlier one would hold back. It does not look ahead at reviews: if the other direction of a phrase is due today, answering that review holds the phrase's new card, and the number drops by one.
+- The daily limit counts answers whose card was new just before (`prev.state = 0`; every answer stores in `prev` what the card was like). Undoing the answer deletes that row, so it gives the place back.
+- A word you have not met yet is also held back for the day if it looks like a word met for the first time today (`HELD_ALIKE`). Learning *hambre* and *hombre* together is what makes people confuse them. Only two first meetings are kept apart: a word you already study in one direction is never held by this. SQL cannot judge likeness, so `db.js` teaches SQLite a function, `lookalike(a, b)`, that calls ours. It is slow compared with the rest, so the order of the work matters: first the few words met today, then only those are compared with the unmet words. The "Easy to mix up" setting switches the rule off.
+- The "done" screen says why new cards wait (`waitingNote()` in `public/shared/review-logic.js`). It uses the same numbers: `newHeld`, and `newHeldAlike` for those held by the lookalike rule.
 
 ## 5. Words: stress, origins and lookalikes
 
@@ -242,6 +245,8 @@ With an AI set up, `tellStory()` retells the entry in a few sentences. It is giv
 `likeness()` compares two words: only an accent apart, the same letters in another order, one letter apart, or the same rhythm and rhyme. Rhymes on common endings (-ar, -ado, -ción) are ignored. Forms of one word (*hermano*, *hermana*) are not lookalikes.
 
 Only words in your deck are compared, and Review shows only those you have already studied: a lookalike you have never met cannot confuse you, and showing it would plant the confusion.
+
+The setting `mixUps` ("Easy to mix up" in Settings, on by default) switches this off: `lookalikes()` then returns nothing, so the box disappears from Review, a card's page, the side panel and the Add form, and the queue no longer keeps lookalikes a day apart. What you type by mistake is still recorded, still shown in Review right after you typed it, and still listed on Stats.
 
 When a typed answer is wrong, `recordMixup()` checks whether it was another word. If so the pair is stored, and from then on each card shows the other, even if they look nothing alike.
 
@@ -284,11 +289,23 @@ The page (`ui/grammar.js`) first asks with `?ai=saved`. The server answers with 
 
 Every number on the Stats page is computed on request from the notes and the `reviews` log. Nothing is stored, so it cannot drift out of date.
 
+Cards are counted only in the directions chosen in Settings (`studiedDirections()` in `lib/scheduler.js`), so "coming due" never lists cards Review will not offer. Past answers are all counted, whichever direction they were in.
+
 ## 7. Suggestions (`lib/suggest.js`)
 
 **Offline.** First relatives of words you have (from `links` and `roots`), at most two per word, the most common first; then the most frequent words of Spanish you do not have. Anything that looks like a word you are still learning is left out until you know it.
 
-**An AI.** The server sends your deck (Spanish and English only) and asks for opposites, missing members of sets, words for the same conversation, and short sentences that show a useful structure. The reply is checked by code: words you have or were already offered are dropped.
+**An AI.** The server sends cards from your deck (Spanish and English only) and asks for opposites, missing members of sets, words for the same conversation, and short sentences that show a useful structure. The reply is checked by code: words you have or were already offered are dropped.
+
+**Which cards are sent (`deckSelection()`).** Not the whole deck: at a few thousand cards that would be tens of thousands of tokens on every click, and more than many chatbots accept. The AI needs the deck for two things, to see what you collect and at what level and to have cards to hang ideas on, and 150 cards are enough for both. They are chosen in this order until there are 150:
+
+1. when the ideas are for one card: that card and up to 40 cards related to it;
+2. cards added in the last month, newest first (at most 50);
+3. cards you have studied, then the others.
+
+Two cards are *related* when they contain the same word in any form, or words Wiktionary lists as relatives (*comer*, *la comida*). When a group in step 3 does not fit, its cards are taken two ways in turn. One is the least explored card: related to few others, and with few earlier suggestions hung on it, which pulls ideas towards corners of the deck nothing has grown from yet. The other is drawn at random, so the selection also resembles the whole deck and two requests in a row differ. For a tag, its cards are sent (the newest 150 at most) plus at least 30 others to show your level, so up to 180 in all.
+
+Not suggesting what you already have does not depend on what the AI was shown: `store()` drops any idea that is a card, is waiting on Discover, or was dismissed. The AI is also given the newest 200 waiting and dismissed ideas, so that it does not spend its answer on them.
 
 Two settings change what is asked: `interests` is added to the request, and `suggestPrompt` replaces the standard instructions (`SUGGEST_INSTRUCTIONS` in `lib/prompts.js`). The rules the app depends on are always added after them.
 
@@ -378,7 +395,11 @@ There is no framework. The page is plain JavaScript split into small files, load
 3. The view loads its data and draws into that element.
 4. When the view is done, the new element replaces the old page.
 
-Two useful properties fall out of step 2. The old page stays visible until the new one is ready, so there is no blank flash. And if you click somewhere else while a slow page is still loading, the slow page is never put on screen, so it cannot overwrite the newer one. `latestOnly()` in `shared/latest-only.js` is the few lines that implement this "latest wins" rule. The same helper guards every other place where an answer from the server could arrive out of order: the Add page's as-you-type lookups, the Cards search, the side panel, and the breakdown on the Review page.
+Two useful properties fall out of step 2. The old page stays visible until the new one is ready, so there is no blank flash. And if you click somewhere else while a slow page is still loading, the slow page is never put on screen, so it cannot overwrite the newer one. `latestOnly()` in `shared/latest-only.js` is the few lines that implement this "latest wins" rule. The same helper guards every other place where an answer from the server could arrive out of order: the Add page's as-you-type lookups, the Cards search, the side panel, the list of ideas on Discover, and the next card and the breakdown on the Review page.
+
+Its counterpart is `oneAtATime()` in `shared/one-at-a-time.js`, the double-press guard. `latestOnly()` lets every job start and drops the answers of the outdated ones; `oneAtATime()` does not let a second job start while the first is going. Saving a card, answering, undoing and adding an idea all go through it, so pressing twice can never count twice.
+
+An address the router does not know (`#/nonsense`) shows Review.
 
 ### What a view receives: `ctx`
 
@@ -390,10 +411,16 @@ Two useful properties fall out of step 2. The old page stays visible until the n
 | `ctx.isCurrent()` | `false` once you have navigated away; a view checks it after waiting for the server |
 | `ctx.onKey(fn)` | Sets this page's keyboard shortcuts |
 | `ctx.onDeckChanged(fn)` | Runs `fn` when a card is added, edited or deleted in the side panel, so the page can update itself |
+| `ctx.keep(fn)` | `fn` is called when the page is left; what it returns is kept for the next visit |
+| `ctx.kept` | What `ctx.keep` saved the last time this page was left, or `null` |
 | `ctx.hint(name)` | Shows or hides the first-visit hint strip |
-| `ctx.reload()` | Draws the page again from fresh data |
+| `ctx.reload()` | Draws the page again from fresh data, leaving the side panel open and the page where you had scrolled |
 
 Everything a view does outside its own page goes through `ctx`. That is what stops a page you have already left from changing the shortcuts or hints of the page you are on.
+
+**Coming back to a page as you left it.** The router does this for every page, so no page has scrolling code of its own. Going Back or Forward in the browser reopens a page at the place you had scrolled to: each step of the browser's history gets a number (stored in `history.state`), and the router notes the scroll position of the step being left. A page that also wants its own state back (the search box and chosen tag on Cards) says so in one line with `ctx.keep()` and reads it from `ctx.kept`; such a page reopens at its scroll position however you return to it. All of this lasts while the app is open in the tab.
+
+**The remembered tag.** Which tag Review is narrowed to is remembered between visits (`reviewScope` in `ui/common.js`). A deleted tag is forgotten as soon as Review or Cards learns that it is gone, because the database may give its id to the next tag you make.
 
 ### Reading one view: Review
 
@@ -402,6 +429,7 @@ Everything a view does outside its own page goes through `ctx`. That is what sto
 - **State at the top:** `card`, `flipped`, `verdict`, `mode` and a few more variables describe everything on screen.
 - **Actions in the middle:** `flip()`, `grade()`, `undo()`, `toggleMode()`. Each changes the state, usually talks to the server, then calls `render()`.
 - **Drawing at the bottom:** `render()` chooses between the welcome screen, the "done" screen and a card, and builds it from the state.
+- **Your place is kept when you leave.** A view function runs afresh each time its page is opened, so its variables start empty. To let you visit another page mid-card, `render()` also copies the state into `left`, a variable outside the function, which therefore survives. When the page opens again and the server offers the same card, unanswered and unedited (`sameCardAsLeft()`), the state is put back: flipped or not, what you typed, the breakdown open. Reloading the browser tab forgets it.
 - **Keys:** the handler asks `reviewKeyAction()` what the key means, then calls the matching action. The rule that a held-down key does nothing lives there, with a test.
 
 ### The side panel, and not leaving the page you are on
@@ -411,9 +439,9 @@ Clicking anything in a breakdown tree opens the side panel (`ui/panel.js`) over 
 Two pieces make this work without duplicating code:
 
 - **One form, two places.** `cardForm()` in `ui/card-form.js` is the add form; the Add page shows it, and so does the panel. `cardEditor()` in `ui/card-editor.js` is the edit form; the card's own page shows it, and so does the panel. A change to either appears in both places.
-- **Telling the page behind.** After a card is added, edited or deleted, the form calls `deckChanged()`. The page on screen hears that through `ctx.onDeckChanged()` and brings itself up to date: Review refreshes its counts and the text of the card on screen, the card's page redraws if its own card changed, the Add page refreshes its breakdown. What Review does in each case (keep the card, load the next one, or ignore an answer that arrived too late) is decided by `deckChangeAction()` in `shared/review-logic.js`, which has a test.
+- **Telling the page behind.** After a card is added, edited or deleted, the form calls `deckChanged()`. The page on screen hears that through `ctx.onDeckChanged()` and brings itself up to date: Review refreshes its counts and the text of the card on screen, the card's page redraws if its own card changed, Stats redraws its numbers, the Add page refreshes its breakdown. What Review does in each case (keep the card, load the next one, or ignore an answer that arrived too late) is decided by `deckChangeAction()` in `shared/review-logic.js`, which has a test.
 
-Keys pressed inside the panel never reach the page behind it, so typing "3" in a form cannot grade the card. Enter saves a form, except one that belongs to the keyboard, such as confirming a composed character (`isSubmitEnter()` in `shared/keys.js`).
+Keys pressed inside the panel never reach the page behind it, so typing "3" in a form cannot grade the card. Enter saves a form, except one that belongs to the keyboard, such as confirming a composed character (`isSubmitEnter()` in `shared/keys.js`). If you reached a button with the Tab key, Enter and space press that button instead of acting on the card.
 
 ### When something fails
 

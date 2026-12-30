@@ -21,12 +21,12 @@ export function helpView(ctx) {
 
     h('h2', {}, 'Keyboard shortcuts on the Review words page'),
     h('table', {},
-      row(kbd('space'), 'Flip the card. Pressed again, it grades the card Good.'),
+      row(kbd('space'), 'Flip the card. Pressed again, it grades the card Good; after a typed answer, the grade the check suggests (the highlighted one).'),
       row([kbd('1'), kbd('2'), kbd('3'), kbd('4')], 'Grade: Again (forgot), Hard, Good, Easy.'),
       row(kbd('u'), 'Undo the last grade.'),
-      row(kbd('b'), 'Show or hide how the words are built.'),
+      row(kbd('b'), 'Show or hide how the words are built (once the answer is showing).'),
       row(kbd('s'), 'Split words into syllables, or join them again.'),
-      row(kbd('p'), 'Play the Spanish again (shift-click the 🔊 button to hear it slowly).'),
+      row(kbd('p'), 'Play the Spanish again, once the answer is showing (shift-click the 🔊 button to hear it slowly).'),
       row(kbd('t'), 'Switch between flipping cards and typing the answer.')),
 
     h('h2', {}, 'Pages'),
@@ -37,7 +37,7 @@ export function helpView(ctx) {
       row('Add', 'Make a new card from any Spanish word or phrase.'),
       row('Discover', 'Suggestions for what to learn next.'),
       row('Stats', 'Your activity, where your words come from, and the ones you mix up.'),
-      row('Settings', 'New cards per day, card directions, colours, sound, Latin American words, which tenses to practise.')),
+      row('Settings', 'New cards per day, card directions, colours, sound, the “Easy to mix up” box, Latin American words, which tenses to practise.')),
 
     h('h2', {}, 'Tags'),
     h('p', {}, 'Tags are labels you make up to group cards, such as “colours” or “top 100”. '
@@ -52,7 +52,7 @@ export function helpView(ctx) {
     h('p', {}, 'Under what an AI wrote for you (a suggestion, the story of a word, a sentence explanation) there are two thumbs. Say whether it helped, and why if you like: the AI is told the next time it writes that kind of thing. After a thumb down on a story or an explanation, “Write it again” asks for a better one. Settings lists what you have said, and can have stories and explanations asked for by themselves, without the button.'),
     h('p', {}, 'Click any word in a breakdown to see its meanings, where it comes from, words that share its origin, and its conjugation. With an AI set up, a button there has the origin told as a short story.'),
     h('p', {}, 'Use typing mode now and then. When a wrong answer is really another word, the app remembers the pair and shows the two side by side from then on.'),
-    h('p', {}, 'Lookalikes are shown only once you have studied both, and two new lookalikes are never introduced on the same day: learning them together is what mixes them up.'),
+    h('p', {}, '“Easy to mix up” shows a word beside the cards of yours that look or sound like it; during a review, only the ones you have studied. Two such words are never met for the first time on the same day: learning them together is what mixes them up. A word you already study is not held back. Settings can switch both off.'),
     h('div', { class: 'row' }, h('button', { class: 'btn', onclick: showHintsAgain }, 'Show the page hints again')),
 
     h('h2', {}, 'Feedback'),

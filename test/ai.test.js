@@ -256,3 +256,57 @@ test('an answer pasted back from a chatbot is read whatever surrounds it', () =>
   assert.throws(() => pasteSuggestions(answer, { tagId: 999 }), { status: 404 });
   openDb().exec('DELETE FROM suggestions');
 }));
+
+test('a large deck is not sent whole: recent, related and least explored cards go first', async () => {
+  const { deckSelection } = await import('../lib/suggest.js');
+  const { createNote, deleteNote } = await import('../lib/notes.js');
+  const db = openDb();
+  const old = Date.now() - 90 * 86400000;
+  const make = (spanish, tags = []) => {
+    const id = createNote({ spanish, english: 'x', tags });
+    db.prepare('UPDATE notes SET created_at = ? WHERE id = ?').run(old, id); // not "added lately"
+    return id;
+  };
+  // three cards around comer (comida is a relative, comemos a form); two that touch nothing, one of them studied
+  const ids = Object.fromEntries(['comer', 'la comida', 'hoy comemos pan', 'la ventana', 'azul'].map((s) => [s, make(s)]));
+  for (const s of ['comer', 'la comida', 'la ventana']) db.prepare('UPDATE cards SET state = 2 WHERE note_id = ?').run(ids[s]);
+  const sent = (options) => deckSelection(options, db).cards.map((c) => c.spanish).sort();
+  const extra = [];
+  try {
+    assert.deepEqual(sent({ budget: 1 }), ['la ventana'], 'the studied card related to no other card');
+    const second = (random) => sent({ budget: 2, random }).filter((s) => s !== 'la ventana');
+    assert.notDeepEqual(second(() => 0), second(() => 0.99), 'the second is drawn at random among the studied ones');
+    assert.deepEqual(sent({ budget: 3 }), ['comer', 'la comida', 'la ventana'], 'studied cards before the others');
+    assert.equal(sent({ budget: 50 }).length, 5);
+    assert.equal(deckSelection({ budget: 1 }, db).total, 5);
+    assert.deepEqual(sent({ budget: 3, focusNoteId: ids.comer }), ['comer', 'hoy comemos pan', 'la comida'], 'a focus card, then its relatives');
+    // a suggestion already hung on la ventana makes it explored: another card goes first next time
+    db.prepare("INSERT INTO suggestions(spanish, related_to, source, created_at) VALUES('la puerta', 'la ventana', 'ai', 0)").run();
+    assert.notDeepEqual(sent({ budget: 1 }), ['la ventana']);
+    db.prepare('UPDATE notes SET created_at = ? WHERE id = ?').run(Date.now(), ids.azul);
+    assert.deepEqual(sent({ budget: 1 }), ['azul'], 'a card added today goes before everything else');
+
+    // the request: at most 150 cards for the whole deck, and the AI is told that there are more
+    const numbers = db.prepare("SELECT word FROM ref.words WHERE length(word) > 5 AND rank IS NOT NULL GROUP BY word ORDER BY MIN(rank) LIMIT 200 OFFSET 500").all();
+    for (const { word } of numbers) extra.push(make(word, ['many']));
+    db.prepare("INSERT INTO suggestions(spanish, source, status, created_at) VALUES('el gato', 'ai', 'dismissed', 0), ('el pan', 'ai', 'added', 0)").run();
+    let request;
+    const idea = (spanish) => ({ spanish, english: 'x', relation: 'set', related_to: 'azul', reason: 'r' });
+    const ask = async (r) => { request = r; return { ok: true, data: { suggestions: ['el gato', 'la ventana', numbers[0].word, 'el zapato'].map(idea) } }; };
+    assert.deepEqual(await aiSuggestions({ ask }), { ok: true, added: 1 }, 'dismissed words and cards are dropped, shown to the AI or not');
+    assert.equal(request.deck.length, 150);
+    assert.ok(suggestRequest(request).system.includes("You are shown 150 of the learner's 205 cards"));
+    assert.ok(request.exclude.includes('el gato') && request.exclude.includes('la puerta') && !request.exclude.includes('el pan'));
+    const tagId = db.prepare("SELECT id FROM tags WHERE name = 'many'").get().id;
+    await aiSuggestions({ tagId, ask });
+    assert.deepEqual([request.tag.cards.length, request.deck.length], [150, 30], 'a big tag: its newest 150, and 30 from outside it');
+    assert.ok(request.tag.cards.some((c) => c.spanish === numbers.at(-1).word) && !request.tag.cards.some((c) => c.spanish === numbers[0].word), 'the newest of the tag');
+    assert.ok(suggestRequest(request).system.includes("You are shown 180 of the learner's 205 cards"));
+    assert.ok(!request.deck.some((c) => request.tag.cards.some((t) => t.spanish === c.spanish)), 'no card is sent twice');
+    const whole = { deck: [{ spanish: 'azul', english: 'blue' }], exclude: [], total: 1 };
+    assert.ok(!suggestRequest(whole).system.includes('You are shown'), 'a whole deck is not called a selection');
+  } finally {
+    db.exec('DELETE FROM suggestions');
+    [...Object.values(ids), ...extra].forEach((id) => deleteNote(id));
+  }
+});

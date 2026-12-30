@@ -27,8 +27,13 @@ test('suggested grade, the done-screen note, and "latest wins"', async () => {
 
   assert.equal(waitingNote({ newTotal: 0, newHeld: 0, limitReached: true }), '');
   assert.match(waitingNote({ newTotal: 5, newHeld: 0, limitReached: true }), /^5 new cards waiting; today's limit/);
-  assert.match(waitingNote({ newTotal: 2, newHeld: 1, limitReached: false }), /^1 new card held until tomorrow/);
-  assert.equal(waitingNote({ newTotal: 2, newHeld: 0, limitReached: false }), ''); // they are simply next in line
+  const held = (newHeld, newHeldAlike) => waitingNote({ newTotal: 9, newHeld, newHeldAlike, limitReached: false });
+  assert.match(held(1, 0), /^1 new card held until tomorrow: you studied the other direction/);
+  assert.doesNotMatch(held(1, 0), /look/, 'only the reason that applies');
+  assert.match(held(2, 2), /^2 new cards held until tomorrow: they look or sound like/);
+  assert.doesNotMatch(held(2, 2), /direction/);
+  assert.match(held(3, 1), /^3 new cards held until tomorrow: 2 because you studied .*; 1 because it looks or sounds like/);
+  assert.equal(waitingNote({ newTotal: 2, newHeld: 0, newHeldAlike: 0, limitReached: false }), ''); // they are simply next in line
 
   const begin = latestOnly();
   const first = begin();
@@ -120,4 +125,39 @@ test('feedback links open a GitHub issue with the questions, and say nothing abo
   assert.equal(idea.get('title'), 'Idea: ');
   assert.ok(idea.get('body').includes('What would you like the app to do?') && !idea.get('body').includes('1.2.3'), 'an idea needs no versions');
   assert.ok(!new URL(issueUrl('bug')).searchParams.get('body').includes('---'), 'no versions known: no empty line of them');
+});
+
+test('one at a time: a second press does nothing while the first is going, and a failure lifts the guard', async () => {
+  const { oneAtATime } = await import('../public/shared/one-at-a-time.js');
+  const saving = oneAtATime();
+  let started = 0, finish;
+  const work = () => { started++; return new Promise((resolve) => { finish = resolve; }); };
+  const first = saving.run(work);
+  assert.equal(saving.busy, true);
+  assert.equal(await saving.run(work), undefined, 'the second press');
+  assert.equal(started, 1);
+  finish('saved');
+  assert.equal(await first, 'saved');
+  assert.equal(saving.busy, false);
+  await assert.rejects(saving.run(async () => { throw new Error('network down'); }), /network down/);
+  assert.equal(await saving.run(async () => 'again'), 'again', 'the button is not dead after a failure');
+});
+
+test('coming back to the Review page: the place on the card is restored only for the very same card', async () => {
+  const { sameCardAsLeft, faceOf } = await import('../public/shared/review-logic.js');
+  const card = { id: 7, reps: 2, direction: 'es2en', spanish: 'hola', english: 'hello' };
+  const kept = { cardId: 7, reps: 2, face: faceOf(card), flipped: true };
+  assert.equal(sameCardAsLeft(kept, card), true);
+  assert.equal(sameCardAsLeft(kept, { ...card, id: 8 }), false, 'another card is next');
+  assert.equal(sameCardAsLeft(kept, { ...card, reps: 3 }), false, 'it was answered meanwhile');
+  assert.equal(sameCardAsLeft(kept, { ...card, english: 'hi' }), false, 'it was edited meanwhile');
+  assert.equal(sameCardAsLeft(null, card), false, 'nothing was remembered');
+  assert.equal(sameCardAsLeft(kept, null), false, 'nothing is due');
+});
+
+test("Escape while the keyboard offers accents is the keyboard's, not the app's", async () => {
+  const { composing } = await import('../public/shared/keys.js');
+  assert.equal(composing({ key: 'Escape', isComposing: true, keyCode: 27 }), true, 'Chrome and Firefox say so');
+  assert.equal(composing({ key: 'Escape', isComposing: false, keyCode: 229 }), true, 'Safari only gives the code 229');
+  assert.equal(composing({ key: 'Escape', isComposing: false, keyCode: 27 }), false, 'an ordinary Escape');
 });

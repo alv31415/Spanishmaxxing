@@ -121,7 +121,7 @@ You start with an empty deck. The welcome screen offers 18 example cards to try 
 
 An AI can draft translations, explain how a sentence works, suggest related words, and retell a word's recorded origin as a short story. Without one the app still works fully from the dictionary. There are two ways to use it:
 
-- **Any chatbot, no API key.** On the **Discover** page, press **Copy prompt**, paste it into ChatGPT, Claude, Gemini or any other chatbot, and paste its answer back. This covers word suggestions only. The prompt includes your cards.
+- **Any chatbot, no API key.** On the **Discover** page, press **Copy prompt**, paste it into ChatGPT, Claude, Gemini or any other chatbot, and paste its answer back. This covers word suggestions only. The prompt includes up to 150 of your cards (up to 180 when the ideas are for one tag).
 - **An API key**, which does everything in one click. You pay the provider for what you use; a ChatGPT or Claude subscription does not normally cover it. In **Settings → AI**, choose Claude, OpenAI or Gemini, paste your key and press **Save key**. It works straight away. You can save a key for each and switch between them, and change the model.
 
 | AI | Where to create a key |
@@ -147,7 +147,8 @@ On **Discover**, open **What are you interested in?** to steer the suggestions (
 
 - **Stress colours.** The stressed syllable of each word is coloured, and the colour says how far it is from the end: aguda (can**ción**), llana (se**ma**na), esdrújula (**miér**coles) or sobresdrújula (**dí**gamelo). Press `s` to split words into syllables.
 - **Word origins.** Click any word in a breakdown to see where it comes from and which words share its origin: *miércoles* is the day of Mercury, and leads to the other days. Origins come from Wiktionary, with a link to the entry.
-- **Lookalikes.** *hambre* and *hombre*, *cansado* and *casando*, *semana* and *mañana*: when a card resembles one you have already studied, the two are shown together with the answer. In typing mode, a wrong answer that is really another word is remembered as a mix-up. Two new lookalikes are never introduced on the same day.
+- **Pages stay as you left them.** Look at another page in the middle of a card, or open a card from a search, and come back: the card, the search, the tag and the scroll position are still there.
+- **Lookalikes.** *hambre* and *hombre*, *cansado* and *casando*, *semana* and *mañana*: when a card resembles one you have already studied, the two are shown together with the answer. In typing mode, a wrong answer that is really another word is remembered as a mix-up. Two lookalikes are never met for the first time on the same day. Settings can switch the box and this rule off.
 - **How a sentence works.** Under the breakdown of a phrase, the app explains why it is built that way: why *me gusta el café* is “coffee pleases me”, or why *cuando llegues* needs the subjunctive. It knows about 35 common patterns offline; with an AI set up, a button gets an explanation of that very sentence, with the job of every word.
 - **How it is said.** Click a word, or break down a card, to see which of its letters are not said the way they look: the silent *h* of *hola*, the *ll* of *calle*, the *c* of *gracias*. Sounds are those of Spain, with a note where Latin America differs.
 - **Conjugation by pattern.** Each new pattern is taught first, with its rule and one verb in full; “Show the rule” brings that back during a question. The Practise grammar page schedules patterns (e → ie in the present, new stems in the preterite), so each time one comes due it can use a different verb. Questions are sentences with a gap when the dictionary has one. It also drills *ser* or *estar* and *por* or *para*.
@@ -161,7 +162,7 @@ On **Discover**, open **What are you interested in?** to steer the suggestions (
 | **Add** | Type a word or phrase; see its breakdown, its article, false friends and lookalikes; save it. |
 | **Discover** | What to learn next: relatives of words you have, common words, and ideas from an AI, shaped by your interests. |
 | **Stats** | Activity, words you mix up, weakest patterns, where your words come from. |
-| **Settings** | New cards per day, directions, colours, sound, Latin American equivalents, which tenses to practise. |
+| **Settings** | New cards per day, directions, colours, sound, the "Easy to mix up" box, Latin American equivalents, which tenses to practise. |
 
 ## Try changes safely
 

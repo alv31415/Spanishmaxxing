@@ -41,7 +41,14 @@ function reviewScope(query) {
   const tag = tags.find((t) => t.id === Number(query.get('tag')))?.id ?? null;
   return { tag, tags };
 }
-const reviewNumbers = (now, tag) => ({ counts: counts(now, db, tag), nextDue: nextDue(db, tag) });
+const reviewNumbers = (now, tag) => {
+  const inScope = counts(now, db, tag);
+  // When reviewing one tag: how many cards could be studied right now outside it. The page says so
+  // when the tag has nothing left, because the tag choice is remembered from one day to the next.
+  const showable = (c) => c.learning + c.review + c.new;
+  const elsewhere = tag ? Math.max(0, showable(counts(now, db)) - showable(inScope)) : 0;
+  return { counts: inScope, nextDue: nextDue(db, tag), elsewhere };
+};
 
 /**
  * For the addresses that can spend AI credits. checkOrigin() below already refuses other websites,

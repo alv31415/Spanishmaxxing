@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DAY, MIN, withNotes, quietDay } from './helpers.js'; // first: it points the app at a throwaway data folder
-import { nextCard, answer, counts } from '../lib/scheduler.js';
+import { nextCard, answer, counts, undo } from '../lib/scheduler.js';
 import { stats } from '../lib/stats.js';
 
 test('one showing of a card can be answered only once', async () => {
@@ -25,7 +25,7 @@ test('the new-card count never promises a card the queue will not give', async (
       const tag = Number(db.prepare("INSERT INTO tags(name) VALUES('reg-scope')").run().lastInsertRowid);
       ids.forEach((i) => db.prepare('INSERT INTO note_tags(note_id, tag_id) VALUES(?, ?)').run(i, tag));
       const now = quietDay();
-      assert.equal(counts(now, db, tag).new, 4);
+      assert.equal(counts(now, db, tag).new, 2); // two phrases with two new cards each: a phrase gives one new card a day
       ids.forEach((i) => answer(cardOf(i, 'es2en').id, 4, { now })); // "easy": both leave the learning queue
       const c = counts(now + 1000, db, tag);
       assert.equal(nextCard(now + 1000, db, tag), null);
@@ -87,11 +87,97 @@ test('the streak counts every consecutive study day, however many', async () => 
 test('two new lookalikes are not introduced on the same day', async () => {
   await withNotes([['cansado', 'tired'], ['casado', 'married'], ['azul', 'blue']], ({ ids, cardOf }) => {
     const now = quietDay();
-    assert.equal(counts(now).new, 6);
+    assert.equal(counts(now).new, 2); // one of the two lookalikes, and azul
     answer(cardOf(ids[0], 'es2en').id, 4, { now });
     // held: the other side of cansado, and both sides of casado
-    assert.deepEqual([counts(now + 1000).new, counts(now + 1000).newHeld], [2, 3]);
+    assert.deepEqual([counts(now + 1000).new, counts(now + 1000).newHeld, counts(now + 1000).newHeldAlike], [1, 3, 2]);
     assert.equal(nextCard(now + 1000).spanish, 'azul');
     assert.equal(counts(now + DAY).newHeld, 0, 'the next day casado may come');
   });
+});
+
+test('the number of new cards is exactly how many you are then shown, in every order and under a limit', async () => {
+  const { openDb, setSettings, getSettings } = await import('../lib/db.js');
+  const before = getSettings().newPerDay;
+  const words = [['cansado', 'tired'], ['casado', 'married'], ['cazado', 'hunted'], ['azul', 'blue'], ['hombre', 'man'], ['hambre', 'hunger'], ['perro', 'dog'], ['pero', 'but']];
+  /** Studies until nothing new is left, as the page would, and returns how many new cards came by. */
+  const studyDay = (now) => {
+    let met = 0;
+    for (let c = nextCard(now); c; c = nextCard(now)) {
+      const promised = counts(now).new;
+      answer(c.id, 4, { now });
+      if (c.state === 0) { met++; assert.equal(counts(now).new, promised - 1, `after ${c.spanish}`); }
+    }
+    return met;
+  };
+  try {
+    for (const newPerDay of [3, 100]) for (const list of [words, [...words].reverse()]) for (const mixUps of [true, false]) {
+      setSettings({ newPerDay, mixUps });
+      await withNotes(list, ({ cardOf, ids }) => {
+        const now = quietDay();
+        // two of the words are known already in one direction, one of them since long ago
+        answer(cardOf(ids[1], 'es2en').id, 4, { now: now - 40 * DAY });
+        answer(cardOf(ids[5], 'en2es').id, 4, { now: now - 2 * DAY });
+        // not due these days: answering a review holds the other direction, which the number does not foresee
+        openDb().prepare('UPDATE cards SET due = ? WHERE state = 2').run(now + 30 * DAY);
+        for (const day of [now, now + DAY, now + 2 * DAY]) {
+          const promised = counts(day).new;
+          assert.ok(promised <= newPerDay && (promised > 0 || day !== now));
+          assert.equal(studyDay(day), promised);
+        }
+      });
+    }
+  } finally { setSettings({ newPerDay: before, mixUps: true }); }
+});
+
+test('only two first meetings are kept apart, and the setting switches the rule off', async () => {
+  const { setSettings } = await import('../lib/db.js');
+  try {
+    await withNotes([['cansado', 'tired'], ['casado', 'married'], ['cazado', 'hunted']], ({ ids, cardOf }) => {
+      const now = quietDay();
+      answer(cardOf(ids[0], 'es2en').id, 4, { now: now - DAY });        // cansado: known in one direction since yesterday
+      assert.equal(counts(now).new, 2, 'cansado, and one of the two not met yet');
+      answer(cardOf(ids[1], 'es2en').id, 4, { now });                   // casado: met for the first time today
+      const c = counts(now + 1000);
+      assert.deepEqual([c.new, c.newHeld, c.newHeldAlike], [1, 3, 2], 'cazado waits; the other side of cansado does not');
+      assert.equal(nextCard(now + 1000).note_id, ids[0]);
+      answer(cardOf(ids[0], 'en2es').id, 4, { now: now + 1000 });       // not a first meeting, so it holds nothing back
+      assert.equal(counts(now + DAY).newHeldAlike, 0);
+
+      setSettings({ mixUps: false });
+      const off = counts(now + 2000);
+      assert.deepEqual([off.new, off.newHeld, off.newHeldAlike], [1, 1, 0], 'cazado may come today; the other side of casado still waits');
+      assert.equal(nextCard(now + 2000).note_id, ids[2]);
+    });
+  } finally { setSettings({ mixUps: true }); }
+});
+
+test("the day's limit counts new cards met, going by what each answer recorded", async () => {
+  const { setSettings, getSettings } = await import('../lib/db.js');
+  const before = getSettings().newPerDay;
+  setSettings({ newPerDay: 2 });
+  try {
+    await withNotes([['azul', 'blue'], ['perro', 'dog'], ['ventana', 'window']], ({ ids, db, cardOf }) => {
+      const now = quietDay();
+      // a card that starts its life already known: its first answer is an ordinary review, not a new card
+      const known = cardOf(ids[0], 'es2en').id;
+      db.prepare('UPDATE cards SET state = 2, stability = 21, difficulty = 5, due = ?, last_review = ? WHERE id = ?').run(now, now - 21 * DAY, known);
+      answer(known, 3, { now });
+      assert.equal(counts(now).new, 2, 'the limit of 2 is untouched');
+      const card = cardOf(ids[1], 'es2en').id;
+      answer(card, 1, { now });
+      answer(card, 3, { now: now + MIN });                    // the same card again: still one new card
+      assert.equal(counts(now + MIN).new, 1);
+      answer(cardOf(ids[2], 'es2en').id, 4, { now: now + MIN });
+      // everything left is held for the day, so the note says that, and does not blame the limit
+      assert.deepEqual([counts(now + MIN).new, counts(now + MIN).limitReached, counts(now + MIN).newHeld], [0, false, 3]);
+    });
+    await withNotes([['azul', 'blue'], ['perro', 'dog'], ['ventana', 'window']], ({ ids, cardOf }) => {
+      const now = Date.now();
+      for (const id of ids.slice(0, 2)) answer(cardOf(id, 'es2en').id, 4, { now });
+      assert.deepEqual([counts(now).new, counts(now).limitReached], [0, true]);
+      undo();                                                 // taking an answer back gives its place back
+      assert.deepEqual([counts(now).new, counts(now).limitReached], [1, false]);
+    });
+  } finally { setSettings({ newPerDay: before }); }
 });

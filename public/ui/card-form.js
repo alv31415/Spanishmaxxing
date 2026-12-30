@@ -9,6 +9,7 @@ import { hasWord } from '../shared/spanish.js';
 import { compareBox } from './compare.js';
 import { equivalentsBox } from './equivalents.js';
 import { latestOnly } from '../shared/latest-only.js';
+import { oneAtATime } from '../shared/one-at-a-time.js';
 
 /**
  * Builds the form.
@@ -41,7 +42,7 @@ export async function cardForm({ text = '', onBreakdown = () => {}, onSaved = nu
   function showAdvice(r) {
     fill(advice,
       r.withArticle ? h('p', {}, 'Nouns stick better with their article: ',
-        h('button', { type: 'button', class: 'btn', onclick: () => { fields.spanish.value = r.withArticle; lookUp(); } }, `Use “${r.withArticle}”`)) : null,
+        h('button', { type: 'button', class: 'btn', onclick: () => { fields.spanish.value = r.withArticle; awaitingLookup = true; lookUp(); } }, `Use “${r.withArticle}”`)) : null,
       r.otherNoteId ? h('p', {}, 'You already have this word with a different article.') : null,
       r.falseFriend ? h('p', {}, h('b', {}, 'False friend: '), `it does not mean “${r.falseFriend}”.`) : null,
       equivalentsBox(r.equivalents),
@@ -50,6 +51,9 @@ export async function cardForm({ text = '', onBreakdown = () => {}, onSaved = nu
   const typedText = () => fields.spanish.value.trim();
 
   const beginLookup = latestOnly(); // if you keep typing, only the newest lookup may update the form
+  // True from the moment the Spanish changes until its lookup has answered. During that time the
+  // English on screen still belongs to the text before (that of "casa", while the box says "casado").
+  let awaitingLookup = false;
 
   async function lookUp() {
     const typed = fields.spanish.value.trim();
@@ -59,10 +63,12 @@ export async function cardForm({ text = '', onBreakdown = () => {}, onSaved = nu
       fill(advice);
       status.textContent = '';
       saveButton.disabled = false;
+      awaitingLookup = false;
       return;
     }
-    const r = await api('GET', '/breakdown?text=' + encodeURIComponent(typed)).catch(() => null);
+    const r = await api('GET', '/breakdown?text=' + encodeURIComponent(typed)).catch((e) => { console.error(e); return null; });
     if (!r || !stillLatest()) return;
+    awaitingLookup = false;
     if (!edited) fields.english.value = r.english;
     if (r.noteId) status.textContent = 'You already have this card.';
     else if (r.exact) status.textContent = 'Filled from the dictionary.';
@@ -77,6 +83,7 @@ export async function cardForm({ text = '', onBreakdown = () => {}, onSaved = nu
     if (!spanish) return;
     await askAi(draftButton, async () => {
       const r = await api('POST', '/draft', { spanish });
+      if (typedText() !== spanish) return; // the Spanish was changed meanwhile: this draft is for other text
       fields.english.value = r.english + (r.literal ? ` (lit. ${r.literal})` : '');
       if (r.note && !fields.notes.value) fields.notes.value = r.note;
       edited = true; // keep the draft even if the dictionary lookup returns later
@@ -86,19 +93,19 @@ export async function cardForm({ text = '', onBreakdown = () => {}, onSaved = nu
     }).catch((e) => toast(e.message));
   }
 
-  let saving = false; // so that pressing Enter twice cannot send the card twice
+  const saving = oneAtATime(); // so that pressing Enter twice cannot send the card twice
   async function save() {
-    if (saving || saveButton.disabled) return;
-    saving = true;
-    let note;
-    try {
-      note = await api('POST', '/notes', { ...formValues(fields), tags: tags.get() });
-    } catch (e) {
-      toast(e.message);
-      return;
-    } finally {
-      saving = false;
-    }
+    if (saveButton.disabled) return;
+    // `note` stays empty if the save failed, or if this press was the second one and did nothing
+    const note = await saving.run(async () => {
+      const values = formValues(fields);
+      // Saved before the lookup answered (a fast Enter): the automatic English is the previous
+      // text's, so it is left out. The server fills an empty box from the dictionary itself, and
+      // marks the translation as one to check.
+      if (awaitingLookup && !edited) values.english = '';
+      try { return await api('POST', '/notes', { ...values, tags: tags.get() }); } catch (e) { toast(e.message); return null; }
+    });
+    if (!note) return;
     toast(`Added ${note.spanish}`);
     session.deckSize += 1;
     deckChanged(); // tell whichever page is on screen (Review recounts its "new" cards)
@@ -106,6 +113,8 @@ export async function cardForm({ text = '', onBreakdown = () => {}, onSaved = nu
     // Clear the text for the next card, but keep the chosen tags: adding a run of "colours" cards
     // then needs the tag picked only once.
     beginLookup(); // a lookup still on its way was for the card just saved; it must not refill the boxes
+    clearTimeout(timer);
+    awaitingLookup = false;
     for (const el of Object.values(fields)) el.value = '';
     edited = false;
     onBreakdown(null);
@@ -118,6 +127,7 @@ export async function cardForm({ text = '', onBreakdown = () => {}, onSaved = nu
   let timer;
   fields.spanish.oninput = () => {
     edited = false; // new text: the automatic translation applies again
+    awaitingLookup = true;
     clearTimeout(timer);
     timer = setTimeout(lookUp, 200);
   };

@@ -179,3 +179,22 @@ test('a verb table for Latin America has ustedes, with the form of ellos, instea
   assert.equal(there.length, 6);
   assert.equal(rows[4].form, 'habláis', 'the original is left alone');
 });
+
+test('"Easy to mix up" switched off: no lookalikes anywhere, but mix-ups are still recorded', async () => {
+  const { getSettings, setSettings } = await import('../lib/db.js');
+  const { stats } = await import('../lib/stats.js');
+  assert.equal(getSettings().mixUps, true, 'on by default');
+  assert.throws(() => setSettings({ mixUps: 'no' }), { status: 400 });
+  await withNotes([['cansado', 'tired'], ['casado', 'married']], ({ ids }) => {
+    assert.equal(describe('cansado').lookalikes.length, 1);
+    setSettings({ mixUps: false });
+    try {
+      assert.deepEqual(lookalikes('cansado', { noteId: ids[0] }), []);
+      assert.deepEqual(describe('cazado').lookalikes, [], 'the Add form');
+      assert.equal(recordMixup(ids[0], 'casado', 'en2es').noteId, ids[1], 'Review still says which word you gave');
+      assert.deepEqual(lookalikes('cansado', { noteId: ids[0] }), [], 'not even a recorded pair');
+      assert.equal(stats().mixups[0].word, 'casado', 'Stats still lists it');
+    } finally { setSettings({ mixUps: true }); }
+    assert.equal(lookalikes('cansado', { noteId: ids[0] })[0].times, 1, 'switched on again, it was not forgotten');
+  });
+});

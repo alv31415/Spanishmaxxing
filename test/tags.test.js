@@ -60,3 +60,21 @@ test('tags: stats per tag, and a waiting suggestion follows a tag rename', async
   assert.equal(db.prepare("SELECT tag FROM suggestions WHERE spanish = 'morado'").get().tag, '');
   db.prepare("DELETE FROM suggestions WHERE spanish = 'morado'").run(); deleteNote(a); deleteNote(b);
 });
+
+test('stats count only the directions you study', async () => {
+  const { openDb, setSettings, getSettings } = await import('../lib/db.js');
+  const { deleteNote } = await import('../lib/notes.js');
+  const db = openDb(), before = getSettings(db).directions;
+  const id = createNote({ spanish: 'la ventana', english: 'window', tags: ['dir-test'] });
+  const now = Date.now();
+  try {
+    answer(db.prepare("SELECT id FROM cards WHERE note_id = ? AND direction = 'en2es'").get(id).id, 4, { now }); // due again in some days
+    const later = now + 30 * DAY, row = (s) => s.tags.find((t) => t.name === 'dir-test');
+    const both = stats(later);
+    assert.deepEqual([row(both).new, row(both).due, both.forecast[0].due, both.totals.review], [1, 1, 1, 1]);
+    setSettings({ directions: 'es2en' });
+    const one = stats(later);
+    assert.deepEqual([row(one).new, row(one).due, one.forecast[0].due, one.totals.review], [1, 0, 0, 0]); // Review will never offer it
+    assert.deepEqual([one.totals.reviews, row(one).attempts], [1, 1], 'what you did stays counted');
+  } finally { setSettings({ directions: before }); deleteNote(id); }
+});

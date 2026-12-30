@@ -4,7 +4,7 @@
 // than patching individual elements: the page always matches the variables.
 import { h, fill } from '../ui/dom.js';
 import { api, apiOrNull } from '../ui/api.js';
-import { session, toast, es, kbd, fmtDue, directionLabel, recall, remember } from '../ui/common.js';
+import { session, toast, es, kbd, fmtDue, directionLabel, recall, remember, reviewScope, plural } from '../ui/common.js';
 import { treeView } from '../ui/tree.js';
 import { openCardPanel } from '../ui/panel.js';
 import { prepare, speak, speakButton } from '../ui/speak.js';
@@ -14,26 +14,35 @@ import { lettersBox } from '../ui/letters.js';
 import { grammarBox } from '../ui/grammar.js';
 import { applyRoles } from '../shared/tree-roles.js';
 import { checkTyped } from '../shared/spanish.js';
-import { reviewKeyAction, suggestedGrade, waitingNote, deckChangeAction } from '../shared/review-logic.js';
+import { reviewKeyAction, suggestedGrade, waitingNote, deckChangeAction, sameCardAsLeft, faceOf } from '../shared/review-logic.js';
 import { latestOnly } from '../shared/latest-only.js';
+import { oneAtATime } from '../shared/one-at-a-time.js';
 import { isSubmitEnter } from '../shared/keys.js';
 import { newTreeState } from '../shared/tree-depth.js';
 
 const GRADE_NAMES = { 1: 'Again', 2: 'Hard', 3: 'Good', 4: 'Easy' };
 
+// Where you were when you left the Review page, to come back to it. The function below runs afresh each
+// time the Review page is opened, so its own variables start empty; this one lives outside it and
+// survives. It is only in the page's memory: reloading the browser tab forgets it.
+let left = null;
+
 export async function reviewView(ctx) {
   const { page } = ctx;
   let mode = recall('mode') === 'type' ? 'type' : 'flip'; // flip and self-grade, or type the answer
-  let scope = Number(recall('scope')) || 0;               // 0 = all cards, otherwise a tag id
+  let scope = reviewScope.get();                          // 0 = all cards, otherwise a tag id
   let tags = [];
   let card = null, counts = null, nextDue = null;
+  let elsewhere = 0;     // while reviewing one tag: cards that could be studied now outside it
   let flipped = false;   // is the answer side showing?
   let verdict = null;    // result of checking a typed answer: 'ok' | 'accents' | 'article' | 'no' | null
+  let draft = '';        // what is in the answer box, not yet checked
   let mixup = null;      // the word you gave instead, when a wrong typed answer was really another word
   let tree = null;       // the breakdown, once "Break down" was pressed
   let started = 0;       // when this card was shown, to record how long the answer took
-  let busy = false;      // true while an answer is being saved, so a second press cannot grade the same card again
+  const saving = oneAtATime(); // an answer or an undo is being saved: a second press must not act a second time
   const beginTree = latestOnly(); // a breakdown that arrives after the card has changed is dropped
+  const beginLoad = latestOnly(); // the same for the next card, when another was asked for meanwhile
   let treeState = null;  // how far this card's breakdown is opened; kept while the card stays on screen
   // "How this sentence works" for this card. The box is made once per card, not on every redraw,
   // because making it asks the server (and, the first time, the AI). `roles` is what each word
@@ -41,27 +50,61 @@ export async function reviewView(ctx) {
   let grammar = null, roles = null;
 
   // ---------- actions ----------
-  async function load() {
+  /** Notes where you are on this card, for coming back to it from another page (see `left` above). */
+  function keepPlace() {
+    if (!ctx.isCurrent()) return; // an answer that arrives after you left must not overwrite what the newer page noted
+    left = !card ? null : {
+      cardId: card.id, reps: card.reps, face: faceOf(card),
+      flipped, verdict, draft, mixup, treeState, treeOpen: Boolean(tree),
+      spent: Date.now() - started, // time on the card so far; the time spent elsewhere is not counted
+    };
+  }
+
+  /**
+   * Takes over what the server says about the queue (it comes with the next card, and again when
+   * the deck changes): the counts, when the next card is due, how many cards wait outside the tag, and the tags with the one in force.
+   */
+  function takeNumbers(r) {
+    counts = r.counts;
+    nextDue = r.nextDue;
+    elsewhere = r.elsewhere;
+    tags = r.tags;
+    // The server answers with tag = null if that tag no longer exists (deleted here in the panel, or
+    // in another tab). The remembered choice is then dropped at once: see reviewScope.
+    if (scope && !r.tag) reviewScope.set(0);
+    scope = r.tag || 0;
+  }
+
+  /** `resume` true: this is the page being opened, so pick up the card you left if it is still the next one. */
+  async function load({ resume = false } = {}) {
+    // Switching tag twice in a row starts two of these. Only the newer one may draw: if the older
+    // answer came back last, it would show a card of the tag you had just switched away from.
+    const stillLatest = beginLoad();
     const r = await api('GET', '/review/next' + (scope ? '?tag=' + scope : ''));
+    if (!stillLatest()) return;
     // Any breakdown requested before this point was for the card we are leaving, including one
     // asked for while the line above was waiting. Cancelling here, after the wait, covers every
     // way of changing card: grading, undo and switching tag.
     beginTree();
-    tags = r.tags;
-    scope = r.tag || 0; // the server answers with tag = null if that tag no longer exists
+    takeNumbers(r);
     card = r.card;
-    counts = r.counts;
-    nextDue = r.nextDue;
     flipped = false;
     verdict = null;
+    draft = '';
     mixup = null;
     tree = null;
     grammar = null;
     roles = null;
     treeState = newTreeState(session.settings.breakdownDepth);
     started = Date.now();
-    render();
     prepare(card?.spanish); // so that the sound is ready when the answer is shown
+    let reopen = false;
+    if (resume && sameCardAsLeft(left, card)) {
+      ({ flipped, verdict, draft, mixup, treeState, treeOpen: reopen } = left);
+      started = Date.now() - left.spent;
+    }
+    render();
+    if (reopen) await toggleTree();
   }
 
   function flip() {
@@ -77,25 +120,23 @@ export async function reviewView(ctx) {
   }
 
   async function grade(rating) {
-    if (!card || !flipped || busy) return;
-    busy = true;
-    try {
+    if (!card || !flipped) return;
+    await saving.run(async () => {
       // `reps` tells the server which version of the card we saw. It answers 409 if the card was
       // answered since (a double press, another tab); then there is nothing to save, just move on.
       const answer = { cardId: card.id, rating, mode, durationMs: Date.now() - started, reps: card.reps };
       try { await api('POST', '/review/answer', answer); } catch (e) { if (e.status !== 409) throw e; }
       await load();
-    } finally {
-      busy = false;
-    }
+    });
   }
 
-  async function undo() {
+  // The same guard as grade(): without it, a double press would take back two answers.
+  const undo = () => saving.run(async () => {
     const r = await api('POST', '/review/undo');
     if (!r.cardId) { toast('Nothing to undo'); return; }
     toast('Undid the last answer');
     await load();
-  }
+  });
 
   function checkAnswer(typed) {
     verdict = checkTyped(typed, card, card.direction);
@@ -107,7 +148,7 @@ export async function reviewView(ctx) {
       if (!r.mixup || card !== shown) return;
       mixup = r.mixup;
       render();
-    });
+    }).catch(console.error); // the review goes on without it
   }
 
   function toggleMode() {
@@ -117,37 +158,44 @@ export async function reviewView(ctx) {
   }
 
   async function toggleTree() {
-    if (busy) return; // an answer is being saved: the card on screen is about to be replaced
+    if (saving.busy) return; // an answer is being saved: the card on screen is about to be replaced
     const stillLatest = beginTree();
     if (tree) { tree = null; render(); return; }
     const loaded = (await api('GET', '/notes/' + card.note_id)).tree;
     if (!stillLatest()) return;
     tree = loaded;
     applyRoles(tree, roles);
-    const shown = card;
-    grammar ||= grammarBox(card.spanish, {
+    grammar ||= explain();
+    render();
+  }
+
+  /** The "How this sentence works" box for the card on screen. Its word roles go into the tree when they arrive. */
+  function explain() {
+    const shown = card, text = card.spanish;
+    return grammarBox(text, {
       onWords: (words) => {
-        if (card !== shown) return; // the answer came back after the card changed
+        if (card !== shown || card.spanish !== text) return; // the card changed, or its Spanish was edited
         roles = words;
         if (tree && applyRoles(tree, roles)) render();
       },
     });
-    render();
   }
 
-  function chooseScope(e) {
-    scope = Number(e.target.value);
-    remember('scope', scope);
+  /** Switches to one tag, or to all cards (0). */
+  function chooseScope(id) {
+    scope = id;
+    reviewScope.set(scope);
     load();
   }
 
-  async function addStarter() {
+  const starting = oneAtATime(); // a double click must not ask twice: the second answer would be "0 added"
+  const addStarter = () => starting.run(async () => {
     const r = await api('POST', '/starter');
-    session.deckSize = r.added;
+    session.deckSize += r.added;
     toast(`Added ${r.added} example cards`);
     ctx.hint('review');
     await load();
-  }
+  });
 
   /**
    * A card was added, edited or deleted in the side panel while reviewing.
@@ -160,16 +208,16 @@ export async function reviewView(ctx) {
       numbers = await api('GET', '/review/counts' + (scope ? '?tag=' + scope : ''));
       data = await apiOrNull('/notes/' + shown.note_id); // null: the card on screen is the one that was deleted
     }
-    const action = deckChangeAction({ shown, current: card, busy, noteFound: Boolean(data) });
+    const action = deckChangeAction({ shown, current: card, busy: saving.busy, noteFound: Boolean(data) });
     if (action === 'ignore') return;
     if (action === 'reload') { await load(); return; }
-    counts = numbers.counts;
-    nextDue = numbers.nextDue;
-    tags = numbers.tags;
-    scope = numbers.tag || 0;
+    takeNumbers(numbers);
     const { spanish, english, notes, needs_check } = data.note;
-    if (spanish !== card.spanish) { grammar = null; roles = null; tree = null; } // another sentence: its breakdown is asked for afresh
+    const retexted = spanish !== card.spanish;
     Object.assign(card, { spanish, english, notes, needs_check });
+    // The Spanish itself was edited: the explanation and the word roles on screen describe the old
+    // sentence, so they are dropped and the explanation is looked up again, for the new one.
+    if (retexted) { roles = null; grammar = tree ? explain() : null; }
     if (tree) { tree = data.tree; applyRoles(tree, roles); } // a part you just added is now drawn as "already in your cards"
     render();
   }
@@ -178,12 +226,13 @@ export async function reviewView(ctx) {
   /** The menu that switches between all cards and one tag. Nothing is drawn until a tag exists. */
   function scopePicker() {
     if (!tags.length) return null;
-    return h('select', { class: 'scope', title: 'Review all cards, or only one tag', onchange: chooseScope },
+    return h('select', { class: 'scope', title: 'Review all cards, or only one tag', onchange: (e) => chooseScope(Number(e.target.value)) },
       h('option', { value: 0, selected: !scope }, 'All cards'),
       tags.map((t) => h('option', { value: t.id, selected: t.id === scope }, `${t.name} (${t.count})`)));
   }
 
   function render() {
+    keepPlace(); // every change of state ends in a redraw, so this is the one place that needs it
     if (!card && !session.deckSize) return renderWelcome();
     if (!card) return renderDone();
     renderCard();
@@ -210,15 +259,18 @@ export async function reviewView(ctx) {
 
   /** Nothing to study right now. */
   function renderDone() {
-    ctx.onKey((e) => { if (e.key === 'u' && !e.repeat) undo(); });
+    ctx.onKey((e) => { if (e.key === 'u' && !e.repeat && e.target.tagName !== 'SELECT') undo(); });
     const scopeName = tags.find((t) => t.id === scope)?.name;
     let headline = 'Nothing is due.';
     if (scope) headline = `Nothing is due in “${scopeName}”.`;
-    else if (counts.doneToday) headline = `Done for now — ${counts.doneToday} reviews today.`;
+    else if (counts.doneToday) headline = `Done for now — ${plural(counts.doneToday, 'review')} today.`;
     fill(page, h('div', { class: 'done' },
       h('div', { class: 'headline' }, es('¡Listo!')),
       h('p', {}, headline),
       scope ? h('p', {}, scopePicker()) : null, // so you can switch back to all cards
+      // the tag is remembered between visits, so without this line "nothing is due" could hide a full queue
+      scope && elsewhere ? h('p', {}, `${plural(elsewhere, 'card')} ${elsewhere === 1 ? 'is' : 'are'} waiting outside this tag. `,
+        h('button', { class: 'btn primary', onclick: () => chooseScope(0) }, 'Review all cards')) : null,
       h('p', { class: 'muted small' }, nextDue ? `Next card ${fmtDue(nextDue)}. ` : '', waitingNote(counts)),
       h('div', { class: 'row centered' },
         h('a', { class: 'btn', href: '#/add' }, 'Add a word'),
@@ -247,6 +299,7 @@ export async function reviewView(ctx) {
 
     const input = !typing ? null : h('input', {
       type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, autofocus: true,
+      value: draft, oninput: (e) => { draft = e.target.value; keepPlace(); },
       placeholder: es2en ? 'Type the English, then Enter' : 'Type the Spanish, then Enter',
       onkeydown: (e) => {
         e.stopPropagation(); // keys typed here are text, not shortcuts
@@ -289,7 +342,7 @@ export async function reviewView(ctx) {
     input?.focus();
 
     ctx.onKey((e) => {
-      const inTextBox = e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA';
+      const inTextBox = ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName); // a menu takes letters and arrows too
       if ((e.key === ' ' || e.key === 'Enter') && !inTextBox) e.preventDefault(); // stop space from scrolling the page
       const action = reviewKeyAction({ key: e.key, repeat: e.repeat, typing: inTextBox }, { flipped, suggested });
       if (!action) return;
@@ -304,5 +357,5 @@ export async function reviewView(ctx) {
   }
 
   ctx.onDeckChanged(deckChanged);
-  await load();
+  await load({ resume: true });
 }

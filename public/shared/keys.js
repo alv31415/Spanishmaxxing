@@ -12,5 +12,13 @@
  * A held key (repeat) is refused too, so holding Enter cannot act twice.
  */
 export function isSubmitEnter(e) {
-  return e.key === 'Enter' && !e.repeat && !e.isComposing && e.keyCode !== 229;
+  return e.key === 'Enter' && !e.repeat && !composing(e);
+}
+
+/**
+ * Does this key press belong to the keyboard's own choosing of a letter (see above)? Then it is not
+ * for the app: Enter confirms the letter, Escape cancels it.
+ */
+export function composing(e) {
+  return Boolean(e.isComposing) || e.keyCode === 229;
 }

@@ -107,3 +107,21 @@ test("only the app's own pages can make the server ask the AI: a link to such an
     assert.equal((await fetch(base + '/state')).headers.get('x-content-type-options'), 'nosniff');
   } finally { server.close(); }
 });
+
+test('reviewing one tag: the numbers say how many cards wait outside it', async () => {
+  const { createNote, deleteNote } = await import('../lib/notes.js');
+  const { listTags } = await import('../lib/tags.js');
+  const { start } = await import('../server.js');
+  const ids = [createNote({ spanish: 'la ventana', english: 'window', tags: ['scope-test'] }),
+    createNote({ spanish: 'el perro', english: 'dog' }), createNote({ spanish: 'azul', english: 'blue' })];
+  const server = await start(0);
+  try {
+    const get = async (path) => (await fetch(`http://127.0.0.1:${server.address().port}/api/review/${path}`)).json();
+    const tag = listTags().find((t) => t.name === 'scope-test').id;
+    assert.equal((await get('counts')).elsewhere, 0);       // not reviewing a tag: nothing is "outside"
+    for (const path of ['counts?tag=', 'next?tag=']) {
+      const scoped = await get(path + tag);
+      assert.deepEqual([scoped.counts.new, scoped.elsewhere], [1, 2], path);
+    }
+  } finally { server.close(); ids.forEach((id) => deleteNote(id)); }
+});

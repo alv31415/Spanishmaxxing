@@ -5,6 +5,7 @@ import { h } from './dom.js';
 import { api } from './api.js';
 import { session, toast, fmtDue, directionLabel, formValues, saveOnEnter, escapeTo, deckChanged } from './common.js';
 import { tagEditor } from './tags.js';
+import { oneAtATime } from '../shared/one-at-a-time.js';
 
 const STATE_NAMES = ['new', 'learning', 'review', 'relearning']; // cards.state 0-3
 
@@ -38,18 +39,18 @@ export async function cardEditor({ note, onSaved, onDeleted, onCancel = null, ex
     notes: h('textarea', { rows: 2, value: note.notes }),
   };
 
-  let saving = false; // so that pressing Enter twice cannot save twice
+  const saving = oneAtATime(); // so that pressing Enter twice cannot save twice
   async function save() {
-    if (saving) return;
-    saving = true;
-    try {
-      await api('PUT', '/notes/' + note.id, { ...formValues(fields), tags: tags.get() });
-    } catch (e) {
-      toast(e.message); // e.g. "Another card already has that text."
-      return;
-    } finally {
-      saving = false;
-    }
+    const saved = await saving.run(async () => {
+      try {
+        await api('PUT', '/notes/' + note.id, { ...formValues(fields), tags: tags.get() });
+        return true;
+      } catch (e) {
+        toast(e.message); // e.g. "Another card already has that text."
+        return false;
+      }
+    });
+    if (!saved) return; // it failed, or this press was the second one and did nothing
     toast('Saved');
     deckChanged();
     onSaved();
@@ -57,7 +58,8 @@ export async function cardEditor({ note, onSaved, onDeleted, onCancel = null, ex
 
   async function remove() {
     if (!confirm(`Delete “${note.spanish}” and its review history?`)) return;
-    await api('DELETE', '/notes/' + note.id);
+    const deleted = await saving.run(async () => { await api('DELETE', '/notes/' + note.id); return true; });
+    if (!deleted) return; // a save or another delete is on its way
     session.deckSize -= 1;
     toast(`Deleted ${note.spanish}`);
     deckChanged();

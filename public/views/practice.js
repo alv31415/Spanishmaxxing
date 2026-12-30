@@ -11,6 +11,8 @@ import { regionToggle } from '../ui/equivalents.js';
 import { checkForm, latinAmericanRows } from '../shared/verbs.js';
 import { differences } from '../shared/similar.js';
 import { reviewKeyAction, suggestedGrade } from '../shared/review-logic.js';
+import { latestOnly } from '../shared/latest-only.js';
+import { oneAtATime } from '../shared/one-at-a-time.js';
 import { isSubmitEnter } from '../shared/keys.js';
 
 const GRADE_NAMES = { 1: 'Again', 2: 'Hard', 3: 'Good', 4: 'Easy' };
@@ -19,7 +21,9 @@ const VERDICTS = { ok: 'Correct.', accents: 'Right letters, but check the accent
 export async function practiceView(ctx) {
   let drill = null, counts = null, nextDue = null;
   let free = false;      // practising beyond what is due; nothing is recorded
-  let typed = '', verdict = null, answered = false, busy = false;
+  let typed = '', verdict = null, answered = false;
+  const saving = oneAtATime();    // an answer is being saved: a second press must not count twice
+  const beginLoad = latestOnly(); // only the newest "next question" may be drawn
   let learning = false;  // showing the lesson of a new pattern, before its first question
   let american = false;  // the verb table as used in Latin America
 
@@ -27,7 +31,9 @@ export async function practiceView(ctx) {
   const spoken = () => (drill.sentence ? drill.sentence.before + drill.answer + drill.sentence.after : drill.answer);
 
   async function load() {
+    const stillLatest = beginLoad();
     const r = await api('GET', '/practice/next' + (free ? '?free=1' : ''));
+    if (!stillLatest()) return;
     ({ drill, counts, nextDue } = r);
     typed = ''; verdict = null; answered = false;
     learning = Boolean(drill?.isNew);
@@ -45,15 +51,14 @@ export async function practiceView(ctx) {
   }
 
   async function grade(rating) {
-    if (busy || !answered) return;
-    busy = true;
-    try {
+    if (!answered) return;
+    await saving.run(async () => {
       if (!drill.free) {
-        // 409: it was already answered (a double press, another tab), so just move on
+        // 409: it was already answered (another tab), so just move on
         try { await api('POST', '/practice/answer', { key: drill.key, rating, reps: drill.reps }); } catch (e) { if (e.status !== 409) throw e; }
       }
       await load();
-    } finally { busy = false; }
+    });
   }
 
   // ---------- drawing ----------

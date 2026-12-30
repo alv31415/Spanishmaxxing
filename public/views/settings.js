@@ -37,7 +37,11 @@ export async function settingsView(ctx) {
     }
     const savePasted = () => (keyBox.value.trim() ? saveKey(keyBox.value) : toast('Paste a key first'));
     const saveModel = async (e) => {
-      try { await save({ models: { ...session.settings.models, [p.id]: e.target.value.trim() } }); } catch (err) { toast('That is not a model name'); drawAi(); }
+      try { await save({ models: { ...session.settings.models, [p.id]: e.target.value.trim() } }); } catch (err) {
+        // 400 is the server refusing the name; anything else (the server stopped) is said as it is
+        toast(err.status === 400 ? 'That is not a model name' : err.message);
+        drawAi();
+      }
     };
     fill(aiBox,
       h('p', { class: 'muted small' }, 'Everything else works without it. With an API key, an AI can also draft translations, explain sentences, tell word stories and suggest words. '
@@ -94,8 +98,16 @@ export async function settingsView(ctx) {
   const checkbox = (key, label) => h('label', { class: 'check' },
     h('input', { type: 'checkbox', checked: s[key], onchange: (e) => save({ [key]: e.target.checked }) }),
     label);
-  // keep what was typed inside 0-500 whole cards, the range the server accepts
-  const saveNewPerDay = (e) => save({ newPerDay: Math.min(500, Math.max(0, Math.round(Number(e.target.value)) || 0)) });
+  // What is typed is brought inside 0-500 whole cards, the range the server accepts, and the box then
+  // shows the number that was saved (9999 becomes 500). An emptied box saves nothing and gets its
+  // number back: empty must not mean 0, which would switch new cards off.
+  const saveNewPerDay = async (e) => {
+    const box = e.target, typed = box.value.trim() === '' ? NaN : Number(box.value);
+    if (!Number.isFinite(typed)) { box.value = session.settings.newPerDay; return; }
+    const n = Math.min(500, Math.max(0, Math.round(typed)));
+    box.value = n;
+    await save({ newPerDay: n });
+  };
 
   function toggleDrill(key, box) {
     const drills = Object.keys(DRILLS).filter((d) => (d === key ? box.checked : session.settings.drills.includes(d)));
@@ -119,6 +131,8 @@ export async function settingsView(ctx) {
     checkbox('showSyllables', 'Split words into syllables (press s during a review to switch)'),
     checkbox('autoSpeak', 'Say the Spanish out loud when the answer is shown'),
     h('p', { class: 'muted small mt6' }, 'On a Mac, this is the computer’s own voice; elsewhere, the browser’s. ', speakButton('Hola, ¿empezamos a estudiar?', { label: 'Try it' })),
+    checkbox('mixUps', 'Show “Easy to mix up”: cards of yours that look or sound like the one in front of you'),
+    h('p', { class: 'muted small mt6' }, 'On, it also keeps two such words a day apart when they are new: after you meet cansado for the first time, casado waits until the next day.'),
     h('h2', {}, 'Spain and Latin America'),
     checkbox('latinAmerica', 'Show equivalent words in Latin American Spanish'),
     h('div', { class: 'info' },

@@ -1,19 +1,25 @@
 // The Cards page: every card in the deck, with search and a tag filter.
+// The page opens as you left it: after looking at a card and coming back, the search text, the
+// chosen tag and the place you had scrolled to are still there (ctx.keep and ctx.kept, see app.js).
+// Kept while the app is open in this browser tab; reloading the page starts afresh.
 import { h, fill } from '../ui/dom.js';
 import { api } from '../ui/api.js';
-import { es, fmtDue, plural } from '../ui/common.js';
+import { es, fmtDue, plural, reviewScope } from '../ui/common.js';
 import { latestOnly } from '../shared/latest-only.js';
 
 export async function cardsView(ctx) {
   const list = h('div', { class: 'list' });
   const count = h('span', { class: 'muted small' });
   const tagBar = h('div', { class: 'tags' });
-  let query = '';   // the search text
-  let tag = 0;      // the selected tag id, 0 for all
+  let query = ctx.kept?.query ?? ''; // the search text
+  let tag = ctx.kept?.tag ?? 0;      // the selected tag id, 0 for all
   let tags = [];
   const beginList = latestOnly(); // results for an earlier search must not replace a later one
 
-  const refresh = () => Promise.all([drawTags(), drawList()]);
+  // The tags first, then the list: if the remembered tag has been deleted meanwhile, drawTags() falls
+  // back to "All", and the list must be asked for after that. Asked for at the same time, it would
+  // still be the dead tag's list: an empty page under "All".
+  const refresh = async () => { await drawTags(); await drawList(); };
 
   function selectTag(id) {
     tag = id;
@@ -28,7 +34,7 @@ export async function cardsView(ctx) {
   }
 
   async function deleteTag(current) {
-    if (!confirm(`Delete the tag “${current.name}”? Its ${plural(current.count, 'card')} are kept.`)) return;
+    if (!confirm(`Delete the tag “${current.name}”? ${current.count === 1 ? 'The card carrying it is' : `The ${current.count} cards carrying it are`} kept.`)) return;
     await api('DELETE', '/tags/' + current.id);
     await selectTag(0);
   }
@@ -36,6 +42,7 @@ export async function cardsView(ctx) {
   async function drawTags() {
     tags = await api('GET', '/tags');
     if (!tags.some((t) => t.id === tag)) tag = 0; // the selected tag was deleted
+    if (!tags.some((t) => t.id === reviewScope.get())) reviewScope.set(0); // and so was the one Review was narrowed to
     if (!tags.length) {
       fill(tagBar, h('span', { class: 'muted small' },
         'No tags yet. Open a card to give it one, for example “colours” or “top 100”.'));
@@ -82,10 +89,14 @@ export async function cardsView(ctx) {
     timer = setTimeout(() => { query = e.target.value; drawList(); }, 150);
   };
 
+  const search = h('input', { type: 'search', placeholder: 'Search Spanish or English (accents not needed)', value: query, oninput: onSearch });
   fill(ctx.page,
     h('div', { class: 'row spread' }, h('h1', {}, 'Cards'), count),
-    h('input', { type: 'search', placeholder: 'Search Spanish or English (accents not needed)', oninput: onSearch }),
+    search,
     tagBar,
     list);
   await refresh();
+  // What to find in ctx.kept next time (the router asks for it when the page is left, and also
+  // puts back the scroll position). search.value, not `query`: text typed in the last 150 ms has not reached `query` yet.
+  ctx.keep(() => ({ query: search.value, tag }));
 }
