@@ -82,3 +82,28 @@ test('/api/review/counts gives the same numbers as /api/review/next, without the
     server.close();
   }
 });
+
+test("only the app's own pages can make the server ask the AI: a link to such an address is refused", async () => {
+  const { start } = await import('../server.js');
+  const server = await start(0);
+  const base = `http://127.0.0.1:${server.address().port}/api`;
+  const get = (path) => [path, {}];
+  const post = (path, body) => [path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }];
+  const status = async ([path, init], page) => (await fetch(base + path, { ...init, headers: { ...init.headers, ...(page ? { 'x-spanishmaxxing': 'page' } : {}) } })).status;
+  try {
+    // can cost credits: refused without the page's mark, answered with it (the AI is off in tests, so nothing is sent)
+    for (const request of [
+      get('/story?text=mano'), get('/grammar?text=me%20gusta'), get('/grammar?text=me%20gusta&ai=1'),
+      post('/draft', { spanish: 'mano' }), post('/story/rewrite', { text: 'mano', current: 'x' }),
+      post('/grammar/rewrite', { text: 'me gusta', current: 'x' }),
+    ]) assert.deepEqual([await status(request), await status(request, true)], [403, 200], request[0]);
+    // the test deck is empty, so past the check this one answers 400: no cards to base suggestions on
+    const ideas = post('/suggestions/generate', {});
+    assert.deepEqual([await status(ideas), await status(ideas, true)], [403, 400]);
+    // never cost anything: open as before
+    for (const request of [get('/story?text=mano&ai=saved'), get('/grammar?text=me%20gusta&ai=saved'), get('/grammar?text=me%20gusta&ai=0'), post('/draft', { spanish: 'mano', ai: false })]) {
+      assert.equal(await status(request), 200, request[0]);
+    }
+    assert.equal((await fetch(base + '/state')).headers.get('x-content-type-options'), 'nosniff');
+  } finally { server.close(); }
+});

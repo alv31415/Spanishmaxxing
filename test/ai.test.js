@@ -3,10 +3,11 @@
 // Run all tests with: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { withNotes } from './helpers.js'; // first: it points the app at a throwaway data folder
-import { aiState, setApiKey } from '../lib/ai.js';
-import { draftCard, parseSuggestions, SUGGEST_INSTRUCTIONS, suggestRequest } from '../lib/prompts.js';
+import { aiState, askJson, setApiKey, undoRewrite } from '../lib/ai.js';
+import { draftCard, explainSentence, parseSuggestions, SUGGEST_INSTRUCTIONS, suggestRequest, suggestWords, tellStory } from '../lib/prompts.js';
 import { aiSuggestions, pasteSuggestions, storedSuggestions, suggestionPrompt } from '../lib/suggest.js';
 import { getSettings, openDb, setSettings } from '../lib/db.js';
 
@@ -138,9 +139,87 @@ test('what goes wrong is explained, and nothing bad is kept', () => withKeys({ O
   const failed = (status, message) => ({ status, json: { error: { message, type: 'x', code: 'x' } } });
   assert.equal(await outcome(failed(401, 'Incorrect key')), 'OpenAI rejected the API key.');
   assert.match(await outcome(failed(404, 'no such model')), /does not know the model "gpt-6.2-sol"/);
+  assert.match(await outcome(failed(429, 'Limit: 20 requests per day')), /daily limit for the model "gpt-6.2-sol"/);
   assert.equal(await outcome(failed(400, 'You exceeded your quota: insufficient_quota')), 'No OpenAI API credits left.');
   assert.equal(await outcome({ json: REPLY.openai('{"english": "dog"}') }), 'OpenAI returned something unreadable.', 'a field is missing');
   assert.equal(await outcome({ json: REPLY.openai('Sorry!') }), 'OpenAI returned something unreadable.');
+}));
+
+test('a saved answer: only a usable one is kept, and it is found again after a change of model or card', () => withKeys({ ANTHROPIC_API_KEY: fakeKey('a') }, async () => {
+  const db = openDb(), rows = () => db.prepare('SELECT * FROM ai_cache').all();
+  const reply = (data) => () => ({ json: REPLY.anthropic(JSON.stringify(data)) });
+  const useModel = (name) => setSettings({ models: { ...getSettings().models, anthropic: name } });
+  const word = (text) => ({ text, role: `job of ${text}` });
+  const hello = { sentence: 'Hasta luego', english: 'see you', words: ['Hasta', 'luego'] };
+  db.exec('DELETE FROM ai_cache');
+  try {
+    // an empty answer is refused and not kept, so asking again really asks again
+    await withFakeAi(reply({ english: ' ', literal: '', note: '' }), async (sent) => {
+      for (let i = 0; i < 2; i++) assert.deepEqual(await draftCard('gato'), { ok: false, reason: 'The AI returned no translation.' });
+      assert.deepEqual([sent.length, rows().length], [2, 0]);
+    });
+    await withFakeAi(reply({ story: '' }), async () => {
+      assert.equal((await tellStory({ word: 'gato' })).reason, 'The AI returned no story.');
+    });
+    // no pattern, and roles cut differently from the sentence: there would be nothing to show
+    await withFakeAi(reply({ patterns: [], reuse: [], words: [word('Hasta luego')] }), async () => {
+      assert.equal((await explainSentence(hello)).reason, 'The AI returned no usable explanation.');
+      assert.equal(rows().length, 0);
+    });
+    // no pattern but every word explained: a good answer for a greeting
+    await withFakeAi(reply({ patterns: [], reuse: [], words: [word('Hasta'), word('luego')] }), async (sent) => {
+      assert.equal((await explainSentence(hello)).ok, true);
+      assert.equal(rows()[0].model, 'claude-opus-5-5', 'who wrote it is recorded beside it');
+      // filed under the sentence: another model or an edited card does not lose it
+      useModel('claude-other');
+      assert.equal((await explainSentence({ ...hello, english: 'edited' }, { savedOnly: true })).cached, true);
+      assert.equal(sent.length, 1);
+      // "saved only" never sends, and says that nothing was asked
+      assert.deepEqual(await explainSentence({ ...hello, sentence: 'Hasta pronto' }, { savedOnly: true }), { ok: false, unasked: true, reason: '' });
+      assert.equal(sent.length, 1);
+    });
+    // written again by the other model, then taken back: the first answer returns with its own model
+    await withFakeAi(reply({ patterns: [{ pattern: 'p', note: 'n' }], reuse: [], words: [] }), async () => {
+      const { undo } = await explainSentence(hello, { fresh: true });
+      assert.equal(rows()[0].model, 'claude-other');
+      undoRewrite(undo);
+      assert.equal(rows()[0].model, 'claude-opus-5-5');
+    });
+    // the same thing asked for twice at once is sent, and paid for, once
+    await withFakeAi(reply(CARD), async (sent) => {
+      const both = await Promise.all([draftCard('a la vez'), draftCard('a la vez')]);
+      assert.deepEqual([both.map((r) => r.ok), sent.length], [[true, true], 1]);
+    });
+    // suggestions are never kept: asking again should give new ones
+    db.exec('DELETE FROM ai_cache');
+    await withFakeAi(reply({ suggestions: [] }), async (sent) => {
+      for (let i = 0; i < 2; i++) await suggestWords({ deck: [], exclude: [] });
+      assert.deepEqual([sent.length, rows().length], [2, 0]);
+    });
+  } finally { db.exec('DELETE FROM ai_cache'); }
+}));
+
+test('an answer saved by an older version of the app is still found', () => withKeys({ ANTHROPIC_API_KEY: fakeKey('a') }, async () => {
+  const db = openDb();
+  db.exec('DELETE FROM ai_cache');
+  const schema = { type: 'object', properties: { a: { type: 'string' } }, required: ['a'], additionalProperties: false };
+  const model = getSettings().models.anthropic;
+  try {
+    // it used to be filed under the model and the full request as well
+    const oldKey = createHash('sha256').update(JSON.stringify(['old', model, 'S', 'U'])).digest('hex');
+    db.prepare('INSERT INTO ai_cache(key, response, created_at) VALUES(?, ?, 0)').run(oldKey, '{"a":"from before"}');
+    assert.deepEqual(await askJson({ kind: 'old', system: 'S', user: 'U', schema }), { ok: true, data: { a: 'from before' }, cached: true });
+    // and is filed again the new way: one row, now with its model, found whatever the model and the wording
+    const rows = db.prepare('SELECT key, model FROM ai_cache').all();
+    assert.deepEqual([rows.length, rows[0].model, rows[0].key === oldKey], [1, model, false]);
+    setSettings({ models: { ...getSettings().models, anthropic: 'claude-other' } });
+    assert.equal((await askJson({ kind: 'old', system: 'S (reworded)', user: 'U', schema, savedOnly: true })).cached, true);
+    // one that lacks a field asked for today, or is damaged, counts as not saved
+    const wider = { ...schema, properties: { ...schema.properties, b: { type: 'string' } }, required: ['a', 'b'] };
+    assert.equal((await askJson({ kind: 'old', system: 'S', user: 'U', schema: wider, savedOnly: true })).unasked, true);
+    db.exec("UPDATE ai_cache SET response = '{oops'");
+    assert.equal((await askJson({ kind: 'old', system: 'S', user: 'U', schema, savedOnly: true })).unasked, true);
+  } finally { db.exec('DELETE FROM ai_cache'); }
 }));
 
 test('settings: a provider the app knows, and a model for each', () => withKeys({}, () => {

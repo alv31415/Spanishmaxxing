@@ -43,6 +43,18 @@ function reviewScope(query) {
 }
 const reviewNumbers = (now, tag) => ({ counts: counts(now, db, tag), nextDue: nextDue(db, tag) });
 
+/**
+ * For the addresses that can spend AI credits. checkOrigin() below already refuses other websites,
+ * but not a plain link: one to /api/story?text=…, clicked in a mail, reaches the server looking just
+ * like an address typed by hand, and would make a paid request nobody asked for. The app's own pages
+ * mark their requests with a header (public/ui/api.js); a link or a typed address cannot.
+ */
+function onlyFromThePage(fromPage) {
+  if (!fromPage) throw httpError(403, 'This address can ask the AI, which costs credits, so it only answers the app\'s own pages. If you see this in the app itself, reload the page.');
+}
+/** Wraps a route that always asks the AI, so that it answers only the app's own pages. */
+const fromPageOnly = (handler) => (request) => { onlyFromThePage(request.fromPage); return handler(request); };
+
 // What a bug report needs to say about where the problem was seen. Read once, at start-up.
 const ABOUT = {
   version: JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version,
@@ -50,7 +62,8 @@ const ABOUT = {
   platform: { darwin: 'macOS', win32: 'Windows', linux: 'Linux' }[process.platform] ?? process.platform,
 };
 
-// Each route: [METHOD, /path/with/:params, handler({ params, query, body }) -> JSON-able value, or a Buffer holding a sound]
+// Each route: [METHOD, /path/with/:params, handler({ params, query, body, fromPage }) -> JSON-able value, or a Buffer holding a sound]
+// fromPage: the request was made by one of the app's own pages (see onlyFromThePage above)
 const routes = [
   ['GET', '/api/state', () => ({
     counts: counts(),
@@ -121,10 +134,24 @@ const routes = [
 
   ['GET', '/api/breakdown', ({ query }) => describe(query.get('text'))],
   ['GET', '/api/word/:word', ({ params }) => wordDetail(params.word)],
-  // ?ai=0 answers at once with the offline notes; without it the AI is asked
-  ['GET', '/api/grammar', ({ query }) => sentenceNotes(query.get('text'), { ai: query.get('ai') !== '0' })],
-  ['GET', '/api/story', ({ query }) => story(query.get('text'))],
-  ['POST', '/api/draft', ({ body }) => draft(body.spanish, { ai: body.ai !== false })],
+  // ?ai=saved gives the AI's explanation only if one is saved, else the offline notes: it never sends a
+  // request, and is what the page asks first. ?ai=0 gives the offline notes only. Otherwise the AI is asked.
+  ['GET', '/api/grammar', ({ query, fromPage }) => {
+    const ai = query.get('ai') === '0' ? false : query.get('ai') === 'saved' ? 'saved' : true;
+    if (ai === true) onlyFromThePage(fromPage);
+    return sentenceNotes(query.get('text'), { ai });
+  }],
+  // ?ai=saved: the same, for the story of a word
+  ['GET', '/api/story', ({ query, fromPage }) => {
+    const saved = query.get('ai') === 'saved';
+    if (!saved) onlyFromThePage(fromPage);
+    return story(query.get('text'), { saved });
+  }],
+  ['POST', '/api/draft', ({ body, fromPage }) => {
+    const ai = body.ai !== false;
+    if (ai) onlyFromThePage(fromPage);
+    return draft(body.spanish, { ai });
+  }],
 
   // What you think of what the AI wrote (lib/opinions.js). With ?text= it answers for that one text.
   ['GET', '/api/opinions', ({ query }) => (query.get('text')
@@ -135,8 +162,8 @@ const routes = [
   // "Write it again": `current` is the answer on screen; the new one replaces the saved one, and
   // comes with `undo`, the key that puts the replaced one back. `again`: another try at the same rewrite.
   ['POST', '/api/answers/undo', ({ body }) => ({ ok: undoRewrite(String(body.key ?? '')) })],
-  ['POST', '/api/story/rewrite', ({ body }) => story(body.text, { rewrite: String(body.current ?? ''), again: body.again === true })],
-  ['POST', '/api/grammar/rewrite', ({ body }) => sentenceNotes(body.text, { rewrite: String(body.current ?? ''), again: body.again === true })],
+  ['POST', '/api/story/rewrite', fromPageOnly(({ body }) => story(body.text, { rewrite: String(body.current ?? ''), again: body.again === true }))],
+  ['POST', '/api/grammar/rewrite', fromPageOnly(({ body }) => sentenceNotes(body.text, { rewrite: String(body.current ?? ''), again: body.again === true }))],
 
   // ?free=1 keeps practising when nothing is due
   ['GET', '/api/practice/next', ({ query }) => nextDrill({ free: query.get('free') === '1' })],
@@ -151,10 +178,10 @@ const routes = [
   ['GET', '/api/speech', ({ query }) => speech(query.get('text'), { slow: Boolean(query.get('slow')) })],
 
   ['GET', '/api/suggestions', () => ({ connected: storedSuggestions(), offline: offlineSuggestions() })],
-  ['POST', '/api/suggestions/generate', async ({ body }) => aiSuggestions({
+  ['POST', '/api/suggestions/generate', fromPageOnly(({ body }) => aiSuggestions({
     focusNoteId: body.noteId ? id(body.noteId) : null,
     tagId: body.tagId ? id(body.tagId) : null,
-  })],
+  }))],
   // without an API key: a prompt to copy into any chatbot, and its answer pasted back
   ['GET', '/api/suggestions/prompt', ({ query }) => ({ prompt: suggestionPrompt({ tagId: query.get('tag') ? id(query.get('tag')) : null }) })],
   ['GET', '/api/suggestions/instructions', () => ({ standard: SUGGEST_INSTRUCTIONS })],
@@ -226,7 +253,8 @@ function checkOrigin(req) {
 
 async function handle(req, res) {
   const send = (status, body, type = 'application/json; charset=utf-8') => {
-    res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store' });
+    // nosniff: the browser must treat each answer as the type stated here, never guess another from its contents
+    res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
     res.end(type.startsWith('application/json') ? JSON.stringify(body) : body);
   };
   try {
@@ -240,7 +268,8 @@ async function handle(req, res) {
         const m = r.method === req.method && r.regex.exec(pathname);
         if (!m) continue;
         const body = req.method === 'GET' ? {} : await readBody(req);
-        const result = await r.handler({ params: m.groups || {}, query: url.searchParams, body });
+        const fromPage = req.headers['x-spanishmaxxing'] === 'page';
+        const result = await r.handler({ params: m.groups || {}, query: url.searchParams, body, fromPage });
         return Buffer.isBuffer(result) ? send(200, result, 'audio/wav') : send(200, result);
       }
       throw httpError(404, 'not found');
@@ -254,8 +283,12 @@ async function handle(req, res) {
     return send(200, data, MIME[path.extname(file)] || 'application/octet-stream');
   } catch (e) {
     // An error with a status is an expected refusal; one without is a bug, so print it for debugging.
+    // (A browser that gives up half-way through sending is not a bug either: nobody is left to answer.)
+    if (e.code === 'ECONNRESET' || e.message === 'aborted') { res.destroy(); return; }
     if (!e.status) console.error(e);
-    send(e.status || 500, { error: e.status ? e.message : 'Something went wrong on the server.', noteId: e.noteId });
+    try {
+      send(e.status || 500, { error: e.status ? e.message : 'Something went wrong on the server.', noteId: e.noteId });
+    } catch (failure) { console.error(failure); res.destroy(); } // e.g. the answer was already half sent: never let that stop the server
   }
 }
 

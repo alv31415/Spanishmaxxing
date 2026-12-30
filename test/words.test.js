@@ -64,6 +64,9 @@ test('a story is only told from a recorded origin, and always comes with its sou
   assert.match(told.origin.url, /^https:\/\/en\.wiktionary\.org\/wiki\/mi%C3%A9rcoles#Spanish$/);
   const offline = await story('miércoles', { ask: async () => ({ ok: false, reason: 'offline' }) });
   assert.deepEqual([offline.story, offline.source], ['', 'wiktionary']);
+  // only looking whether one is saved: no story, and nothing to complain about
+  const looked = await story('miércoles', { saved: true, ask: async (facts, how) => { assert.equal(how.savedOnly, true); return { ok: false, unasked: true, reason: '' }; } });
+  assert.deepEqual([looked.source, 'aiError' in looked], ['wiktionary', false]);
   const none = await story('xyzzy', { ask: () => { throw new Error('the AI must not be asked to invent one'); } });
   assert.deepEqual(none, { story: '', source: 'none', origin: null });
   assert.equal(storyFacts('xyzzy'), null);

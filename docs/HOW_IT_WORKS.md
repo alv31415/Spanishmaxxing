@@ -129,7 +129,7 @@ sqlite> .quit
 | `suggestions` | A suggestion from an AI, or a dismissed word | `spanish`, `reason`, `status`, `tag` |
 | `mixups` | A word you gave in place of another | `note_id`, `word`, `count` |
 | `drills` | One grammar pattern you have practised | `key`, `state`, `due`, `stability` |
-| `ai_cache` | A stored answer from an AI | `key`, `response` |
+| `ai_cache` | A stored answer from an AI | `key`, `response`, `model` |
 | `opinions` | What you thought of something the AI wrote | `kind`, `verdict`, `reason`, `text`, `context` |
 | `settings` | One setting | `key`, `value` |
 
@@ -235,7 +235,7 @@ Two traps are handled on purpose, because the app should not teach anything fals
 - **Languages named for comparison.** "Compare Portuguese *mão*" does not mean the word is Portuguese. A word after "compare" or "cognate with" is not counted as an ancestor, until that sentence or bracket ends.
 - **Topics posing as families.** Wiktionary's "related" lists mix *cansar, cansancio* with *noche, tarde*. Only words that visibly share a stem are kept (`kin()`).
 
-With an AI set up, `tellStory()` retells the entry in a few sentences. It is given the recorded etymologies and told to add no history of its own. The panel keeps the source under the story, so it can be checked. A word with no recorded origin gets no story.
+With an AI set up, `tellStory()` retells the entry in a few sentences. It is given the recorded etymologies and told to add no history of its own. The panel keeps the source under the story, so it can be checked. A word with no recorded origin gets no story. The panel asks for one when you press its button, or by itself if you chose that in Settings (see [The AI](#8-the-ai-libaijs-and-libpromptsjs)).
 
 ### Lookalikes (`public/shared/similar.js`, `lib/similar.js`)
 
@@ -278,7 +278,7 @@ The breakdown explains one word at a time, which cannot say why it is *me gusta*
 - **Offline**, `PATTERNS` holds about 35 common patterns, each with a test that looks at the words and their forms (*cuando* followed closely by a present subjunctive). When unsure a test says no, and at most three patterns are shown.
 - **With an AI**, it returns one line per word on its job in this sentence, usually one pattern (two at most), and two new sentences built on the same pattern to try ("Say it yourself"). Each of those can be added as a card with one click, and each of its words opens the side panel, where that word alone can be added. Its instructions (`explainSentence()` in `lib/prompts.js`) ask for everyday words, for a fixed expression to be called one, with a picture that leads from its words to its meaning, and for "usually" rather than "never" where speakers differ. The patterns come before the words in the answer on purpose: labels written before the explanation were sometimes wrong.
 
-The page asks twice (`ui/grammar.js`): first with `?ai=0` for the offline notes, shown at once, then for the AI's, which is saved so that each sentence is paid for once. When the roles arrive, `applyRoles()` puts them into the tree in place of the dictionary meanings, but only if they match its words one for one.
+The page (`ui/grammar.js`) first asks with `?ai=saved`. The server answers with the AI's explanation if this sentence was explained before, which costs nothing because it is in `ai_cache`, and with the offline notes otherwise. The AI itself is asked with `?ai=1`, when you press the button or at once if you chose that in Settings. When the roles arrive, `applyRoles()` puts them into the tree in place of the dictionary meanings, but only if they match its words one for one.
 
 ### Statistics (`lib/stats.js`)
 
@@ -296,13 +296,19 @@ Without an API key, `suggestionPrompt()` gives the same request as a text for an
 
 ## 8. The AI (`lib/ai.js` and `lib/prompts.js`)
 
-`lib/prompts.js` holds what is asked, behind three functions: `draftCard`, `suggestWords`, `tellStory`. `lib/ai.js` sends it to the provider chosen in Settings, through the Vercel AI SDK, which translates one kind of request into what Claude, OpenAI or Gemini expects. Requests go straight to the provider, not through Vercel.
+`lib/prompts.js` holds what is asked, behind four functions: `draftCard`, `explainSentence`, `suggestWords`, `tellStory`. `lib/ai.js` sends it to the provider chosen in Settings, through the Vercel AI SDK, which translates one kind of request into what Claude, OpenAI or Gemini expects. Requests go straight to the provider, not through Vercel.
 
 Design rules:
 
 - **Optional.** Every function returns `{ ok: true, data }` or `{ ok: false, reason }` and never throws for expected problems (no key, no credits, offline). Callers fall back to the dictionary.
 - **Structured output.** Each request includes a JSON schema, so the reply is data with the expected fields, not free text. `checkShape()` checks it again, because providers differ in how strictly they follow a schema.
-- **Cached.** Answers are stored in `ai_cache`, keyed by a hash of the question and the model. Asking for the same phrase twice costs nothing. Suggestions are not cached, because asking again should produce new ideas.
+- **Cached.** Answers are stored in `ai_cache`, so asking about the same phrase twice costs nothing. An answer is filed under a hash (a fixed-length fingerprint) of two things only: the kind of question and its subject, such as the sentence or the word. The model, the wording of the instructions and the meaning on your card are deliberately left out, so an answer you paid for is still found after you change model or edit the card; "Write it again" is how you replace one. Which model wrote an answer is still recorded, in the column `model` beside it; it is just not part of the label. Three rules keep the cache honest (`askJson()` in `lib/ai.js`):
+  - Only a usable answer is saved. Each prompt says what usable means (`usable` in `lib/prompts.js`: a translation that is not empty, an explanation with a pattern or with a role for every word). Saving first and judging afterwards would hand the same bad answer back on every retry.
+  - A saved answer is checked again when read. If the fields asked for have changed since, it counts as not saved.
+  - Suggestions are neither read from the cache nor written to it, because asking again should produce new ones.
+
+  If the same answer is asked for twice at the same moment, the second request waits for the first instead of being sent as well.
+- **Asked when you say so.** A word's story and a sentence's explanation are not requested just because you opened something. The page first looks for a saved one (`?ai=saved`, which never sends a request) and otherwise shows a button. The setting `autoExplain` ("Ask the AI as soon as I open a word or a sentence", off by default) makes it ask at once instead.
 - **The keys stay on the server.** Settings sends a pasted key to the server once (`PUT /api/key`); the server writes it to `.env`, which git ignores and only your user account can read, and uses it at once. Each provider has its own line there, so several keys can be kept. A key is never sent back: the page only learns its last four characters. The sandbox refuses to change keys, because it shares the real `.env`.
 - **It can be switched off for one run.** Starting the app with `SPANISH_NO_AI=1` makes it behave as if there were no key, whatever `.env` holds. The tests always run this way, and the sandbox can (`--no-ai`), so trying things out cannot spend credits. Answers already stored in `ai_cache` are still shown.
 
@@ -311,9 +317,9 @@ The provider (`provider`) and the model for each one (`models`) are settings in 
 **Your opinions (`lib/opinions.js`).** Three things the AI writes are a matter of taste: suggestions, the story of where a word comes from, and the sentence explanation. Under each, the page shows two thumbs (`public/ui/opinion.js`). A thumb and its reason are stored in the `opinions` table. A drafted translation is left out on purpose: it is right or wrong, and a wrong one is fixed by editing the card.
 
 - **How the AI hears of them.** `opinionSection(kind)` writes the 8 most recent liked and the 8 most recent disliked of that kind as a short paragraph, each with your reason. It is added to the next request of that kind. The list is short because every line is sent, and paid for, on every request.
-- **Saved answers are not disturbed.** An answer in `ai_cache` is filed under a hash of the question. If the opinions were part of the question, every new opinion would change the hash, and the app would ask again about every word and sentence it already had an answer for. So `askJson()` takes them separately, as `extra`: they are sent with the request but are not part of the hash.
+- **Saved answers are not disturbed.** An answer in `ai_cache` is filed under a hash of the kind of question and its subject. If the opinions were part of that, every new opinion would change the hash, and the app would ask again about every word and sentence it already had an answer for. So `askJson()` takes them separately, as `extra`: they are sent with the request but are not part of the hash.
 - **"Write it again."** After a thumb down on a story or an explanation, the page can ask for another one (`POST /api/story/rewrite`, `POST /api/grammar/rewrite`). The request then also carries the answer you have now and what you said of it (`opinionsFor()`), and `askJson()` is called with `fresh: true`: it skips the saved answer and stores the new one in its place. This is the only way an opinion changes something already saved. A rewritten story is still a retelling of the Wiktionary entry, which stays linked beside it.
-- **Going back.** A rewrite can be worse than what it replaced. So `askJson()` keeps the answer it replaced aside, in memory, and returns `undo`, the key it is saved under. The page shows the new version with "Keep this", "Another" and "Go back to the previous one" (`opinionBar`'s `undo`). Going back calls `POST /api/answers/undo` (`undoRewrite()` in `lib/ai.js`), which saves the old answer again, and the page then asks for the answer as usual. "Another" sends `again: true` (`fresh: 'again'`), so that what is kept aside stays the answer from before the first try. Nothing is kept aside after the app stops: it is a way to undo, not a history.
+- **Going back.** A rewrite can be worse than what it replaced. So `askJson()` keeps the answer it replaced aside, in memory, and returns `undo`, the key it is saved under. The page shows the new version with "Keep this", "Another" and "Go back to the previous one" (`opinionBar`'s `undo`). Going back calls `POST /api/answers/undo` (`undoRewrite()` in `lib/ai.js`), which saves the old answer again, and the page then reads that saved answer. "Another" sends `again: true` (`fresh: 'again'`), so that what is kept aside stays the answer from before the first try. Nothing is kept aside after the app stops: it is a way to undo, not a history.
 - **What is sent can be read.** `GET /api/opinions` also returns `told` (`opinionsTold()`): the paragraph of each kind exactly as it is sent. Settings shows it under the list of opinions.
 - **Suggestions.** A thumb down also dismisses the suggestion. The opinions are part of the text made by "Copy prompt" too, so a chatbot without an API key gets them as well.
 
@@ -327,12 +333,14 @@ Most routes are one line that calls a function in `lib/`. That is deliberate: a 
 
 Below the list, `handle()` is the plumbing every request goes through: work out the path, check the request comes from the app's own page, find the matching route, read the body as JSON, call the route's function, and send back what it returns as JSON. The one exception is `/api/speech`, which returns a sound: `lib/speech.js` has the Mac's `say` command read the text, because browsers do not all offer the same voices. That takes about a second, so Review and Practice ask for it (`prepare()` in `public/ui/speak.js`) as soon as a card appears.
 
+**Who may ask.** `checkOrigin()` refuses any request that another website made, or that was addressed to this computer under a foreign name. That leaves one gap: a plain link. A link to `http://localhost:4757/api/story?text=…` clicked in a mail arrives looking like an address you typed yourself, and that address can ask the AI, which costs credits. So every address that can spend credits also wants the header `x-spanishmaxxing: page` (`onlyFromThePage()`). The app's pages add it to every request (`public/ui/api.js`); a link cannot add a header, and a page of another website may not.
+
 **How errors travel.** Code anywhere in `lib/` refuses a request by throwing `httpError(status, message)` from `lib/errors.js`, for example `httpError(409, 'That card already exists.')`. `handle()` catches it and sends that status and message to the page. The status says whose fault it is:
 
 | Status | Meaning | Example |
 |---|---|---|
 | 400 | The request itself is wrong | a setting outside its allowed range, invalid JSON |
-| 403 | Not allowed | a request from another website |
+| 403 | Not allowed | a request from another website; a link to an address that asks the AI |
 | 404 | No such thing | a card that was deleted |
 | 409 | It clashes with what is stored | a duplicate card; a card that was already answered |
 | 500 | A bug in the app | anything thrown without a status |

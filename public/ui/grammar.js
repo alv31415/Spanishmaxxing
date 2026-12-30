@@ -2,14 +2,15 @@
 // (lib/grammar.js). Shown under a breakdown, for anything longer than one word.
 import { h, fill } from './dom.js';
 import { api } from './api.js';
-import { es, session, toast, deckChanged } from './common.js';
+import { es, session, toast, deckChanged, askAi } from './common.js';
 import { openPanel } from './panel.js';
 import { WORD } from '../shared/spanish.js';
 import { opinionBar, undoRewrite } from './opinion.js';
 
 /**
- * Returns a box that fills itself in. It shows the offline notes at once, then swaps in the AI's
- * fuller answer when that arrives (saved on the server, so each sentence is asked about once).
+ * Returns a box that fills itself in. An explanation the AI wrote before is saved on the server and
+ * shown straight away, for free. Otherwise the offline notes are shown, and the setting "autoExplain"
+ * decides: on, the AI is asked at once and its answer takes their place; off, a button asks.
  * Under the AI's answer you can say whether it helped, and have it written again.
  * The box stays empty, and takes no room, for a single word or when there is nothing to say.
  *   onWords(words)  called when the AI's per-word roles arrive, so the caller can put them in the tree
@@ -55,20 +56,32 @@ export function grammarBox(text, { onWords = () => {} } = {}) {
   const rewrite = async (notes, another) => {
     const next = await api('POST', '/grammar/rewrite', { text, current: asText(notes), again: another });
     if (next.source !== 'ai') { toast(next.aiError || 'The AI could not write another one.'); return; }
-    draw(next, false);
-    if (next.words.length) onWords(next.words);
+    show(next);
   };
   // After a rewrite: puts back the explanation it replaced, which is then the saved one again.
   const goBack = async (notes) => {
     await undoRewrite(notes.undo);
-    const saved = await api('GET', path + '&ai=1'); // answered from what is saved: nothing is sent
-    draw(saved, false);
-    if (saved.words.length) onWords(saved.words);
+    const saved = await api('GET', path + '&ai=saved');
+    show(saved);
   };
 
-  const draw = (notes, waiting) => {
+  // The button for the fuller explanation: asks the AI, then shows its answer in place of the notes.
+  const askFuller = (e) => askAi(e.target, async () => {
+    const full = await api('GET', path + '&ai=1');
+    if (full.source === 'ai') show(full); else toast(full.aiError || 'The AI could not explain it.');
+  }).catch((err) => toast(err.message));
+
+  /** Draws the notes, and hands the AI's per-word roles to the page around the box. */
+  const show = (notes) => {
+    draw(notes);
+    if (notes.words.length) onWords(notes.words);
+  };
+
+  /** `waiting`: the AI is being asked at this moment. */
+  const draw = (notes, waiting = false) => {
     if (notes.source === 'none') return;
-    if (!notes.patterns.length && !notes.words.length && !notes.reuse?.length && !waiting) { box.hidden = true; return; }
+    const canAsk = notes.source === 'dictionary' && session.ai && !waiting; // not explained by the AI yet, and it could be
+    if (!notes.patterns.length && !notes.words.length && !notes.reuse?.length && !waiting && !canAsk) { box.hidden = true; return; }
     box.hidden = false;
     fill(box,
       h('h2', {}, 'How this sentence works'),
@@ -85,8 +98,12 @@ export function grammarBox(text, { onWords = () => {} } = {}) {
         h('div', { class: 'roles' }, notes.words.map((w) => [h('span', {}, es(w.text)), h('span', { class: 'muted' }, w.role)])),
       ] : null,
       waiting ? h('p', { class: 'muted small' }, `Asking ${session.aiName} for a fuller explanation…`) : null,
-      notes.source === 'dictionary' && !waiting ? h('p', { class: 'muted small' },
-        'These are general notes on patterns found in it. With an AI set up in Settings, the explanation is about this sentence.') : null,
+      notes.source === 'dictionary' && notes.patterns.length && !waiting ? h('p', { class: 'muted small' },
+        'These are general notes on patterns found in it.',
+        session.ai ? null : ' With an AI set up in Settings, you can ask for an explanation of this very sentence.') : null,
+      canAsk ? h('div', { class: 'row mt12' },
+        h('button', { type: 'button', class: 'btn', onclick: askFuller, title: 'What each word is doing in this sentence, in plain words' },
+          `Ask ${session.aiName} to explain this sentence`)) : null,
       notes.source === 'ai' ? opinionBar({
         kind: 'sentence', text: asText(notes), context: text, question: 'Did this explanation help?', rewrite: (another) => rewrite(notes, another),
         undo: notes.undo ? () => goBack(notes) : null,
@@ -94,14 +111,14 @@ export function grammarBox(text, { onWords = () => {} } = {}) {
   };
 
   (async () => {
-    const offline = await api('GET', path + '&ai=0');
-    if (offline.source === 'none') return;
-    draw(offline, session.ai);
-    if (!session.ai) return;
-    const full = await api('GET', path + '&ai=1').catch(() => offline); // the AI unreachable: keep the offline notes
-    draw(full, false);
-    if (full.words.length) onWords(full.words);
-  })().catch(() => { box.hidden = true; });
+    const notes = await api('GET', path + '&ai=saved'); // the AI's answer if it was asked before, else the offline notes
+    if (notes.source === 'none') return;
+    if (notes.source === 'ai' || !session.ai || !session.settings.autoExplain) { show(notes); return; }
+    draw(notes, true);
+    // the AI unreachable or its answer unusable: the offline notes stay, now with the button to try again
+    const full = await api('GET', path + '&ai=1').catch(() => notes);
+    show(full);
+  })().catch((e) => { console.error(e); box.hidden = true; });
 
   return box;
 }

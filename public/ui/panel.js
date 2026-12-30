@@ -3,7 +3,7 @@
 // also happen here, so that the page behind (a review in progress, say) is left as it is.
 import { $, h, add, fill } from './dom.js';
 import { api, apiOrNull } from './api.js';
-import { session, es, stressNote, toast } from './common.js';
+import { session, es, stressNote, toast, askAi } from './common.js';
 import { cardEditor, memoryTable } from './card-editor.js';
 import { cardForm } from './card-form.js';
 import { compareBox } from './compare.js';
@@ -30,32 +30,49 @@ const panelHeader = (label) => h('div', { class: 'row spread' },
   h('button', { class: 'btn quiet', onclick: closePanel }, 'Close'));
 
 /**
- * Where the word comes from. Wiktionary's own text is there at once; with an AI set up, a short
- * retelling of it appears above a moment later (cached on the server, so each word is told once).
+ * Where the word comes from. Wiktionary's own text is there at once. An AI can retell it as a short
+ * story, which is saved on the server, so each word is told once and shown for free from then on.
+ * For a word not told yet, the setting "autoExplain" decides:
+ *   on   the AI is asked as soon as the panel opens (one small paid request per new word)
+ *   off  a button asks, so that nothing is spent just by looking around
  * The source stays visible and linked, so the story can always be checked against it.
  * Under the AI's story you can say whether it helped, and have it told again.
  */
 function originBox(origin) {
+  const label = () => h('div', { class: 'why-label' }, 'Where it comes from');
   const source = (text) => h('p', { class: 'why-text' }, text, ' ',
     h('a', { class: 'muted small', href: origin.url, target: '_blank', rel: 'noopener' }, 'Wiktionary ↗'));
-  const box = h('div', { class: 'why' }, h('div', { class: 'why-label' }, 'Where it comes from'), source(origin.text));
-  if (session.ai) {
-    const show = (r) => fill(box, h('div', { class: 'why-label' }, 'Where it comes from'),
-      h('p', { class: 'why-text' }, r.story),
-      h('details', {}, h('summary', { class: 'muted small' }, `Retold by ${session.aiName} from this entry`), source(r.origin.text)),
-      opinionBar({
-        kind: 'story', text: r.story, context: origin.word, question: 'Does this story help?',
-        rewrite: async (another) => {
-          const next = await api('POST', '/story/rewrite', { text: origin.word, current: r.story, again: another });
-          if (next.source === 'ai') show(next); else toast(next.aiError || 'The AI could not tell it another way.');
-        },
-        // a rewrite just made: the one it replaced can be put back, and is then what is asked for again
-        undo: r.undo ? async () => { await undoRewrite(r.undo); show(await api('GET', '/story?text=' + encodeURIComponent(origin.word))); } : null,
-      }));
-    api('GET', '/story?text=' + encodeURIComponent(origin.word)).then((r) => {
-      if (r.source === 'ai') show(r); // otherwise the recorded text is already showing
-    }).catch(() => {}); // the recorded text is still there
-  }
+  const box = h('div', { class: 'why' }, label(), source(origin.text));
+  const path = '/story?text=' + encodeURIComponent(origin.word);
+
+  const show = (r) => fill(box, label(),
+    h('p', { class: 'why-text' }, r.story),
+    // "an AI", not its name: a saved story may be by another one than the AI chosen today
+    h('details', {}, h('summary', { class: 'muted small' }, 'Retold by an AI from this entry'), source(r.origin.text)),
+    opinionBar({
+      kind: 'story', text: r.story, context: origin.word, question: 'Does this story help?',
+      rewrite: async (another) => {
+        const next = await api('POST', '/story/rewrite', { text: origin.word, current: r.story, again: another });
+        if (next.source === 'ai') show(next); else toast(next.aiError || 'The AI could not tell it another way.');
+      },
+      // a rewrite just made: the one it replaced can be put back, and is then the saved one again
+      undo: r.undo ? async () => { await undoRewrite(r.undo); show(await api('GET', path + '&ai=saved')); } : null,
+    }));
+
+  const askButton = () => h('button', {
+    type: 'button', class: 'btn small mt6', title: 'One small request to the AI; the story is then kept',
+    onclick: (e) => askAi(e.target, async () => {
+      const r = await api('GET', path);
+      if (r.source === 'ai') show(r); else toast(r.aiError || 'The AI could not tell this one.');
+    }).catch((err) => toast(err.message)),
+  }, `Ask ${session.aiName} to tell it as a story`);
+
+  // A story told before is shown whatever the setting. With no story, also when asking at once
+  // failed, the recorded text stays and the button offers to ask (and says what is wrong if it cannot).
+  const atOnce = session.ai && session.settings.autoExplain;
+  api('GET', path + (atOnce ? '' : '&ai=saved')).catch(() => ({})).then((r) => {
+    if (r.source === 'ai') show(r); else if (session.ai) box.append(askButton());
+  });
   return box;
 }
 

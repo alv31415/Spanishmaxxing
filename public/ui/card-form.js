@@ -3,7 +3,7 @@
 // here appears in both.
 import { h, fill } from './dom.js';
 import { api } from './api.js';
-import { session, toast, formValues, saveOnEnter, escapeTo, deckChanged, withBusy } from './common.js';
+import { session, toast, formValues, saveOnEnter, escapeTo, deckChanged, askAi } from './common.js';
 import { tagEditor } from './tags.js';
 import { hasWord } from '../shared/spanish.js';
 import { compareBox } from './compare.js';
@@ -75,7 +75,7 @@ export async function cardForm({ text = '', onBreakdown = () => {}, onSaved = nu
   async function draft() {
     const spanish = fields.spanish.value.trim();
     if (!spanish) return;
-    await withBusy(draftButton, `Asking ${session.aiName}…`, async () => {
+    await askAi(draftButton, async () => {
       const r = await api('POST', '/draft', { spanish });
       fields.english.value = r.english + (r.literal ? ` (lit. ${r.literal})` : '');
       if (r.note && !fields.notes.value) fields.notes.value = r.note;

@@ -147,6 +147,9 @@ export async function withBusy(button, label, work) {
   }
 }
 
+/** withBusy for a request to the AI: the button says "Asking Claude…" (or whichever AI is set up) meanwhile. */
+export const askAi = (button, work) => withBusy(button, `Asking ${session.aiName}…`, work);
+
 /** Escape pressed anywhere inside `el` runs `cancel`, and goes no further (it would otherwise close the whole side panel). */
 export function escapeTo(el, cancel) {
   el.addEventListener('keydown', (e) => {

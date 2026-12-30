@@ -7,7 +7,7 @@ import './helpers.js'; // first: it points the app at a throwaway data folder
 test('settings reject values that would break scheduling', async () => {
   const { setSettings, getSettings, openDb } = await import('../lib/db.js');
   const before = getSettings();
-  for (const bad of [{ retention: 0 }, { retention: 1 }, { newPerDay: -5 }, { newPerDay: 2.5 }, { directions: 'banana' }, { stressColors: 'yes' }, { latinAmerica: 'yes' }, { drills: [] }, { drills: ['present', 'nope'] }, { provider: 'x' }, { breakdownDepth: 'deep' }]) {
+  for (const bad of [{ retention: 0 }, { retention: 1 }, { newPerDay: -5 }, { newPerDay: 2.5 }, { directions: 'banana' }, { stressColors: 'yes' }, { latinAmerica: 'yes' }, { autoExplain: 1 }, { drills: [] }, { drills: ['present', 'nope'] }, { provider: 'x' }, { breakdownDepth: 'deep' }]) {
     assert.throws(() => setSettings(bad), (e) => e.status === 400, JSON.stringify(bad));
   }
   assert.throws(() => setSettings({ newPerDay: 20, retention: 0 }), (e) => e.status === 400);
@@ -28,11 +28,14 @@ test('upgrade steps run once, in order, and a new database needs none', async ()
   // an old file: the real steps, and one of our own that cannot run twice
   const old = new DatabaseSync(':memory:');
   old.exec("CREATE TABLE t (x); CREATE TABLE suggestions (source TEXT); INSERT INTO suggestions VALUES('claude'), ('offline')");
+  old.exec("CREATE TABLE ai_cache (key TEXT PRIMARY KEY, response TEXT NOT NULL, created_at INTEGER NOT NULL); INSERT INTO ai_cache VALUES('k', '{}', 5)");
   MIGRATIONS.push((db) => db.exec('ALTER TABLE t ADD COLUMN y'));
   try {
     assert.equal(migrate(old), MIGRATIONS.length);
     assert.equal(migrate(old), MIGRATIONS.length); // running again would fail on the duplicate column
     assert.deepEqual(old.prepare('SELECT source FROM suggestions').all().map((r) => r.source), ['ai', 'offline']);
+    // step 2: a saved AI answer stays, with an empty place for the model that wrote it
+    assert.deepEqual({ ...old.prepare('SELECT * FROM ai_cache').get() }, { key: 'k', response: '{}', created_at: 5, model: '' });
   } finally { MIGRATIONS.pop(); }
 });
 

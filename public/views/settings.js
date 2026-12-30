@@ -139,6 +139,10 @@ export async function settingsView(ctx) {
       h('td', {}, STRESS_NAMES[kind]), h('td', { class: 'muted' }, STRESS_KINDS[kind])))),
     h('h2', {}, 'AI (optional)'),
     aiBox,
+    h('div', { class: 'spacer' }),
+    checkbox('autoExplain', 'Ask the AI as soon as I open a word or a sentence'),
+    h('p', { class: 'muted small mt6' }, 'It tells where a word comes from, and explains how a sentence works. Ticked, each new word or sentence you open is one small paid request. '
+      + 'Not ticked, a button asks when you want it. Either way an answer is saved, and free to see again.'),
     h('h2', {}, 'What you told the AI'),
     opinionsBox);
 }
