@@ -1,0 +1,145 @@
+// The Texts page: passages you are learning by heart, and the form that turns a pasted block of
+// Spanish into one card per line. What a text is, and what saving one creates, is explained at
+// the top of lib/texts.js.
+import { h, fill } from '../ui/dom.js';
+import { api } from '../ui/api.js';
+import { session, toast, es, plural, withBusy, dayLabel, askAi } from '../ui/common.js';
+import { oneSentencePerLine, linesOf } from '../shared/text-split.js';
+import { latestOnly } from '../shared/latest-only.js';
+
+export async function textsView(ctx) {
+  const texts = await api('GET', '/texts');
+
+  // ---------- the form ----------
+  const title = h('input', { type: 'text', autocomplete: 'off', placeholder: 'Title, for example “Caminante, no hay camino” or “At the bar”' });
+  const body = h('textarea', { rows: 8, class: 'passage', lang: 'es', placeholder: 'Paste the Spanish text here' });
+  const previewBox = h('div');
+  const lineCount = h('span', { class: 'muted small' });
+  let lines = null;                 // the previewed lines, once "Preview" was pressed
+  const beginPreview = latestOnly(); // a preview that arrives after the text was edited again is dropped
+
+  // Each line of the box becomes one card, so the box itself is where you adjust the split:
+  // press Enter to cut a line in two, Backspace to join two.
+  const onEdit = () => {
+    beginPreview();
+    lines = null;
+    fill(previewBox);
+    const n = linesOf(body.value).length;
+    lineCount.textContent = n ? `${plural(n, 'line')}: each becomes a card` : '';
+  };
+  const splitSentences = () => { body.value = oneSentencePerLine(body.value); onEdit(); };
+
+  /**
+   * The translations you typed in the preview on screen, one per line ('' where the box still holds
+   * what the app put there). They are sent with the next preview, so that pressing "Preview" or
+   * "Translate with AI" again never throws your wording away (see previewText in lib/texts.js).
+   */
+  const typedSoFar = () => (lines || []).map((line) => {
+    if (line.noteId) return '';
+    const now = line.input.value.trim();
+    const untouched = now === line.english;
+    return !untouched || line.yours === line.english ? now : ''; // a box you left alone still counts if what is in it is yours
+  });
+
+  // What was on screen right after the AI last answered: the title and every box. While it is
+  // still exactly that, asking the AI again would be the same question about the same lines, and
+  // a second, paid request (a line the AI corrected no longer counts as typed by you, so the
+  // request would not even match the saved answer). So nothing is sent until something is edited.
+  let answered = null;
+  const onScreen = () => JSON.stringify([title.value, (lines || []).map((line) => (line.noteId ? '' : line.input.value))]);
+
+  async function preview(ai) {
+    if (ai && lines && answered === onScreen()) {
+      toast(`Nothing has changed since ${session.aiName} answered. Edit a translation to ask again.`);
+      return;
+    }
+    const stillLatest = beginPreview();
+    const r = await api('POST', '/texts/preview', { title: title.value, text: body.value, ai, typed: typedSoFar() });
+    if (!stillLatest()) return;
+    if (r.aiError) toast(r.aiError + (r.lines.some((l) => l.yours) ? ' Your translations are kept; the rest is the dictionary’s version.' : ' Showing the dictionary’s version.'));
+    lines = r.lines.map((line) => ({ ...line, input: h('input', { type: 'text', value: line.english, placeholder: 'English' }) }));
+    const kept = lines.filter((l) => l.verdict === 'kept').length, changed = lines.filter((l) => l.verdict === 'changed').length;
+    if (kept || changed) toast(`${session.aiName} kept ${kept} of your ${plural(kept + changed, 'translation')} and changed ${changed}${changed ? ': see the notes under those lines' : ''}.`);
+    answered = ai && !r.aiError ? onScreen() : null;
+    drawPreview(r.missing);
+  }
+
+  /** Under a line you translated yourself, after the AI saw it: what the AI did with your wording, and a way back to it. */
+  function verdictNote(line) {
+    if (line.verdict === 'kept') return h('div', { class: 'muted small line-note' }, `✓ ${session.aiName} read your translation and left it as it is.`);
+    if (line.verdict !== 'changed') return null;
+    const note = h('div', { class: 'muted small line-note' },
+      h('b', {}, `${session.aiName} changed your translation`), line.why ? `: ${line.why}` : '.',
+      h('br'), `You wrote: “${line.yours}” `,
+      h('button', { type: 'button', class: 'btn quiet small', onclick: () => { line.input.value = line.yours; fill(note, 'Back to your own wording.'); } }, 'Use mine'));
+    return note;
+  }
+
+  function drawPreview(missing) {
+    const guessed = lines.filter((l) => l.guessed).length;
+    const row = (line, i) => h('div', { class: 'line' },
+      h('span', { class: 'n' }, i + 1),
+      h('div', {},
+        es(line.spanish),
+        line.noteId ? h('div', { class: 'muted small' }, line.english, ' ', h('span', { class: 'chip' }, 'already a card')) : [line.input, verdictNote(line)]));
+    fill(previewBox,
+      h('h2', {}, 'Preview'),
+      guessed ? h('p', { class: 'muted small' },
+        `${plural(guessed, 'translation')} below ${guessed === 1 ? 'is' : 'are'} word-by-word from the dictionary. `,
+        session.ai ? `Ask ${session.aiName} for proper ones, or type your own.` : 'Type your own where it reads badly; you can also fix them later on each card.') : null,
+      lines.map(row),
+      missing.length ? h('p', { class: 'muted small mt16' },
+        `${plural(missing.length, 'word')} in this text ${missing.length === 1 ? 'is' : 'are'} not in your cards yet. You can add them from the text’s page after saving.`) : null,
+      session.ai ? h('p', { class: 'muted small mt16' },
+        `Translations you typed are sent to ${session.aiName} with the text. It keeps the ones that are right, corrects the ones that are not, and every line it changed says so, with your wording one click away.`) : null,
+      h('div', { class: 'row mt16' },
+        h('button', { class: 'btn primary', onclick: save }, 'Save text and make cards'),
+        session.ai ? h('button', { class: 'btn', onclick: (e) => askAi(e.target, () => preview(true)) }, `Translate with ${session.aiName}`) : null));
+  }
+
+  let saving = false;
+  async function save() {
+    if (saving || !lines) return;
+    saving = true;
+    try {
+      const r = await api('POST', '/texts', {
+        title: title.value,
+        // guessed: still the dictionary's word-by-word version, so the card is marked as one to check
+        lines: lines.map((l) => ({ spanish: l.spanish, english: l.noteId ? l.english : l.input.value, guessed: l.guessed && l.input.value.trim() === l.english })),
+      });
+      toast(`Saved: ${plural(r.created, 'new card')}`);
+      // `saving` stays on: the text is saved, and a second press must not save it again.
+      // You are taken to the new text, unless you went to another page while it was being saved.
+      if (ctx.isCurrent()) location.hash = '#/text/' + r.id;
+    } catch (e) {
+      toast(e.message); // e.g. "Give the text a title."
+      saving = false;
+    }
+  }
+
+  body.addEventListener('input', onEdit);
+
+  // ---------- the page ----------
+  const item = (t) => h('a', { class: 'item', href: '#/text/' + t.id },
+    h('div', { lang: 'es' }, t.title),
+    h('div', { class: 'mid' }, plural(t.lines, 'line')),
+    h('div', { class: 'row end' },
+      h('span', { class: 'chip', 'data-tip': 'Lines you can continue from the ones before' }, `${t.linked} / ${t.lines} linked`),
+      h('span', { class: 'chip' }, dayLabel(t.created_at))));
+
+  fill(ctx.page,
+    h('h1', {}, 'Texts'),
+    h('p', { class: 'muted' }, 'Learn a passage by heart: a poem, a song, a dialogue. Each line becomes a card, and “what comes next” cards link the lines together.'),
+    texts.length ? h('div', { class: 'list' }, texts.map(item)) : null,
+
+    h('h2', {}, 'New text'),
+    h('div', { class: 'cardform' },
+      h('label', {}, 'Title (also becomes the tag of its cards)'), title,
+      h('label', {}, 'Text: one card per line'), body,
+      h('div', { class: 'row spread mt12' },
+        h('div', { class: 'row' },
+          h('button', { class: 'btn', onclick: splitSentences, title: 'Start a new line after each sentence' }, 'One sentence per line'),
+          h('button', { class: 'btn primary', onclick: (e) => withBusy(e.target, 'Looking up…', () => preview(false)) }, 'Preview')),
+        lineCount)),
+    previewBox);
+}

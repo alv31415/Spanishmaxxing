@@ -18,6 +18,8 @@ import { cardsView } from './views/cards.js';
 import { noteView } from './views/note.js';
 import { addView } from './views/add.js';
 import { practiceView } from './views/practice.js';
+import { textsView } from './views/texts.js';
+import { textView } from './views/text.js';
 import { discoverView } from './views/discover.js';
 import { statsView } from './views/stats.js';
 import { settingsView } from './views/settings.js';
@@ -26,7 +28,7 @@ import { checkView } from './views/check.js';
 
 // address -> view. '#/note/12' uses the 'note' view with 12 as its argument.
 const VIEWS = {
-  review: reviewView, cards: cardsView, note: noteView, add: addView,
+  review: reviewView, cards: cardsView, note: noteView, add: addView, texts: textsView, text: textView,
   practice: practiceView, discover: discoverView, stats: statsView, settings: settingsView, help: helpView, check: checkView,
 };
 
@@ -135,7 +137,7 @@ async function route(redraw = false) {
     closePanel();
     hush(); // stop a sentence still being read out on the page being left (a redraw leaves nothing)
   }
-  const navName = { note: 'cards', check: 'discover' }[viewName] ?? viewName; // a card's page belongs to the Cards tab, the check of a word list to Discover
+  const navName = { note: 'cards', text: 'texts', check: 'discover' }[viewName] ?? viewName; // a card's page belongs to the Cards tab, one text to Texts, the check of a word list to Discover
   document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('active', a.getAttribute('href') === '#/' + navName));
 
   const page = h('main', { id: 'app' });

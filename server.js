@@ -4,7 +4,7 @@
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { openDb, getSettings, setSettings, ROOT } from './lib/db.js';
+import { openDb, getSettings, setSettings, backupFile, ROOT } from './lib/db.js';
 import { createNote, updateNote, deleteNote, getNote, listNotes } from './lib/notes.js';
 import { nextCard, answer, undo, counts, nextDue } from './lib/scheduler.js';
 import { breakdown, wordDetail } from './lib/breakdown.js';
@@ -26,6 +26,7 @@ import {
   listLists, fetchList, updateList, removeList, moreNow, feedLists, checkWords, judgeWord,
   checkLists, listUpdate, applyListUpdate, ignoreListUpdate, listChanges,
 } from './lib/wordlists.js';
+import { previewText, createText, listTexts, getText, deleteText } from './lib/texts.js';
 import { httpError } from './lib/errors.js';
 import { fileURLToPath } from 'node:url';
 import { readFileSync, realpathSync } from 'node:fs';
@@ -187,6 +188,23 @@ const routes = [
   ['PUT', '/api/tags/:id', ({ params, body }) => renameTag(id(params.id), body.name)],
   ['DELETE', '/api/tags/:id', done(({ params }) => deleteTag(id(params.id)))],
 
+  ['GET', '/api/texts', () => listTexts()],
+  ['POST', '/api/texts/preview', ({ body, fromPage }) => {
+    const ai = body.ai === true; // "Translate with AI"; without it the dictionary answers
+    if (ai) onlyFromThePage(fromPage);
+    return previewText({ title: body.title, text: body.text, ai, typed: body.typed });
+  }],
+  ['POST', '/api/texts', ({ body }) => createText(body)],
+  ['GET', '/api/texts/:id', ({ params }) => {
+    const text = getText(id(params.id));
+    if (!text) throw httpError(404, 'No such text.');
+    return text;
+  }],
+  // ?cards=1 also deletes the line cards this text created
+  ['DELETE', '/api/texts/:id', done(({ params, query }) => deleteText(id(params.id), { cards: query.get('cards') === '1' }))],
+
+  ['GET', '/api/backup', () => ({ download: `spanishmaxxing-backup-${new Date().toLocaleDateString('sv')}.db`, data: backupFile() })], // sv: Sweden writes dates as 2026-01-31
+
   ['GET', '/api/breakdown', ({ query }) => describe(query.get('text'))],
   ['GET', '/api/word/:word', ({ params }) => wordDetail(params.word)],
   // ?ai=saved gives the AI's explanation only if one is saved, else the offline notes: it never sends a
@@ -338,6 +356,11 @@ async function handle(req, res) {
         const body = req.method === 'GET' ? {} : await readBody(req);
         const fromPage = req.headers['x-spanishmaxxing'] === 'page';
         const result = await r.handler({ params: m.groups || {}, query: url.searchParams, body, fromPage });
+        if (result?.download) { // a file for the browser to save, not JSON for the page (the backup)
+          res.writeHead(200, { 'content-type': 'application/octet-stream', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
+            'content-length': result.data.length, 'content-disposition': `attachment; filename="${result.download}"` });
+          return res.end(result.data);
+        }
         return Buffer.isBuffer(result) ? send(200, result, 'audio/wav') : send(200, result);
       }
       throw httpError(404, 'not found');

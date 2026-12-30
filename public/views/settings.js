@@ -111,8 +111,8 @@ export async function settingsView(ctx) {
   // standard 90% recall, each new card a day ends up costing roughly nine reviews a day after a year.
   const load = h('p', { class: 'muted small mt6' });
   function drawLoad() {
-    const t = session.settings, perDay = t.newPerDay + (t.oneNewLimit ? 0 : t.listNewPerDay);
-    fill(load, t.oneNewLimit ? `One limit: up to ${plural(perDay, 'new card')} a day in all. ` : `If you use both, that is up to ${plural(perDay, 'new card')} a day. `,
+    const t = session.settings, perDay = t.newPerDay + (t.oneNewLimit ? 0 : t.listNewPerDay + t.textNewPerDay);
+    fill(load, t.oneNewLimit ? `One limit: up to ${plural(perDay, 'new card')} a day in all. ` : `If you use all three, that is up to ${plural(perDay, 'new card')} a day. `,
       `As a rough guide, after a year at ${perDay} a day expect around ${perDay * 9} reviews a day. Lower the numbers if the reviews pile up.`);
   }
   drawLoad();
@@ -129,9 +129,11 @@ export async function settingsView(ctx) {
     limitBox('newPerDay'),
     h('label', {}, 'New cards per day from word lists (the lists you fetch on the Discover page)'),
     limitBox('listNewPerDay'),
-    checkBox(s.oneNewLimit, (e) => save({ oneNewLimit: e.target.checked }).then(drawLoad), 'Use one limit for everything: word-list cards count inside “New cards per day”'),
-    h('p', { class: 'muted small mt6' }, 'Kept separate, a word list does not slow your own cards down, nor the other way round. With one limit, the oldest cards come first. '
-      + 'A word has two cards, Spanish → English and English → Spanish, and meets one of them a day, so 10 cards a day is about 5 new words a day. “More now” on a word list adds to the day’s limit.'),
+    h('label', {}, 'New cards per day from texts (the passages on the Texts page)'),
+    limitBox('textNewPerDay'),
+    checkBox(s.oneNewLimit, (e) => save({ oneNewLimit: e.target.checked }).then(drawLoad), 'Use one limit for everything: word-list and text cards count inside the first number'),
+    h('p', { class: 'muted small mt6' }, 'Kept separate, a word list or a long poem does not slow your own cards down, nor the other way round. With one limit, the oldest cards come first. '
+      + 'A word has two cards, Spanish → English and English → Spanish, and meets one of them a day, so 10 cards a day is about 5 new words a day. A line of a text has a third, “what comes next”, so 6 a day is about 2 new lines a day. “More now” on a word list adds to the day’s limit.'),
     load,
     h('label', {}, 'Directions to study'),
     h('select', { onchange: (e) => save({ directions: e.target.value }) }, options(DIRECTIONS, s.directions)),
@@ -171,5 +173,13 @@ export async function settingsView(ctx) {
     h('p', { class: 'muted small mt6' }, 'It tells where a word comes from, and explains how a sentence works. Ticked, each new word or sentence you open is one small paid request. '
       + 'Not ticked, a button asks when you want it. Either way an answer is saved, and free to see again.'),
     h('h2', {}, 'What you told the AI'),
-    opinionsBox);
+    opinionsBox,
+    h('h2', {}, 'Backup'),
+    h('p', { class: 'muted small' }, 'Saves a complete copy of your deck as one file in your Downloads folder: every card, its schedule, your review history, tags, texts, word lists and settings. '
+      + 'Keep it somewhere other than this computer. It does not contain your AI keys.'),
+    // an ordinary link: the browser saves what the server sends instead of showing it
+    h('a', { class: 'btn', href: '/api/backup', download: '' }, 'Download a backup'),
+    h('details', {}, h('summary', { class: 'muted small' }, 'How do I put a backup back?'),
+      h('p', { class: 'muted small' }, 'Stop the app. In the app’s folder, open the folder “data” and delete user.db, and also user.db-wal and user.db-shm if they are there '
+        + '(they belong to the old file). Put the backup there and rename it to user.db. Start the app again.')));
 }

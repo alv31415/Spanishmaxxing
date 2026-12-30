@@ -28,7 +28,7 @@ test('suggested grade, the done-screen note, and "latest wins"', async () => {
   assert.equal(waitingNote({ newTotal: 0, newHeld: 0, limitReached: true }), '');
   assert.match(waitingNote({ newTotal: 5, newHeld: 0, limitReached: true }), /^5 new cards waiting; today's limit/);
   const held = (newHeld, newHeldAlike) => waitingNote({ newTotal: 9, newHeld, newHeldAlike, limitReached: false });
-  assert.match(held(1, 0), /^1 new card held until tomorrow: you studied the other direction/);
+  assert.match(held(1, 0), /^1 new card held until tomorrow: you studied another card of the same phrase/);
   assert.doesNotMatch(held(1, 0), /look/, 'only the reason that applies');
   assert.match(held(2, 2), /^2 new cards held until tomorrow: they look or sound like/);
   assert.doesNotMatch(held(2, 2), /direction/);

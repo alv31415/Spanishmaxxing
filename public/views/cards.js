@@ -61,8 +61,8 @@ export async function cardsView(ctx) {
 
   /** Where a note is in its life: never studied, partly studied, due, or the time until it is due. */
   function status(note) {
-    if (note.max_state === 0) return 'new';        // neither direction studied
-    if (note.min_state === 0) return 'started';    // one direction studied
+    if (note.max_state === 0) return 'new';        // none of its cards studied
+    if (note.min_state === 0) return 'started';    // some of them studied
     return note.next_due <= Date.now() ? 'due' : fmtDue(note.next_due);
   }
 

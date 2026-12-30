@@ -133,3 +133,43 @@ test('answering over HTTP: a bad grade, an unknown card and a card already answe
   assert.deepEqual(await post('/practice/answer', { key: 'present:e-ie', rating: 3, reps: 0 }), { status: 200, ok: true });
   assert.deepEqual(await post('/practice/answer', { key: 'present:e-ie', rating: 3, reps: 0 }), { status: 409, error: 'That was already answered.' });
 }));
+
+test('texts over HTTP: preview, save, read, delete; only the app’s own page can have one translated by the AI', () => withServer(async ({ base }) => {
+  const send = (method, path, body, headers = {}) => fetch(base + '/api' + path, { method, headers: { 'content-type': 'application/json', ...headers }, body: body && JSON.stringify(body) });
+  const text = 'Verde que te quiero verde.\nVerde viento. Verdes ramas.';
+  const preview = await (await send('POST', '/texts/preview', { title: 'Romance', text })).json();
+  assert.equal(preview.lines.length, 2);
+  assert.equal((await send('POST', '/texts/preview', { title: 'Romance', text, ai: true })).status, 403);
+  const refused = await send('POST', '/texts/preview', { title: 'Romance', text, ai: true }, { 'x-spanishmaxxing': 'page' });
+  assert.equal(refused.status, 200);
+  assert.ok((await refused.json()).aiError); // no AI in the tests: it says so and still shows the dictionary's version
+  assert.equal((await send('POST', '/texts', { title: '', lines: preview.lines })).status, 400);
+  const { id } = await (await send('POST', '/texts', { title: 'Romance', lines: preview.lines })).json();
+  assert.equal((await (await send('GET', '/texts/' + id)).json()).lines[0].needs_check, 1); // still the dictionary's guess
+  assert.equal((await (await send('GET', '/texts')).json()).length, 1);
+  assert.equal((await send('DELETE', `/texts/${id}?cards=1`)).status, 200);
+  assert.equal((await send('GET', '/texts/' + id)).status, 404);
+  assert.equal((await (await send('GET', '/notes')).json()).length, 0);
+}));
+
+test('the backup is a complete database file, offered as a download', () => withServer(async ({ base }) => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { mkdtempSync, writeFileSync, readdirSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const path = await import('node:path');
+  const { createNote } = await import('../lib/notes.js');
+  createNote({ spanish: 'la copia', english: 'copy' }); // just written: still only in the side file (WAL)
+  const res = await fetch(`${base}/api/backup`);
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-disposition'), /^attachment; filename="spanishmaxxing-backup-\d{4}-\d\d-\d\d\.db"$/);
+  const dir = mkdtempSync(path.join(tmpdir(), 'spanish-backup-'));
+  try {
+    writeFileSync(path.join(dir, 'copy.db'), Buffer.from(await res.arrayBuffer()));
+    const copy = new DatabaseSync(path.join(dir, 'copy.db'));
+    assert.equal(copy.prepare("SELECT english FROM notes WHERE spanish = 'la copia'").get().english, 'copy');
+    assert.equal(copy.prepare('SELECT COUNT(*) n FROM cards').get().n, 2);
+    copy.close();
+  } finally { rmSync(dir, { recursive: true }); }
+  assert.deepEqual(readdirSync(process.env.SPANISH_DATA_DIR).filter((f) => f.endsWith('.tmp')), []); // nothing is left behind in the data folder
+  assert.equal((await fetch(`${base}/api/backup`, { headers: { 'sec-fetch-site': 'cross-site' } })).status, 403); // another website cannot take your deck
+}));

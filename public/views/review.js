@@ -284,16 +284,24 @@ export async function reviewView(ctx) {
   }
 
   function renderCard() {
-    const es2en = card.direction === 'es2en';
+    const es2en = card.direction === 'es2en', next = card.direction === 'next';
     const typing = mode === 'type' && !flipped;
     const suggested = suggestedGrade(verdict);
 
     // Stress shows on the question side too: spelling already gives it away, so it is help, not a hint.
     const spanish = () => es(card.spanish, { cls: 'big' + (card.spanish.length > 14 ? ' long' : '') });
     const english = () => h('div', { class: 'en' + (card.english.length > 60 ? ' long' : '') }, card.english);
+    // A "what comes next" card of a text: the lines before it are the question, and the line is the answer.
+    const cue = card.cue;
+    const linesBefore = () => h('div', { class: 'cue' },
+      cue ? h('div', { class: 'muted small' }, `${cue.title} · line ${cue.line} of ${cue.of}`) : null,
+      cue?.since ? [es(cue.since, { cls: 'prev since' }), h('div', { class: 'muted small', title: 'Some lines are left out here' }, '⋯')] : null, // after a refrain: which verse it followed
+      cue?.before.map((line) => es(line, { cls: 'prev' })),
+      h('div', { class: 'ask-next' }, cue && !cue.before.length ? 'How does it begin?' : 'What comes next?'));
     const answer = !flipped ? null : [
       h('hr'),
       es2en ? english() : spanish(),
+      next ? english() : null, // the one kind of card whose question shows no meaning
       speakButton(card.spanish, { shortcut: 'p' }),
       card.notes && h('div', { class: 'muted small' }, card.notes),
       card.needs_check ? h('div', { class: 'chip flag' }, 'translation was auto-filled — check it') : null,
@@ -305,7 +313,7 @@ export async function reviewView(ctx) {
     const input = !typing ? null : h('input', {
       type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, autofocus: true,
       value: draft, oninput: (e) => { draft = e.target.value; keepPlace(); },
-      placeholder: es2en ? 'Type the English, then Enter' : 'Type the Spanish, then Enter',
+      placeholder: next ? 'Type the line, then Enter' : es2en ? 'Type the English, then Enter' : 'Type the Spanish, then Enter',
       onkeydown: (e) => {
         e.stopPropagation(); // keys typed here are text, not shortcuts
         if (!isSubmitEnter(e)) return;
@@ -327,7 +335,7 @@ export async function reviewView(ctx) {
         h('span', {}, directionLabel(card.direction)),
         scopePicker()),
       h('div', { class: 'card', onclick: () => { if (!flipped && !typing) flip(); } },
-        es2en ? spanish() : english(),
+        next ? linesBefore() : es2en ? spanish() : english(),
         answer,
         !flipped && !typing ? h('div', { class: 'hint' }, 'Recall it, then press space') : null),
       typing ? h('div', { class: 'typed' }, input) : null,

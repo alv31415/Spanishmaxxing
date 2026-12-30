@@ -291,3 +291,20 @@ table.changes td { vertical-align: top; }
 table.changes tr.set-aside td { opacity: .65; }
 nav a.news::after { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); margin-left: 5px; vertical-align: 2px; }
 @media (max-width: 600px) { .wordlist { grid-template-columns: 1fr; } .wordlist .row.end { justify-content: flex-start; max-width: none; } }
+
+/* ---------- texts ---------- */
+textarea.passage { font-size: 18px; line-height: 1.6; }
+.line { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: start; padding: 10px 4px; border-bottom: 1px solid var(--line); }
+.line .n { color: var(--faint); font-size: 12px; padding-top: 6px; font-variant-numeric: tabular-nums; }
+.line .es { font-size: 19px; line-height: 1.5; }
+.line button.body { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.line button.body:hover .es { color: var(--accent); }
+.line input { margin-top: 4px; }
+.line .line-note { margin-top: 4px; }
+.line .chip { margin-left: 6px; }
+.passage-lines { margin-top: 16px; }
+/* a "what comes next" card on the Review page */
+.cue { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.cue .es.prev { font-size: 22px; line-height: 1.5; color: var(--muted); }
+.ask-next { font-size: 15px; color: var(--muted); margin-top: 6px; }
+.cue .es.prev.since { font-size: 17px; }

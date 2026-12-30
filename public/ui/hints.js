@@ -18,6 +18,10 @@ const HINTS = {
   add: () => [
     'A translation is filled in for you as you type. Check it, add tags if you like, then save.',
   ],
+  texts: () => [
+    'Paste a passage, put each line on its own row, and save. Every line becomes a card; extra “what comes next” '
+    + 'cards show you the lines before and ask for the following one, which is what lets you recite the whole text.',
+  ],
   practice: () => [
     'Verb forms, ser or estar, por or para; the words on your cards are under Review words. A new pattern is explained before it is asked, and “Show the rule” brings the explanation back. Type the form and press ', kbd('enter'), '.',
   ],

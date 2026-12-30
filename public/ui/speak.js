@@ -44,22 +44,39 @@ let turn = 0; // goes up with every speak() and hush(), so that a sound that arr
 export async function speak(text, { slow = false } = {}) {
   if (!text) return;
   hush();
+  await say(text, slow, turn);
+}
+
+/** Says several pieces one after the other (the lines of a text), until the last one or until something else is said or hushed. */
+export async function speakAll(texts) {
+  hush();
   const mine = turn;
+  for (const [i, text] of texts.entries()) {
+    const said = say(text, false, mine);
+    prepare(texts[i + 1]); // made while this one is being said, so that there is no gap
+    if (!await said || mine !== turn) return;
+  }
+}
+
+/** Says one piece as part of turn `mine`. Resolves when it has been said: true, or false when there was no sound. */
+async function say(text, slow, mine) {
   let allowed = null;
   if (Sound) {
     context ??= new Sound();
     allowed = context.resume().catch(() => {}); // before any waiting: it only counts as part of your click if asked for now
   }
   const data = await prepare(text, { slow });
-  if (mine !== turn) return;
+  if (mine !== turn) return false;
   if (!data) return browserSpeak(text, slow, mine);
   const buffer = await context.decodeAudioData(data.slice(0)); // a copy, because decoding uses up what it is given
   await Promise.race([allowed, wait(500)]);
-  if (mine !== turn || context.state !== 'running') return;
+  if (mine !== turn || context.state !== 'running') return false;
   playing = context.createBufferSource();
   playing.buffer = buffer;
   playing.connect(context.destination);
+  const ended = new Promise((resolve) => { playing.onended = () => resolve(true); }); // also called when hush() stops it
   playing.start();
+  return ended;
 }
 
 /** Stops whatever is being said (when leaving a page, say). */
@@ -86,17 +103,19 @@ function bestVoice(lang) {
 }
 
 async function browserSpeak(text, slow, mine) {
-  if (!synth) return;
+  if (!synth) return false;
   for (let i = 0; i < 10 && !synth.getVoices().length; i++) await wait(100); // the list can arrive late
-  if (mine !== turn) return;
+  if (mine !== turn) return false;
   const voice = bestVoice('es-ES');
   // better silent than Spanish read by an English voice
-  if (!voice) return toast('No Spanish voice found on this computer');
+  if (!voice) { toast('No Spanish voice found on this computer'); return false; }
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.voice = voice;
   utterance.lang = voice.lang;
   utterance.rate = slow ? 0.55 : 0.9; // a little under normal speed: easier to hear where the stress falls
+  const ended = new Promise((resolve) => { utterance.onend = utterance.onerror = () => resolve(true); });
   synth.speak(utterance);
+  return ended;
 }
 
 /**

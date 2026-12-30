@@ -13,7 +13,8 @@ const sentence = (e) => h('div', { class: 'context' },
   h('div', { class: 'muted small' },
     e.english,
     e.sense ? h('span', { class: 'chip', title: 'What the word means in this sentence' }, e.sense) : null,
-    e.source === 'card' ? h('span', { class: 'chip', title: 'This sentence is one of your own cards' }, 'your card') : null));
+    e.source === 'card' ? h('span', { class: 'chip', title: 'This sentence is one of your own cards' }, 'your card') : null,
+    e.source === 'text' ? h('span', { class: 'chip', title: 'A line of this text' }, e.title) : null));
 
 /** The plain list, for the answer side of a review card. Null when there is nothing to show. */
 export const exampleList = (examples) => (examples?.length ? h('div', {}, examples.map(sentence)) : null);
@@ -38,7 +39,7 @@ export function examplesBox(noteId, examples, word) {
     fill(box,
       h('h2', {}, 'In context'),
       exampleList(list) || h('p', { class: 'muted small' },
-        'No examples yet. Longer cards of yours that use this word, in any form, show up here by themselves.'),
+        'No examples yet. Longer cards of yours and lines of your texts that use this word, in any form, show up here by themselves.'),
       session.ai ? h('div', { class: 'row mt12' },
         h('button', { type: 'button', class: 'btn', onclick: ask, title: 'Three short sentences showing its different uses' + (fromAi.length ? '. They replace the ones above' : '') },
           fromAi.length ? `Ask ${session.aiName} for different ones` : `Ask ${session.aiName} for examples`)) : null,

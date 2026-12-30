@@ -40,7 +40,7 @@ export async function noteView(ctx) {
   // only refresh the breakdown, where a newly added part now counts as "already in your cards".
   const savedText = (n) => JSON.stringify([n.spanish, n.english, n.notes, n.tags, n.needs_check]);
   const treeState = newTreeState(session.settings.breakdownDepth); // so a refresh keeps what you opened
-  const ownCards = (list) => JSON.stringify(list?.filter((e) => e.source === 'card'));
+  const ownCards = (list) => JSON.stringify(list?.filter((e) => e.source !== 'ai')); // your cards and the lines of your texts
   const examplesHolder = h('div', {}, examplesBox(note.id, examples, note.spanish));
   const treeBox = h('div', {}, treeView(tree, treeState));
   ctx.onDeckChanged(async () => {

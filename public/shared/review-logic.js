@@ -43,7 +43,7 @@ export function waitingNote(counts) {
   if (counts.newHeld) {
     // two reasons a new card waits a day; the sentence names the ones that apply, and how many each holds
     const alike = counts.newHeldAlike, sibling = counts.newHeld - alike;
-    const other = 'you studied the other direction today, and seeing both on one day would give the answer away';
+    const other = 'you studied another card of the same phrase today, and seeing both on one day would give the answer away';
     const like = (it) => `${it} like a word you met for the first time today, and learning both on one day is how they get mixed up`;
     const looks = like(alike === 1 ? 'it looks or sounds' : 'they look or sound');
     if (!alike) return `${cards(sibling)} held until tomorrow: ${other}.`;

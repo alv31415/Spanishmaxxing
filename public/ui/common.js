@@ -100,7 +100,8 @@ export function stressNote(word) {
 }
 
 // ---------- labels ----------
-export const directionLabel = (direction) => (direction === 'es2en' ? 'ES → EN' : 'EN → ES');
+const DIRECTION_LABELS = { es2en: 'ES → EN', en2es: 'EN → ES', next: 'next line' };
+export const directionLabel = (direction) => DIRECTION_LABELS[direction];
 
 /** plural(1, 'card') -> "1 card";  plural(3, 'card') -> "3 cards" */
 export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;

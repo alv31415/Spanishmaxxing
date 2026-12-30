@@ -52,7 +52,8 @@ Step 1 also sends how many times the card had been answered when you saw it. If 
 | `lib/false-friends.js` | Spanish words that look like a different English word |
 | `lib/latin-american.js` | Everyday words that differ between Spain and Latin America |
 | `lib/grammar.js` | "How this sentence works": what each word does in a sentence, and its patterns |
-| `lib/examples.js` | "In context": sentences that use a card's word, from your own cards and from the AI |
+| `lib/examples.js` | "In context": sentences that use a card's word, from your own cards, your texts and the AI |
+| `lib/texts.js` | Texts learned by heart: a card per line, and the "what comes next" cards |
 | `lib/lookup.js` | What the page asks about text that is not a card yet, and the story of a word |
 | `lib/notes.js`, `lib/tags.js` | Cards and tags |
 | `lib/starter.js` | The example cards offered to a new user |
@@ -89,6 +90,7 @@ Step 1 also sends how many times the card had been answered when you saw it. If 
 
 | File | Read it to understand |
 |---|---|
+| `public/shared/text-split.js` | Cutting a pasted text into lines |
 | `public/shared/spanish.js` | Syllables, stress, rhyme, checking a typed answer, and the "same card" key |
 | `public/shared/similar.js` | When two words are easy to confuse, and which letters tell them apart |
 | `public/shared/letters.js` | Letters that are not said the way they look (the h of *hola*) |
@@ -120,14 +122,14 @@ sqlite> .quit
 - `data/user.db` holds what you created. It is small and irreplaceable.
 - `data/reference.db` holds dictionary data. It is large and can be rebuilt.
 
-**Why split them.** Rebuilding or upgrading the dictionary can never damage your cards, and backing up means copying one small file. `db.js` opens `user.db` and *attaches* the other file under the name `ref`, so one query can use both (`ref.words`, `ref.roots`, …).
+**Why split them.** Rebuilding or upgrading the dictionary can never damage your cards, and a backup is one small file (the "Download a backup" button in Settings, `backupFile()` in `lib/db.js`). The button exists because copying `user.db` by hand is not safe: SQLite writes changes to a side file first (`user.db-wal`, the "write-ahead log") and moves them into `user.db` only now and then, so the main file alone can be missing your latest work. `VACUUM INTO` asks SQLite to write a complete fresh copy, which is correct at any moment. `db.js` opens `user.db` and *attaches* the other file under the name `ref`, so one query can use both (`ref.words`, `ref.roots`, …).
 
 ### Tables in user.db
 
 | Table | One row is | Key columns |
 |---|---|---|
 | `notes` | A phrase you are learning | `spanish`, `card_key`, `english`, `notes`, `needs_check` |
-| `cards` | One review direction of a note | `note_id`, `direction`, `state`, `due`, `stability`, `difficulty` |
+| `cards` | One way of being asked about a note | `note_id`, `direction`, `state`, `due`, `stability`, `difficulty` |
 | `reviews` | One time you answered a card | `card_id`, `ts`, `rating`, `mode`, `duration_ms`, `prev` |
 | `tags` | A label you invented, such as "colours" | `name` |
 | `note_tags` | One tag on one note | `note_id`, `tag_id` |
@@ -140,11 +142,15 @@ sqlite> .quit
 | `word_lists` | A ready-made list you fetched | `id`, `tag`, `placement`, `paused`, `extra_day`, `extra_cards`, `etag`, `checked_at`, `pending` |
 | `list_words` | One word of a fetched list | `list_id`, `position`, `key`, `also`, `spanish`, `english`, `american`, `met` |
 | `list_changes` | One word a list's source changed after you fetched it | `list_id`, `ts`, `applied`, `kind`, `before`, `after`, `card` |
+| `texts` | A passage you are learning by heart | `title`, `tag` |
+| `text_lines` | One line of a text: which note it is, and where it sits | `text_id`, `position`, `note_id` |
 | `settings` | One setting | `key`, `value` |
 
 There is also a *view*, `offered_words`. A view is a saved query that can be read like a table but stores nothing. This one is `list_words` without the American words, unless "Show Latin American words" is on. Every query that counts or hands out words reads it, so that rule is written in one place instead of ten.
 
 **Why notes and cards are separate.** A phrase has one set of facts but two things to remember: understanding it (ES → EN) and producing it (EN → ES). You forget these at different rates, so each gets its own schedule. Editing the note fixes both cards at once. This is the same model Anki uses.
+
+**Texts.** A text adds no new kind of thing to review. Each line is an ordinary note, so search, tags, breakdowns and the schedule work on it unchanged. `texts` holds the title and `text_lines` says "note 40 is line 3 of text 2". Every line also carries the title as a tag, which is how Review narrows to one text; the text remembers the name of that tag in its own column (`texts.tag`), so renaming the tag does not lose it. What is new is a third card per line, with `direction` set to `next`: its question is the lines before it (`cueFor()` in `lib/texts.js`), its answer the line itself. A refrain ends the same way every time while a different verse follows, so when the same lines come up in several places the question also shows the last line before them that occurs only once. A note has one `next` card at most, so a line that is repeated is asked about at its first place only.
 
 **Why tags need two tables.** A note can have several tags, and a tag can be on many notes. A single `tag` column on `notes` could hold only one, and a comma-separated list in that column would be awkward to search and rename. The standard answer is a third table with one row per pairing: `note_tags` says "note 12 has tag 3". Finding a tag's cards, or a card's tags, is then one lookup in that table. Renaming a tag changes one row in `tags` and every card follows. (A word list remembers the name of its tag in `word_lists.tag`, so `renameTag()` updates that too, and the tag cannot be deleted while the list is there.) The code is in `lib/tags.js`.
 
@@ -220,13 +226,13 @@ New cards first pass through short **learning steps** (1, 5, 10 minutes) so you 
 
 1. Cards in a learning step that are due.
 2. Review cards that are due, most overdue first.
-3. A new card, if today's limit is not used up. There are two limits: one for your own cards and one for cards made by a word list (section 7).
+3. A new card, if today's limit is not used up. There are three limits: one for your own cards, one for cards made by a word list and one for the lines of a text (section 7).
 4. A learning card due within 20 minutes, so a session can finish.
 
 Five details worth knowing:
 
 - The study day starts at 04:00, so a late-night session counts for the day you started it.
-- A new card is held back if the other direction of the same note was studied today. Otherwise seeing ES → EN would give away EN → ES a minute later.
+- A new card is held back if another card of the same note was studied today. Otherwise seeing ES → EN would give away EN → ES a minute later. A word therefore takes two days to introduce fully, a line of a text three.
 - The "new" number above the card is how many new cards you will really be shown today, not how many are unstudied. Showing one card makes others wait (the rule above), so three things are allowed for: a phrase gives one new card a day; a phrase whose other card is due right now will have that one answered first (due cards always come before new ones), and its new card is held from then on; and a word that looks like one taken before it in the queue is held once that one has been met. `showableNew()` goes through the queue in order and leaves all of these out. A card that is due only later today changes nothing, because the new one can be shown before it, and neither does a due card of a direction you switched off.
 - A daily limit counts answers whose card was new just before (`prev.state = 0`; every answer stores in `prev` what the card was like). Undoing the answer deletes that row, so it gives the place back.
 - A word you have not met yet is also held back for the day if it looks like a word met for the first time today (`HELD_ALIKE`). Learning *hambre* and *hombre* together is what makes people confuse them. Only two first meetings are kept apart: a word you already study in one direction is never held by this. SQL cannot judge likeness, so `db.js` teaches SQLite a function, `lookalike(a, b)`, that calls ours. It is slow compared with the rest, so the order of the work matters: first the few words met today, then only those are compared with the unmet words. The "Easy to mix up" setting switches the rule off.
@@ -300,7 +306,7 @@ The page (`ui/grammar.js`) first asks with `?ai=saved`. The server answers with 
 
 ### Words in context (`lib/examples.js`)
 
-"In context" lists sentences that use a card's word. They come from two places, and `examplesFor()` puts them together: sentences the AI wrote for the card, which are saved in `ai_examples`, and longer cards of your own, which are looked for each time, so nothing is stored for them and they can never be out of date. A card of more than four words is a sentence itself and gets none.
+"In context" lists sentences that use a card's word. They come from three places, and `examplesFor()` puts them together: sentences the AI wrote for the card, which are saved in `ai_examples`, longer cards of your own, and lines of your texts (cards too, shown with the title of the text). The last two are looked for each time, so nothing is stored for them and they can never be out of date. A card of more than four words is a sentence itself and gets none.
 
 The interesting part is deciding whether a sentence contains a word, `uses()`:
 
@@ -335,7 +341,7 @@ Cards are counted only in the directions chosen in Settings (`studiedDirections(
 
 1. when the ideas are for one card: that card and up to 40 cards related to it;
 2. your own cards added in the last month, newest first (at most 50);
-3. your own cards you have studied, then your other own cards, then word-list cards you have studied.
+3. your own cards you have studied, then your other own cards, then word-list cards and lines of texts you have studied.
 
 "Your own" means every card that did not come from a word list. A list card says nothing about your taste, and one you have not studied is not something you know, so those are never sent: the AI is told the name of the list instead ("has A1, do not suggest its words").
 
@@ -372,7 +378,7 @@ Of the words in the Cervantes syllabus, the lists contain 75% at A1, 67% at A2, 
 
 **A list word is not a card.** Nothing is added to your deck by fetching. A word becomes a note, with its cards, only when one of three functions makes it: `feedLists()` (the daily pace), `moreNow()` (ten at once) or `judgeWord()` (the check). No column records which words have become cards. A word is "waiting" exactly while no note has its key: `list_words.key` is compared with `notes.card_key`, the same key that forbids duplicate cards. `list_words.also` is a second key that counts, the noun without its article, so a card *gato* counts for *el gato*. Two things follow for free: a card you made yourself counts for the list, and deleting a card makes its word wait again, which is how the check page's undo works.
 
-**Two limits on new cards (`allowances()` in `lib/scheduler.js`).** A note made by a list has `source = 'list'`. New cards are counted in two pools, your own and the lists', each against its own setting (`newPerDay`, `listNewPerDay`), so neither can use up the other's day. With `oneNewLimit` on there is one pool, limited by `newPerDay`. `feedLists()` runs before the queue is read and makes just enough notes for today's list limit to be usable: it compares what the limit still allows with the list phrases already in line (`readyNewNotes()`). Running it twice therefore changes nothing. If it fails, `topUp()` in `server.js` lets the page carry on with the cards there are, and Discover and Review say what went wrong.
+**Three limits on new cards (`allowances()` in `lib/scheduler.js`).** A note made by a list has `source = 'list'`, and a line of a text has `source = 'text'`. New cards are counted in three pools: your own, the lists', and the texts' (a text's lines and every "what comes next" card). Each has its own setting (`newPerDay`, `listNewPerDay`, `textNewPerDay`), so none can use up another's day. With `oneNewLimit` on there is one pool, limited by `newPerDay`. `feedLists()` runs before the queue is read and makes just enough notes for today's list limit to be usable: it compares what the limit still allows with the list phrases already in line (`readyNewNotes()`). Running it twice therefore changes nothing. If it fails, `topUp()` in `server.js` lets the page carry on with the cards there are, and Discover and Review say what went wrong.
 
 **The check asks only about words you have probably met (`classify()`).** Asking about 700 words would be tedious, and your deck already says a lot. Each word gets a number in `list_words.met`: 2 if it is in one of your cards in any form (*comer*, when a card says *comemos*), 1 if it is a relative of a word you have (*la comida*), 0 otherwise. "Your cards" means the ones you made, plus list cards you have started. The numbers are worked out when the list is fetched and when you switch the check on, so the questions do not shift while you answer them. Words with a 0 arrive at the daily pace; a second, optional pass goes through them too.
 
@@ -384,7 +390,7 @@ A new file is compared with your copy word by word. If your level is the same, n
 
 ## 8. The AI (`lib/ai.js` and `lib/prompts.js`)
 
-`lib/prompts.js` holds what is asked, behind five functions: `draftCard`, `exampleSentences`, `explainSentence`, `suggestWords`, `tellStory`. `lib/ai.js` sends it to the provider chosen in Settings, through the Vercel AI SDK, which translates one kind of request into what Claude, OpenAI or Gemini expects. Requests go straight to the provider, not through Vercel.
+`lib/prompts.js` holds what is asked, behind six functions: `draftCard`, `exampleSentences`, `explainSentence`, `suggestWords`, `tellStory` and `translateLines` (a whole text in one request). `lib/ai.js` sends it to the provider chosen in Settings, through the Vercel AI SDK, which translates one kind of request into what Claude, OpenAI or Gemini expects. Requests go straight to the provider, not through Vercel.
 
 Design rules:
 

@@ -149,7 +149,7 @@ On **Discover**, open **What are you interested in?** to steer the suggestions (
 - **Word origins.** Click any word in a breakdown to see where it comes from and which words share its origin: *miércoles* is the day of Mercury, and leads to the other days. Origins come from Wiktionary, with a link to the entry.
 - **Pages stay as you left them.** Look at another page in the middle of a card, or open a card from a search, and come back: the card, the search, the tag and the scroll position are still there.
 - **Lookalikes.** *hambre* and *hombre*, *cansado* and *casando*, *semana* and *mañana*: when a card resembles one you have already studied, the two are shown together with the answer. In typing mode, a wrong answer that is really another word is remembered as a mix-up. Two lookalikes are never met for the first time on the same day. Settings can switch the box and this rule off.
-- **In context.** A word learned alone is recognised alone. So a card's page, and the answer side in a review, show sentences that use the word, in any form: *duermo* and *dormí* count for *dormir*. They are longer cards of your own, found by themselves. With an AI set up, a button asks for three short sentences showing the word's different uses (*llevar gafas*, *llevar una caja*, *llevo dos años aquí*), built mostly from words you have; they are saved with the card.
+- **In context.** A word learned alone is recognised alone. So a card's page, and the answer side in a review, show sentences that use the word, in any form: *duermo* and *dormí* count for *dormir*. They are longer cards of your own and lines of your texts, found by themselves. With an AI set up, a button asks for three short sentences showing the word's different uses (*llevar gafas*, *llevar una caja*, *llevo dos años aquí*), built mostly from words you have; they are saved with the card.
 - **How a sentence works.** Under the breakdown of a phrase, the app explains why it is built that way: why *me gusta el café* is “coffee pleases me”, or why *cuando llegues* needs the subjunctive. It knows about 35 common patterns offline; with an AI set up, a button gets an explanation of that very sentence, with the job of every word.
 - **How it is said.** Click a word, or break down a card, to see which of its letters are not said the way they look: the silent *h* of *hola*, the *ll* of *calle*, the *c* of *gracias*. Sounds are those of Spain, with a note where Latin America differs.
 - **Conjugation by pattern.** Each new pattern is taught first, with its rule and one verb in full; “Show the rule” brings that back during a question. The Practise grammar page schedules patterns (e → ie in the present, new stems in the preterite), so each time one comes due it can use a different verb. Questions are sentences with a gap when the dictionary has one. It also drills *ser* or *estar* and *por* or *para*.
@@ -161,16 +161,17 @@ On **Discover**, open **What are you interested in?** to steer the suggestions (
 | **Practise grammar** | Verbs by pattern, *ser/estar*, *por/para*. Works without any cards. |
 | **Cards** | Search (accents not needed), open, edit, delete and tag your cards. |
 | **Add** | Type a word or phrase; see its breakdown, its article, false friends and lookalikes; save it. |
+| **Texts** | Learn a passage by heart. Paste a poem, song or dialogue, one line per row, and save: each line becomes a card, and "what comes next" cards show you the lines before and ask for the following one. |
 | **Discover** | Ready-made [word lists](#word-lists) from A1 to B2, and what to learn next: relatives of words you have, common words, and ideas from an AI, shaped by your interests. |
 | **Stats** | Activity, words you mix up, weakest patterns, where your words come from. |
-| **Settings** | New cards per day (separately for your own cards and for word lists), directions, colours, sound, the "Easy to mix up" box, Latin American words, which tenses to practise. |
+| **Settings** | New cards per day (separately for your own cards, word lists and texts), directions, colours, sound, the "Easy to mix up" box, Latin American words, which tenses to practise, and a button to download a backup. |
 
 ### Word lists
 
 **Discover** offers four ready-made lists, A1, A2, B1 and B2: about 4,650 words and set phrases with short meanings, by [SpanishForge](https://github.com/SpanishForge/phrases-data). The app does not come with these words. Pressing **Fetch** downloads them (0.4 MB) and stores the level you chose on your computer.
 
 - **A few words a day.** Fetching makes no cards by itself. Each day the app turns just enough of the list's words into cards to fill the daily limit, most common word first. A list of 1,000 words never lands in your deck at once.
-- **A limit of their own.** List cards have their own "new cards per day" in Settings (10 to start with, about 5 words a day), separate from the limit for your own cards. One switch puts both under a single limit instead.
+- **A limit of their own.** List cards have their own "new cards per day" in Settings (10 to start with, about 5 words a day), separate from the limit for your own cards. Texts you learn by heart have a third limit (6 to start with, about 2 lines a day). One switch puts everything under a single limit instead.
 - **A pace, not a cap.** **More now** turns the next ten words into cards on the spot, as often as you like. You can start another list at any time, or pause one.
 - **Every card of a list carries its tag** (A1, for example), so **Review words** can show that list alone. A word you already have as a card is not duplicated: it gets the tag.
 - **Check what I already know first** (optional). The app asks only about words you have probably met: words in your cards, and their relatives. You guess, see the answer and say whether you knew it. A word you knew comes back once in about three weeks, to confirm; one you did not becomes a new card.
@@ -208,7 +209,7 @@ The sandbox uses your real API keys, and so your real credits, unless you add `-
 
 ## Your data
 
-Everything you create lives in `data/user.db`. To back up, copy that file while the app is stopped. `data/reference.db` and `data/raw/` can always be rebuilt with `npm run setup`.
+Everything you create lives in `data/user.db`. **To back up, press "Download a backup" in Settings**: it saves a complete copy of your deck as one file in your Downloads folder. Do not copy `data/user.db` by hand instead: the database keeps its latest changes in a second file beside it (`user.db-wal`), so the main file alone can be missing recent work. To put a backup back: stop the app, delete `user.db`, `user.db-wal` and `user.db-shm` from `data/`, put the backup there named `user.db`, and start the app again. `data/reference.db` and `data/raw/` can always be rebuilt with `npm run setup`.
 
 See [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) for a guided tour of the code.
 

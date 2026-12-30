@@ -36,9 +36,10 @@ export function helpView(ctx) {
       row('Practise grammar', 'Conjugate verbs, and choose between ser and estar, por and para. Each new pattern is explained before you are asked. Works without any cards.'),
       row('Cards', 'Search, open and edit your deck.'),
       row('Add', 'Make a new card from any Spanish word or phrase.'),
+      row('Texts', 'Learn a passage by heart: a poem, a song, a dialogue. Each line becomes a card.'),
       row('Discover', 'Ready-made word lists to fetch, from A1 to B2, and suggestions for what to learn next.'),
       row('Stats', 'Your activity, where your words come from, and the ones you mix up.'),
-      row('Settings', 'New cards per day (for your own cards and for word lists), card directions, colours, sound, the “Easy to mix up” box, Latin American words, which tenses to practise.')),
+      row('Settings', 'New cards per day (for your own cards, for word lists and for texts), card directions, colours, sound, the “Easy to mix up” box, Latin American words, which tenses to practise, and “Download a backup”.')),
 
     h('h2', {}, 'Tags'),
     h('p', {}, 'Tags are labels you make up to group cards, such as “colours” or “top 100”. '
@@ -51,16 +52,22 @@ export function helpView(ctx) {
     h('p', {}, 'Discover offers the most common words of the levels A1, A2, B1 and B2. The app does not come with these words: “Fetch” downloads the list you chose. '
       + 'Its words then become cards a few each day, most common first, and every card of the list carries the list’s tag, so the Review words page can show that list alone. '
       + 'A word you already have as a card is not duplicated; it just gets the tag. The lists are by SpanishForge (CC BY-SA 4.0), with meanings and levels written by AI; Discover says how far to trust them.'),
-    h('p', {}, 'Your own cards and word lists each have their own daily limit of new cards (Settings); one switch there puts both under a single limit instead. '
+    h('p', {}, 'Your own cards, word lists and texts each have their own daily limit of new cards (Settings); one switch there puts all of them under a single limit instead. '
       + 'The limit is a pace, not a cap: “More now” turns the next ten words into cards on the spot, as often as you like, and you can start another list at any time.'),
     h('p', {}, h('b', {}, 'Check what I already know first'), ' is an optional switch on each list. ', CHECK_EXPLAINED),
     h('p', {}, 'When the app is opened it asks SpanishForge whether a list you have has changed. A change is shown on Discover first, with the cards it would touch, and nothing is taken in until you say so.'),
+
+    h('h2', {}, 'Texts'),
+    h('p', {}, 'Paste a passage on the Texts page, one line per card (“One sentence per line” cuts prose for you), check the translations and save. Each line is an ordinary card, asked both ways. '
+      + 'It also gets a third card, “what comes next”: you see the lines before it and say the line. Knowing every line is not yet knowing the text; that card is what joins them.'),
+    h('p', {}, 'The title becomes a tag, so “Review this text” studies that passage alone. The page of a text also lists its words you have no card for. '
+      + 'With an AI set up, a button translates the whole passage, keeping the translations you typed that are right. Deleting a text asks whether its cards should go too.'),
 
     h('h2', {}, 'Tips'),
     h('p', {}, 'The coloured syllable is the stressed one. The colour says how far it is from the end of the word; Settings has the key. Below it, “How it is said” lists the letters that are not said the way they look, such as the silent h of hola: click a word, or break down a card, to see it.'),
     h('p', {}, 'Under the breakdown of a phrase, “How this sentence works” explains the patterns it is built from. With an AI set up, a button asks it to explain that very sentence: it says what each word is doing there, and gives two sentences built the same way to try (“Say it yourself”): add one as a card, or click one of its words to add just that word.'),
     h('p', {}, 'Under what an AI wrote for you (a suggestion, example sentences, the story of a word, a sentence explanation) there are two thumbs. Say whether it helped, and why if you like: the AI is told the next time it writes that kind of thing. After a thumb down on a story or an explanation, “Write it again” asks for a better one. Settings lists what you have said, and can have stories and explanations asked for by themselves, without the button.'),
-    h('p', {}, '“In context” lists sentences that use a card’s word, in any form: longer cards of yours, found by themselves. With an AI set up, the card’s page has a button that asks for three short ones showing its different uses.'),
+    h('p', {}, '“In context” lists sentences that use a card’s word, in any form: longer cards of yours and lines of your texts, found by themselves. With an AI set up, the card’s page has a button that asks for three short ones showing its different uses.'),
     h('p', {}, 'Click any word in a breakdown to see its meanings, where it comes from, words that share its origin, and its conjugation. With an AI set up, a button there has the origin told as a short story.'),
     h('p', {}, 'Use typing mode now and then. When a wrong answer is really another word, the app remembers the pair and shows the two side by side from then on.'),
     h('p', {}, '“Easy to mix up” shows a word beside the cards of yours that look or sound like it; during a review, only the ones you have studied. Two such words are never met for the first time on the same day: learning them together is what mixes them up. A word you already study is not held back. Settings can switch both off.'),
