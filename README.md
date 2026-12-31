@@ -6,9 +6,9 @@ A personal Spanish flashcard app for English speakers: spaced repetition, stress
 
 It is the Spanish sibling of [Mandarinmaxxing](https://github.com/alv31415/Mandarinmaxxing).
 
-[![A short tour: adding a word, getting a word list, reviewing, practising verbs, learning a poem and changing the colours](docs/demo.gif)](docs/demo.mp4)
+[![A two-minute tour of every page: reviewing, practising grammar, your cards, adding a word, texts, word lists and new words, stats, and choosing your colours](docs/demo.gif)](docs/demo.mp4)
 
-*A short tour of Spanishmaxxing. Click it for the sharper video.*
+*A two-minute tour of Spanishmaxxing, page by page. Click it for the sharper video.*
 
 ## Install
 

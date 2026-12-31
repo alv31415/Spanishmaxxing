@@ -45,11 +45,15 @@ const { createText } = await import('../lib/texts.js');
 const { playNetwork } = await import('../lib/link.js');
 
 addStarterDeck();
-setSettings({ autoSpeak: false, linkHosts: ['docs.google.com'] }); // the site is allowed already: the question about it is the browser's own box, which cannot be filmed
+// listening: listening cards are off for a new deck, and the tour shows one.
+// linkHosts: the site of the tour's Google Sheet is allowed already. The question about it is the browser's own box, which cannot be filmed.
+setSettings({ autoSpeak: false, listening: true, linkHosts: ['docs.google.com'] });
+// Three cards are due today, and come up in this order (the longest overdue first): hambre, a sentence, and a listening card.
 const cardId = (spanish, direction = 'es2en') => openDb().prepare('SELECT c.id FROM cards c JOIN notes n ON n.id = c.note_id WHERE n.spanish = ? AND c.direction = ?').get(spanish, direction).id;
-answer(cardId('el hambre'), 4, { now: Date.now() - 40 * DAY }); // due today
-answer(cardId('el hombre'), 4, { now: Date.now() - DAY });      // known, so it is shown next to hambre
-answer(cardId('el teléfono', 'en2es'), 4, { now: Date.now() - 20 * DAY }); // due today, to be typed
+answer(cardId('el hambre'), 4, { now: Date.now() - 45 * DAY });
+answer(cardId('el hombre'), 4, { now: Date.now() - DAY }); // known, so it is shown next to hambre
+answer(cardId('Estoy aprendiendo español'), 4, { now: Date.now() - 40 * DAY });
+answer(cardId('el teléfono', 'listen'), 4, { now: Date.now() - 35 * DAY });
 
 // A poem by Antonio Machado (1875-1939), whose work is in the public domain.
 createText({ title: 'Caminante, no hay camino', lines: [
@@ -173,8 +177,8 @@ async function film() {
 await send('Page.enable');
 await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
 await send('Page.addScriptToEvaluateOnNewDocument', { source: `(${overlay})()` });
-await send('Page.navigate', { url: `http://localhost:${process.env.PORT}/#/add` });
-await until("document.querySelector('.entry')");
+await send('Page.navigate', { url: `http://localhost:${process.env.PORT}/#/review` });
+await until("document.querySelector('.card .big')");
 await title('Spanish flashcards that show you how words work');
 
 filming = true;
@@ -182,9 +186,96 @@ const camera = film();
 camera.catch(() => {}); // reported by the await below
 
 // ---------- the walkthrough ----------
-await sleep(2400);
+// The pages in the order of the menu: Review words, Practise grammar, Cards, Add, Texts, Discover, Stats, Settings.
+// Mandarinmaxxing's tour has the same scenes in the same order (its Tones page stands where Practise grammar is here).
+/** Back to the top, then a click on the menu. */
+async function open(name) {
+  await scroll(0);
+  await sleep(800);
+  await click('#nav a', name);
+}
+/** Scrolls until this heading is near the top. */
+const scrollToHeading = (text) => scroll(`[...document.querySelectorAll('h2')].find((e) => e.textContent === ${JSON.stringify(text)}).getBoundingClientRect().top + scrollY - 80`);
+
+await sleep(2600);
 await title('');
-await caption('Add any word: the translation fills itself in');
+await caption('Review: cards come back just before you’d forget them');
+await park(900, 330);
+await sleep(1500);
+await press('s');
+await sleep(1300);
+await press(' ');
+await until("document.querySelector('.compare')");
+await scroll(170);
+await caption('Words that are easy to mix up are shown side by side: hambre or hombre?');
+await sleep(3400);
+await caption('Grade yourself, and the app picks the next date');
+await click('.grades button', 'Good');
+
+await until("document.querySelector('.card .big')?.textContent.includes('Es')");
+await scroll(0);
+await park(900, 330);
+await sleep(1200);
+await press(' ');
+await until("document.querySelector('.grades')");
+await caption('Colours show the stress');
+await sleep(2400);
+await caption('Break a sentence down into its words and the patterns that hold it together');
+await press('b');
+await until("document.querySelector('.tree')");
+await until("document.querySelector('.pattern')");
+await scroll("document.querySelector('.tree').getBoundingClientRect().top + scrollY - 140");
+await sleep(2600);
+await scroll("document.querySelector('.pattern').getBoundingClientRect().top + scrollY - 140");
+await sleep(3000);
+await scroll("document.querySelector('.grades').getBoundingClientRect().top + scrollY - 330");
+await sleep(900);
+await click('.grades button', 'Good');
+
+await until("document.querySelector('.listen')");
+await scroll(0);
+await caption('Listening cards: hear it, then type what you heard');
+await park(900, 330);
+await sleep(2200);
+await run("document.querySelector('.typed input').focus()");
+await type('el telefno');
+await sleep(500);
+await press('Enter', '\r');
+await until("document.querySelector('.typed-back')");
+await scroll(130);
+await caption('Your answer is marked, so you see exactly what was wrong');
+await sleep(3000);
+
+await caption('Practise grammar: verbs by pattern, in real sentences');
+const chance = Math.random;
+Math.random = seeded(seed); // the question found above
+await open('Practise grammar');
+await until("document.querySelector('.card.still')");
+Math.random = chance;
+await sleep(1800);
+await run("document.querySelector('.typed input').focus()");
+await type(drill.answer);
+await sleep(400);
+await press('Enter', '\r');
+await until("document.querySelector('table.forms')");
+await sleep(500);
+await park(900, 330);
+await scroll(260);
+await caption('The letters that break the rule are underlined');
+await sleep(3400);
+
+await caption('Cards: everything in your deck, to search and edit');
+await open('Cards');
+await until("document.querySelector('input[type=search]')");
+await sleep(1600);
+await click('input[type=search]');
+await type('manana'); // finds mañana: accents are not needed
+await park(900, 330);
+await sleep(2600);
+
+await caption('Add any word, and its meaning is filled in');
+await open('Add');
+await until("document.querySelector('.entry')");
 await click('.entry');
 await type('el éxito');
 await until("document.querySelector('.tree')");
@@ -192,7 +283,7 @@ await sleep(1500);
 await caption('False friends are flagged: éxito is not “exit”');
 await sleep(2400);
 await caption('Click a word to look inside it');
-await click('.node', 'éxito');
+await click('.node', 'success'); // by its meaning: the word itself is written é·xi·to since the syllables were switched on
 await until("document.querySelector('#panel .why-text')");
 await park(500, 330);
 await sleep(1400);
@@ -202,8 +293,17 @@ await click('#panel button', 'Close');
 await click('button', 'Save card');
 await sleep(900);
 
+await caption('Texts: learn a poem, song or dialogue by heart, line by line');
+await open('Texts');
+await until("document.querySelector('.list .item')");
+await sleep(900);
+await click('.list .item', 'Caminante');
+await until("document.querySelector('.passage-lines')");
+await park(900, 330);
+await sleep(3200);
+
 await caption('Discover: start with a word list, from A1 to B2');
-await click('#nav a', 'Discover');
+await open('Discover');
 await until("document.querySelector('.listlink')");
 await sleep(1400);
 await click('.wordlist .btn.primary', 'Add');
@@ -221,64 +321,26 @@ await click('.listlink button', 'Preview');
 await until("document.querySelector('.listlink table')");
 await park(900, 330);
 await sleep(3200);
-
-await caption('Review words: cards return just before you would forget them');
-await click('#nav a', 'Review words');
-await until("document.querySelector('.card .big')");
-await sleep(1500);
-await press('s');
-await sleep(1300);
-await press(' ');
-await until("document.querySelector('.compare')");
+await caption('Ask any AI chatbot for ideas that fit your interests');
+await click('summary', 'What are you interested in?');
+await click('#interests');
+await type('cooking and football');
 await park(900, 330);
-await scroll(170);
-await caption('Lookalikes are shown side by side: hambre or hombre?');
-await sleep(3400);
-await caption('Grade yourself, and the app picks the next date');
-await click('.grades button', 'Good');
-await sleep(1100);
-await caption('Or type your answer, and see exactly what was wrong');
-await press('t');
-await until("document.querySelector('.typed input')");
-await park(900, 330);
-await sleep(500);
-await run("document.querySelector('.typed input').focus()");
-await type('el telefno');
-await sleep(400);
-await press('Enter', '\r');
-await until("document.querySelector('.typed-back')");
-await scroll(120);
-await sleep(3400);
-
-await caption('Practise grammar: verbs by pattern, in real sentences');
-const chance = Math.random;
-Math.random = seeded(seed); // the question found above
-await click('#nav a', 'Practise grammar');
-await until("document.querySelector('.card.still')");
-Math.random = chance;
-await sleep(1800);
-await run("document.querySelector('.typed input').focus()");
-await type(drill.answer);
-await sleep(400);
-await press('Enter', '\r');
-await until("document.querySelector('table.forms')");
-await sleep(500);
-await park(900, 330);
-await scroll(260);
-await caption('The letters that break the rule are underlined');
-await sleep(3400);
-
-await caption('Texts: learn a poem, song or dialogue by heart, line by line');
-await click('#nav a', 'Texts');
-await until("document.querySelector('.list .item')");
-await sleep(900);
-await click('.list .item', 'Caminante');
-await until("document.querySelector('.passage-lines')");
-await park(900, 330);
+await sleep(2200);
+await caption('Or find new words related to the ones you know');
+await scroll("document.querySelector('.sugg').getBoundingClientRect().top + scrollY - 110");
 await sleep(3200);
 
+await caption('Stats: your progress, and where your words come from');
+await open('Stats');
+await until("[...document.querySelectorAll('h2')].some((e) => e.textContent === 'Where your words come from')");
+await park(900, 330);
+await sleep(2000);
+await scrollToHeading('Where your words come from');
+await sleep(3000);
+
 await caption('Make it yours: light or dark, in any colours');
-await click('#nav a', 'Settings');
+await open('Settings');
 await until("document.querySelector('.settings .side')");
 await sleep(1200);
 await click('.settings .side a', 'Look');
@@ -289,6 +351,7 @@ await sleep(1100);
 await click('.look .swatch', 'Ocean');
 await sleep(1000);
 await click('.look .swatch', 'Forest');
+await park(900, 330);
 await sleep(1500);
 await caption('');
 await title('Free, and runs on your own computer');
