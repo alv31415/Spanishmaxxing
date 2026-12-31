@@ -8,6 +8,8 @@ import { createNote, deleteNote, updateNote } from '../lib/notes.js';
 import { addOpinion } from '../lib/opinions.js';
 import { answer, nextCard } from '../lib/scheduler.js';
 import { examplesFor, generateExamples } from '../lib/examples.js';
+import { createText } from '../lib/texts.js';
+import { isSentence } from '../public/shared/spanish.js';
 
 const db = openDb();
 const add = (spanish, more = {}) => createNote({ spanish, english: `(${spanish})`, ...more });
@@ -32,12 +34,49 @@ test('a longer card with the word in any form is an example of it; the reading t
   assert.deepEqual(shown(hunger), ['tener hambre', 'Tengo mucha hambre']);
   add('el perro');
   assert.deepEqual(shown(add('perro')), []);
-  // a card that is a sentence itself has no examples
-  assert.equal(examplesFor(add('Mañana me levanto a las siete')), null);
-  assert.equal(examplesFor(999999), null);
+  assert.equal(examplesFor(999999), null); // no such card
   // shortest first, four at most
   ['Un libro muy largo de verdad', 'Leo un libro', 'Este libro es mío', 'Busco un libro bueno', 'Es mi libro favorito'].forEach((s) => add(s));
   assert.deepEqual(shown(add('el libro')), ['Leo un libro', 'Este libro es mío', 'Busco un libro bueno', 'Es mi libro favorito']);
+});
+
+test('a word always has a list, if an empty one; a sentence has one only when something holds all of it', () => {
+  // a word: nothing found, then something
+  const word = add('la playa');
+  assert.deepEqual(examplesFor(word), []);
+  add('Vamos a la playa');
+  assert.deepEqual(shown(word), ['Vamos a la playa']);
+  // a sentence: nothing found means no box at all
+  const sentence = add('Mañana me levanto a las siete');
+  assert.equal(examplesFor(sentence), null);
+  add('Mañana te levantas a las siete, ¿verdad?'); // the same words in other forms: another sentence
+  add('Mañana me levanto a las sietecientas cosas'); // it must end at a word
+  add('Mañana me levanto'); // shorter
+  assert.equal(examplesFor(sentence), null);
+  // a longer card and a line of a text that hold it, whatever the capitals and punctuation, the shortest first
+  createText({ title: 'Rutina', lines: [{ spanish: 'Pues sí: ¡mañana, me levanto a las siete!', english: 'x' }] });
+  const longer = add('Si mañana me levanto a las siete, te llamo luego');
+  assert.deepEqual(examplesFor(sentence).map((e) => [e.spanish, e.source, e.title]),
+    [['Pues sí: ¡mañana, me levanto a las siete!', 'text', 'Rutina'], ['Si mañana me levanto a las siete, te llamo luego', 'card', null]]);
+  assert.equal(examplesFor(longer), null, 'never its own example, nor of what it holds');
+  // an article in front does not make a card longer
+  const cat = add('gato negro duerme en casa');
+  add('El gato negro duerme en casa');
+  assert.equal(examplesFor(cat), null);
+  // where a word ends and a sentence begins: four words, not counting a leading article or what is in brackets
+  assert.deepEqual(['el fin de semana largo', '(yo) no lo sé bien', 'hoy no lo sé bien'].map(isSentence), [false, false, true]);
+});
+
+test('a word that was edited into a sentence does not show the AI sentences written for the word', async () => {
+  const id = add('llevar');
+  await generateExamples(id, { ask: reply('Hoy llevo una caja muy grande.', 'Llevo gafas.') });
+  // the hardest case: the sentence is one of those the AI wrote, so it still "contains" the card
+  updateNote(id, { spanish: 'Hoy llevo una caja muy grande' });
+  assert.equal(examplesFor(id), null);
+  add('Hoy llevo una caja muy grande a casa');
+  assert.deepEqual(examplesFor(id).map((e) => e.source), ['card']);
+  updateNote(id, { spanish: 'llevar' });
+  assert.equal(examplesFor(id).filter((e) => e.source === 'ai').length, 2, 'hidden, not deleted');
 });
 
 test('one spelling, two words: the neighbours decide, and when they do not, the sentence is used for neither', () => {
@@ -254,5 +293,14 @@ test('over HTTP, with a pretend AI: only the app\'s page may ask, every press is
     assert.equal(nextCard().note_id, id);
     assert.equal((await call('GET', '/review/next')).card.examples.length, 5);
     assert.equal(sent.length, 2, 'showing them asks nothing');
+    // a sentence: refused by the server itself, before the AI is asked, also when the box has something to show
+    const sentence = add('Mañana me levanto a las siete');
+    add('Mañana me levanto a las siete y media');
+    assert.equal((await call('POST', `/notes/${sentence}/examples`, page)).status, 400);
+    assert.equal(sent.length, 2);
+    db.prepare('DELETE FROM notes WHERE id != ?').run(sentence);
+    assert.equal((await call('GET', '/review/next')).card.examples, null);
+    add('Si mañana me levanto a las siete, te llamo');
+    assert.deepEqual((await call('GET', '/review/next')).card.examples.map((e) => e.spanish), ['Si mañana me levanto a las siete, te llamo'], 'and Review gets what was found');
   });
 })));

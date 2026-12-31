@@ -317,7 +317,16 @@ The page (`ui/grammar.js`) first asks with `?ai=saved`. The server answers with 
 
 ### Words in context (`lib/examples.js`)
 
-"In context" lists sentences that use a card's word. They come from three places, and `examplesFor()` puts them together: sentences the AI wrote for the card, which are saved in `ai_examples`, longer cards of your own, and lines of your texts (cards too, shown with the title of the text). The last two are looked for each time, so nothing is stored for them and they can never be out of date. A card of more than four words is a sentence itself and gets none.
+"In context" lists sentences that use a card's word. They come from three places, and `examplesFor()` puts them together: sentences the AI wrote for the card, which are saved in `ai_examples`, longer cards of your own, and lines of your texts (cards too, shown with the title of the text). The last two are looked for each time, so nothing is stored for them and they can never be out of date.
+
+A card of more than four words, not counting a leading article, is a sentence itself (`isSentence()` in `public/shared/spanish.js`). It is treated differently, because a new sentence built around your whole sentence would teach little:
+
+| Card | Something found | Nothing found |
+| --- | --- | --- |
+| Word or short phrase | The examples, and the AI button | "No examples yet", and the AI button |
+| Sentence | The examples, no button | No box |
+
+For a sentence, "found" means that a longer card or a line of a text holds it word for word (`holdingSentence()`), ignoring capitals and punctuation. The page leaves the button out, and `generateExamples()` refuses the request as well, since hiding a button does not stop a request made another way. If a word card with saved AI sentences is edited into a sentence, they stay in `ai_examples` but are not shown.
 
 The interesting part is deciding whether a sentence contains a word, `uses()`:
 
@@ -550,7 +559,7 @@ All styling is in `public/style.css`: the page code only names classes. The one 
 | Change the order cards appear | `nextCard()` in `lib/scheduler.js` |
 | Add a false friend | `lib/false-friends.js` |
 | Add a word that differs in Latin America | `WORDS` in `lib/latin-american.js` |
-| Change what counts as an example of a word | `uses()` and `readingsAt()` in `lib/examples.js`, with a case in `test/examples.test.js` |
+| Change what counts as an example of a word | `uses()` and `readingsAt()` in `lib/examples.js`, with a case in `test/examples.test.js`. Where a word ends and a sentence begins: `WORDS_MAX` in `public/shared/spanish.js` |
 | Add a sentence pattern | `PATTERNS` in `lib/grammar.js`, with an example in `test/grammar.test.js` |
 | Change when two words count as lookalikes | `likeness()` in `public/shared/similar.js` |
 | Change which verb patterns exist | `PATTERNS` and `patternOf()` in `public/shared/verbs.js` |

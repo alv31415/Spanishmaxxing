@@ -25,6 +25,23 @@ export function bareWord(s) {
   return words.length === 2 && ARTICLES.has(words[0]) ? words[1] : words.join(' ');
 }
 
+/**
+ * What a card is about: its words, with a leading article apart. "el gato" -> { article: 'el', words: ['gato'] }
+ * What stands in brackets or after a slash is left out: in "guapo/a" and "(yo) creo" the first form is enough.
+ */
+export function cardWords(s) {
+  const words = wordsOf(String(s ?? '').replace(/\([^)]*\)/g, ' ').replace(/\s*\/\s*[\p{L}-]+/gu, ' '));
+  return words.length > 1 && isArticle(words[0]) ? { article: words[0], words: words.slice(1) } : { article: '', words };
+}
+
+const WORDS_MAX = 4;
+/**
+ * Is this card a sentence, and not a word or a short phrase? Then the AI is not asked for example sentences:
+ * one that holds your whole sentence would teach little. The page uses this to leave the button out, and
+ * lib/examples.js to refuse the request.
+ */
+export const isSentence = (s) => cardWords(s).words.length > WORDS_MAX;
+
 // ---------- syllables ----------
 const VOWEL = /[aeiouáéíóúü]/;
 const STRONG = /[aeoáéó]/;

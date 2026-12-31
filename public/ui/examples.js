@@ -6,6 +6,7 @@ import { api } from './api.js';
 import { session, es, toast, askAi, deckChanged } from './common.js';
 import { speakButton } from './speak.js';
 import { opinionBar } from './opinion.js';
+import { isSentence } from '../shared/spanish.js';
 
 /** One sentence: the Spanish, a play button, the English, and what the word means here. */
 const sentence = (e) => h('div', { class: 'context' },
@@ -22,7 +23,8 @@ export const exampleList = (examples) => (examples?.length ? h('div', {}, exampl
 /**
  * The heading and the list and, when an AI is set up, a button that asks for new sentences. The AI's
  * sentences can be judged as a set; what you say is told to it the next time it writes examples, for
- * any card. Null for a card that is a whole sentence itself (`examples` is then null).
+ * any card. A card that is a sentence itself has no button, and no box when nothing was found (`examples`
+ * is then null).
  *   word  what the card says, told to the AI along with your opinion
  */
 export function examplesBox(noteId, examples, word) {
@@ -40,7 +42,7 @@ export function examplesBox(noteId, examples, word) {
       h('h2', {}, 'In context'),
       exampleList(list) || h('p', { class: 'muted small' },
         'No examples yet. Longer cards of yours and lines of your texts that use this word, in any form, show up here by themselves.'),
-      session.ai ? h('div', { class: 'row mt12' },
+      session.ai && !isSentence(word) ? h('div', { class: 'row mt12' },
         h('button', { type: 'button', class: 'btn', onclick: ask, title: 'Three short sentences showing its different uses' + (fromAi.length ? '. They replace the ones above' : '') },
           fromAi.length ? `Ask ${session.aiName} for different ones` : `Ask ${session.aiName} for examples`)) : null,
       fromAi.length ? opinionBar({
