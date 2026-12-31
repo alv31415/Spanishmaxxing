@@ -161,11 +161,31 @@ On **Discover**, open **What are you interested in?** to steer the suggestions (
 | **Review words** | Study the cards that are due. `Space` flips, `1`–`4` grade, `u` undoes, `t` switches typing mode, `s` syllables, `b` breakdown, `p` plays the sound. |
 | **Practise grammar** | Verbs by pattern, *ser/estar*, *por/para*. Works without any cards. |
 | **Cards** | Search (accents not needed), open, edit, delete and tag your cards. |
-| **Add** | Type a word or phrase; see its breakdown, its article, false friends and lookalikes; save it. |
+| **Add** | Type a word or phrase; see its breakdown, its article, false friends and lookalikes; save it. Or [add many at once from a file](#many-cards-from-a-file). |
 | **Texts** | Learn a passage by heart. Paste a poem, song or dialogue, one line per row, and save: each line becomes a card, and "what comes next" cards show you the lines before and ask for the following one. |
 | **Discover** | Ready-made [word lists](#word-lists) from A1 to B2, and what to learn next: relatives of words you have, common words, and ideas from an AI, shaped by your interests. |
 | **Stats** | Activity, minutes studied today, words you mix up, weakest patterns, where your words come from. |
 | **Settings** | New cards per day (separately for your own cards, word lists and texts), directions, colours, sound, the "Easy to mix up" box, Latin American words, which tenses to practise, and a button to download a backup. |
+
+### Many cards from a file
+
+At the bottom of **Add**, drop or choose a CSV file: a table saved as text, one card per line, which any spreadsheet can save ("Save as → CSV").
+
+```
+Spanish,English,Notes,Tags
+el paraguas,umbrella,,weather
+echar,"to throw, to pour",echar de menos: to miss,verbs
+¿Qué tal?,How are things?,,
+```
+
+- **The first line names the columns.** Only **Spanish** (or `Español`, `Palabra`, `Word`) is needed. **English** (or `Inglés`, `Meaning`, `Translation`), **Notes** and **Tags** (several separated by `;`) are optional, in any order; other columns are ignored. Without such a line the columns are taken in order: Spanish, English, notes.
+- **You see everything first.** The app shows each row as it read it, how many cards would be added, and every row it would not add, with the reason: you already have the card, it is repeated in the file, or it is not a card. Nothing is stored until you press **Add**, and then all the cards are added or none.
+- **Missing English comes from the dictionary.** That is a guess, so the card says to check it.
+- **The Spanish is kept as written.** *gato* does not become *el gato*, so put the article in the file. If you have a card that differs only by its article, the preview points it out.
+- **They are ordinary cards of your own**, and come up in Review under your daily limit. You can give them all a tag before adding.
+- Semicolons or tabs between the fields work too, and so do the older ways Excel stores accents on Windows and on a Mac.
+
+The app shows what a file holds, but cannot vouch for what someone else wrote in it: read the preview. Above 20,000 new cards it asks once more, and a file larger than 20 MB is not read (both numbers are in `public/shared/limits.js`).
 
 ### Word lists
 

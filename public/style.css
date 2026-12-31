@@ -295,6 +295,12 @@ details summary { cursor: pointer; margin-top: 6px; }
 table.changes { font-size: 14px; margin: 8px 0; }
 table.changes td { vertical-align: top; }
 table.changes tr.set-aside td { opacity: .65; }
+/* Add: many cards from a file */
+.cardfile { margin-top: 48px; }
+.cardfile details { margin: 8px 0; }
+.dropzone { border: 1.5px dashed var(--line); border-radius: 12px; padding: 18px; text-align: center; color: var(--muted); margin: 12px 0; }
+.dropzone.over { border-color: var(--accent); background: var(--surface); }
+.scroll-x { overflow-x: auto; }
 nav a.news::after { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); margin-left: 5px; vertical-align: 2px; }
 @media (max-width: 600px) { .wordlist { grid-template-columns: 1fr; } .wordlist .row.end { justify-content: flex-start; max-width: none; } }
 

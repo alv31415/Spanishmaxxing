@@ -35,7 +35,7 @@ export function helpView(ctx) {
       row('Review words', 'Remember what is on your cards: the ones due today.'),
       row('Practise grammar', 'Conjugate verbs, and choose between ser and estar, por and para. Each new pattern is explained before you are asked. Works without any cards.'),
       row('Cards', 'Search, open and edit your deck.'),
-      row('Add', 'Make a new card from any Spanish word or phrase.'),
+      row('Add', 'Make a new card from any Spanish word or phrase, or many at once from a CSV file.'),
       row('Texts', 'Learn a passage by heart: a poem, a song, a dialogue. Each line becomes a card.'),
       row('Discover', 'Ready-made word lists to fetch, from A1 to B2, and suggestions for what to learn next.'),
       row('Stats', 'Your activity, where your words come from, and the ones you mix up.'),
@@ -69,7 +69,7 @@ export function helpView(ctx) {
     h('p', {}, 'Under what an AI wrote for you (a suggestion, example sentences, the story of a word, a sentence explanation) there are two thumbs. Say whether it helped, and why if you like: the AI is told the next time it writes that kind of thing. After a thumb down on a story or an explanation, “Write it again” asks for a better one. Settings lists what you have said, and can have stories and explanations asked for by themselves, without the button.'),
     h('p', {}, '“In context” lists sentences that use a card’s word, in any form: longer cards of yours and lines of your texts, found by themselves. With an AI set up, the card’s page has a button that asks for three short ones showing its different uses. A card that is a sentence itself (more than four words) has no button; it shows the longer cards and lines that hold the whole sentence, if there are any.'),
     h('p', {}, 'Click any word in a breakdown to see its meanings, where it comes from, words that share its origin, and its conjugation. With an AI set up, a button there has the origin told as a short story.'),
-    h('p', {}, 'Use typing mode now and then. What you typed is shown under the answer with its mistakes marked: a crossed-out letter does not belong, a dotted line is an accent to check, and _ is a letter you left out. When a wrong answer is really another word, the app remembers the pair and shows the two side by side from then on.'),
+    h('p', {}, 'Use typing mode now and then. What you typed is shown under the answer with its mistakes marked: a crossed-out letter does not belong, a dotted line is an accent to check, and _ is a letter or a space you left out. When a wrong answer is really another word, the app remembers the pair and shows the two side by side from then on.'),
     h('p', {}, '“Easy to mix up” shows a word beside the cards of yours that look or sound like it; during a review, only the ones you have studied. Two such words are never met for the first time on the same day: learning them together is what mixes them up. A word you already study is not held back. Settings can switch both off.'),
     h('div', { class: 'row' }, h('button', { class: 'btn', onclick: showHintsAgain }, 'Show the page hints again')),
 

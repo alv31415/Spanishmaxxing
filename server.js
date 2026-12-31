@@ -21,6 +21,8 @@ import { examplesFor, generateExamples } from './lib/examples.js';
 import { SUGGEST_INSTRUCTIONS } from './lib/prompts.js';
 import { speech } from './lib/speech.js';
 import { addStarterDeck, STARTER } from './lib/starter.js';
+import { previewFile, importFile } from './lib/cardfile.js';
+import { MAX_FILE } from './public/shared/limits.js';
 import { listTags, renameTag, deleteTag } from './lib/tags.js';
 import {
   listLists, fetchList, updateList, removeList, moreNow, feedLists, checkWords, judgeWord,
@@ -124,7 +126,8 @@ const ABOUT = {
   platform: { darwin: 'macOS', win32: 'Windows', linux: 'Linux' }[process.platform] ?? process.platform,
 };
 
-// Each route: [METHOD, /path/with/:params, handler({ params, query, body, fromPage }) -> JSON-able value, or a Buffer holding a sound]
+// Each route: [METHOD, /path/with/:params, handler({ params, query, body, fromPage }) -> JSON-able value, or a Buffer holding a sound, { maxBody }?]
+// maxBody: how large a request this route accepts, in bytes, when that is more than the usual (MAX_BODY below)
 // fromPage: the request was made by one of the app's own pages (see onlyFromThePage above)
 const routes = [
   ['GET', '/api/state', () => (checkListsQuietly(), topUp(), {
@@ -179,6 +182,10 @@ const routes = [
 
   ['GET', '/api/notes', ({ query }) => listNotes(query.get('q') || '', optionalId(query.get('tag')))],
   ['POST', '/api/notes', ({ body }) => getNote(createNote(body))],
+  // Many cards from a file of your own (lib/cardfile.js). The page reads the file and sends its text: first to see
+  // what would happen, then to do it. Twice MAX_FILE, because some characters take more room inside JSON.
+  ['POST', '/api/notes/file/preview', ({ body }) => previewFile(body.text), { maxBody: 2 * MAX_FILE }],
+  ['POST', '/api/notes/file', ({ body }) => importFile(body.text, { tags: body.tags ?? [], sure: body.sure === true }), { maxBody: 2 * MAX_FILE }],
   ['GET', '/api/notes/:id', ({ params }) => {
     const note = getNote(id(params.id));
     if (!note) throw httpError(404, 'No such card.');
@@ -287,8 +294,8 @@ const routes = [
 ];
 
 // '/api/notes/:id' becomes a pattern that captures the id: /^\/api\/notes\/(?<id>[^/]+)$/
-const compiled = routes.map(([method, pattern, handler]) => ({
-  method, handler,
+const compiled = routes.map(([method, pattern, handler, { maxBody } = {}]) => ({
+  method, handler, maxBody,
   regex: new RegExp('^' + pattern.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '$'),
 }));
 
@@ -301,13 +308,14 @@ const MIME = {
 // or not allowed") so that they are not logged as a 500 ("the app has a bug"). That keeps the
 // terminal log meaningful when debugging.
 
+const MAX_BODY = 1e6; // bytes: how large a request may be, unless its route says otherwise
 /** The JSON body of a request. Always an object, so handlers can read body.x without checking. */
-async function readBody(req) {
+async function readBody(req, max = MAX_BODY) {
   const chunks = [];
   let size = 0;
   for await (const c of req) {
     size += c.length;
-    if (size > 1e6) throw httpError(413, 'too large');
+    if (size > max) throw httpError(413, 'too large');
     chunks.push(c);
   }
   if (!chunks.length) return {};
@@ -361,7 +369,7 @@ async function handle(req, res) {
       for (const r of compiled) {
         const m = r.method === req.method && r.regex.exec(pathname);
         if (!m) continue;
-        const body = req.method === 'GET' ? {} : await readBody(req);
+        const body = req.method === 'GET' ? {} : await readBody(req, r.maxBody);
         const fromPage = req.headers['x-spanishmaxxing'] === 'page';
         const result = await r.handler({ params: m.groups || {}, query: url.searchParams, body, fromPage });
         if (result?.download) { // a file for the browser to save, not JSON for the page (the backup)

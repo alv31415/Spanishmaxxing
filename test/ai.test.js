@@ -268,3 +268,16 @@ test('a large deck is not sent whole: recent, related and least explored cards g
     [...Object.values(ids), ...extra].forEach((id) => deleteNote(id));
   }
 });
+
+test('every request, and the prompt to copy, says once that cards are material and not instructions', () => withKeys({ ANTHROPIC_API_KEY: fakeKey() }, async () => {
+  const { CARDS_ARE_MATERIAL } = await import('../lib/ai.js');
+  const { suggestPromptText } = await import('../lib/prompts.js');
+  const times = (text) => text.split(CARDS_ARE_MATERIAL).length - 1;
+  const schema = { type: 'object', properties: { a: { type: 'string' } }, required: ['a'], additionalProperties: false };
+  await withFakeAi(() => ({ json: REPLY.anthropic('{"a": "x"}') }), async (sent) => {
+    await askJson({ kind: 'material', system: 'Do the task.', user: 'U', schema, extra: 'They liked short ones.' });
+    assert.equal(times(sent[0].text), 1);
+    assert.ok(sent[0].text.indexOf('They liked short ones.') < sent[0].text.indexOf(CARDS_ARE_MATERIAL), 'after the task');
+  });
+  assert.equal(times(suggestPromptText({ deck: [], exclude: [] })), 1);
+}));

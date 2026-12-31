@@ -97,12 +97,20 @@ test('a typed answer is marked where it went wrong', () => {
     ['¿Donde esta?', '¿Dónde está?', '¿D(o)nde est(a)?'],
     ['Mañana levanto a las siete', 'Mañana me levanto a las siete', 'Mañana __ levanto a las siete'],
     ['me levanto a las', 'me levanto a las siete', 'me levanto a las _____'],
+    ['tengohambre', 'tengo hambre', 'tengo_hambre'],  // a forgotten space
+    ['tengohanbre', 'tengo hambre', 'tengo_ha[n]bre'],
+    ['Nolosé, no', 'no lo sé', 'No_lo_sé, [no]'],
+    ['hoy tengohambre mucha', 'hoy tengo mucha hambre', 'hoy [tengohambre] mucha ______'],
     ['no sé', 'Mañana me levanto a las siete', '[no sé]'],
     ['???', 'perro', '[???]'],
     ['cancio\u0301n', 'canción', 'canción'],         // an accent typed as a character of its own
   ]) assert.equal(es(typed, spanish), expected, `${typed} for ${spanish}`);
   assert.deepEqual(compareTyped('  ', { spanish: 'x', english: 'x' }), [], 'nothing was typed');
   assert.deepEqual(compareTyped('a '.repeat(400), { spanish: 'x', english: 'x' }).map((p) => p.mark), [null], 'far too long to mark');
+  const line = 'una palabra que se repite '.repeat(19).trim(), start = performance.now();
+  compareTyped(line.replaceAll(' ', ''), { spanish: line, english: 'x' });
+  compareTyped(line.replaceAll('que se', 'quese'), { spanish: line, english: 'x' });
+  assert.ok(performance.now() - start < 1500, 'a long line with its spaces forgotten does not hold up the page');
 });
 
 test('an English answer is marked against the meaning it is most like', () => {
@@ -110,6 +118,7 @@ test('an English answer is marked against the meaning it is most like', () => {
   const en = (typed, c = card) => marked(typed, c, 'es2en');
   assert.deepEqual(['Talk', 'to speek', 'tolk', 'talk, sing', 'to house'].map((t) => en(t)), ['Talk', 'to spe[e]k', 't[o]lk', 'talk, [sing]', 'to [house]']);
   assert.equal(en('tired', { spanish: 'x', english: 'to be tired' }), '__ tired');
+  assert.equal(en('icecream', { spanish: 'x', english: 'ice cream' }), 'ice_cream');
   assert.equal(en('dont', { spanish: 'x', english: "don't" }), 'don_t');
   assert.equal(en('house', { spanish: 'x', english: '' }), '[house]', 'a card without a meaning');
 });

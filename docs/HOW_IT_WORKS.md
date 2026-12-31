@@ -58,6 +58,7 @@ Step 1 also sends how many times the card had been answered when you saw it. If 
 | `lib/notes.js`, `lib/tags.js` | Cards and tags |
 | `lib/starter.js` | The example cards offered to a new user |
 | `lib/stats.js`, `lib/suggest.js` | Statistics; suggestions |
+| `lib/csv.js`, `lib/cardfile.js` | Many cards from a file of your own: reading the table; comparing it with your deck and adding |
 | `lib/wordlists.js` | Ready-made word lists (A1 to B2): fetching one, turning its words into cards a few a day, "check what I already know", noticing when the source changes a list and recording what that did |
 | `lib/spanishforge.js`, `lib/zip.js` | Reading the file those lists come in: what is taken from it and what is changed; unpacking a ZIP |
 | `lib/ai.js` | The AI providers, their keys, and sending them a question |
@@ -82,6 +83,7 @@ Step 1 also sends how many times the card had been answered when you saw it. If 
 | `public/ui/grammar.js` | The "How this sentence works" box under a breakdown |
 | `public/ui/examples.js` | The "In context" list of example sentences |
 | `public/ui/opinion.js` | The two thumbs under something the AI wrote, and "Write it again" |
+| `public/ui/card-file.js` | "Add many from a file", on the Add page |
 | `public/ui/wordlists.js` | The "Word lists" part of the Discover page (the check has its own page, `public/views/check.js`) |
 | `public/ui/speak.js` | Playing sound (the Mac's voice from `lib/speech.js`, else the browser's) |
 | `public/ui/card-form.js`, `card-editor.js` | Adding and editing a card, on a page or in the side panel |
@@ -91,8 +93,9 @@ Step 1 also sends how many times the card had been answered when you saw it. If 
 | File | Read it to understand |
 |---|---|
 | `public/shared/text-split.js` | Cutting a pasted text into lines |
+| `public/shared/text-of.js`, `limits.js` | Turning a file's bytes into text; how large a file of cards may be |
 | `public/shared/spanish.js` | Syllables, stress, rhyme, checking a typed answer, and the "same card" key |
-| `public/shared/typed-marks.js` | Where a typed answer went wrong, letter by letter |
+| `public/shared/typed-marks.js`, `align.js` | Where a typed answer went wrong, letter by letter; lining two lists up, to find what is missing and what is extra |
 | `public/shared/similar.js` | When two words are easy to confuse, and which letters tell them apart |
 | `public/shared/letters.js` | Letters that are not said the way they look (the h of *hola*) |
 | `public/shared/verbs.js` | Regular endings, and sorting verbs into patterns |
@@ -262,9 +265,9 @@ Stress is shown on the question side of a card too. It gives nothing away, becau
 
 ### Marking a typed answer (`public/shared/typed-marks.js`)
 
-`checkTyped()` in `spanish.js` gives the verdict: right, accents, article or wrong. `compareTyped()` says where the mistake is. It lines up what you typed with the answer in the cheapest way, where a wrong, extra or missing letter costs 2 and a wrong accent 1. This is the classic "edit distance", and the walk back through its table gives the marks. *pero* for *perro* comes out as per_o, and in *cancion* only the o is marked.
+`checkTyped()` in `spanish.js` gives the verdict: right, accents, article or wrong. `compareTyped()` says where the mistake is. It lines up what you typed with the answer in the cheapest way (`align()` in `public/shared/align.js`), where a wrong, extra or missing letter costs 2 and a wrong accent 1. This is the classic "edit distance", and the walk back through its table gives the marks. *pero* for *perro* comes out as per_o, and in *cancion* only the o is marked.
 
-It does this twice. Words are lined up first, so that a forgotten word leaves one gap instead of shifting everything after it; then the letters inside each pair of words. When more than half of a word is different it is another word, not a slip, and all of it is crossed out. For an English answer, what you typed is compared with whichever of the card's meanings it is most like.
+It does this twice. Words are lined up first, so that a forgotten word leaves one gap instead of shifting everything after it; then the letters inside each pair of words. Before that, `cutJoined()` looks for forgotten spaces: *tengohambre* is nearly the same as *tengo* and *hambre* written together, so it is cut there and shown as tengo_hambre. When more than half of a word is different it is another word, not a slip, and all of it is crossed out. For an English answer, what you typed is compared with whichever of the card's meanings it is most like.
 
 ### Origins (`lib/wiktionary.js`, `lib/breakdown.js`)
 
@@ -417,6 +420,20 @@ Of the words in the Cervantes syllabus, the lists contain 75% at A1, 67% at A2, 
 
 A new file is compared with your copy word by word. If your level is the same, nothing happens. Otherwise the new version is stored whole in `word_lists.pending`, and that is all the check ever does. Discover then shows, for every word, what the list said before and after and what taking it in would do to your card (`listUpdate()`). `applyListUpdate()` takes it in, in one transaction (all of it or none of it). Only a card that was made by the list and still says exactly what the list gave it is rewritten. No card is deleted and no schedule changes. `ignoreListUpdate()` changes nothing and remembers the fingerprint, so the same version is not offered twice. Both write every word to `list_changes`.
 
+### Many cards from a file (`lib/csv.js`, `lib/cardfile.js`)
+
+A CSV file is a table written as text: one row per line, with commas between the fields. The work is split in three, so that each part can be used without the others:
+
+1. **Bytes to text** (`textOf()` in `public/shared/text-of.js`). A page cannot hand the server a path on your disk, so the browser reads the file. Not every program stores *ñ* as the same number, so `textOf()` works out which scheme was used.
+2. **Text to rows** (`readTable()` in `lib/csv.js`). It finds the separator and the columns, checks every field, and marks each row `ok`, `twice` or `bad`. It knows nothing about your deck, so any other source of such a table can use it.
+3. **Rows to cards** (`lib/cardfile.js`). `readCards()` compares the rows with your deck. `previewFile()` returns the result for the page to show, and `importFile()` creates the notes. Both call `readCards()`, so the preview cannot say one thing and adding do another. The server keeps nothing in between: the page sends the text again.
+
+**All or nothing.** `importFile()` runs inside `tx()`, a transaction: if one card fails, the database goes back to how it was. Each card is made by `createNote()`, like one added by hand, with `source = 'import'`. That counts as a card of your own in the daily limits.
+
+**Nothing in the file is trusted.** Every field has a longest length, and its text only ever reaches the database as a value and the page as text, never as a command or as HTML. A forgotten closing quote would swallow the rest of the file into one field, so it is reported with its line number instead.
+
+**Limits.** Above `ASK_ABOVE` new cards the page asks once more, and the server refuses unless the request says so (`sure`). Requests are normally limited to 1 MB (`MAX_BODY` in `server.js`); the two file routes name a larger limit of their own, the fourth element of a route.
+
 ## 8. The AI (`lib/ai.js` and `lib/prompts.js`)
 
 `lib/prompts.js` holds what is asked, behind six functions: `draftCard`, `exampleSentences`, `explainSentence`, `suggestWords`, `tellStory` and `translateLines` (a whole text in one request). `lib/ai.js` sends it to the provider chosen in Settings, through the Vercel AI SDK, which translates one kind of request into what Claude, OpenAI or Gemini expects. Requests go straight to the provider, not through Vercel.
@@ -425,6 +442,7 @@ Design rules:
 
 - **Optional.** Every function returns `{ ok: true, data }` or `{ ok: false, reason }` and never throws for expected problems (no key, no credits, offline). Callers fall back to the dictionary.
 - **Structured output.** Each request includes a JSON schema, so the reply is data with the expected fields, not free text. `checkShape()` checks it again, because providers differ in how strictly they follow a schema.
+- **Cards are material, not instructions.** A file or a word list may be somebody else's writing, and it travels to the AI inside the request. One sentence, `CARDS_ARE_MATERIAL`, is added after the instructions of every request to say so. It is a precaution; the real protection is that the app only ever stores and shows an answer.
 - **Cached.** Answers are stored in `ai_cache`, so asking about the same phrase twice costs nothing. An answer is filed under a hash (a fixed-length fingerprint) of two things only: the kind of question and its subject, such as the sentence or the word. The model, the wording of the instructions and the meaning on your card are deliberately left out, so an answer you paid for is still found after you change model or edit the card; "Write it again" is how you replace one. Which model wrote an answer is still recorded, in the column `model` beside it; it is just not part of the label. Three rules keep the cache honest (`askJson()` in `lib/ai.js`):
   - Only a usable answer is saved. Each prompt says what usable means (`usable` in `lib/prompts.js`: a translation that is not empty, an explanation with a pattern or with a role for every word). Saving first and judging afterwards would hand the same bad answer back on every retry.
   - A saved answer is checked again when read. If the fields asked for have changed since, it counts as not saved.
@@ -578,6 +596,7 @@ All styling is in `public/style.css`: the page code only names classes. The one 
 | Change the example cards for new users | `STARTER` in `lib/starter.js` |
 | Change how the words of a list are read or corrected | `lib/spanishforge.js`: `TWO_WORDS`, `ENGLISH_FIXES` and `AMERICAN` are the parts written by hand |
 | Offer another word list | An entry in `CATALOGUE` in `lib/wordlists.js`, and a function that turns its file into words, as `readLevel()` does |
+| Accept another column name in a card file | `COLUMNS` in `lib/csv.js` |
 | Add a statistic | Compute it in `lib/stats.js`, draw it in `public/views/stats.js` |
 | Add a setting | A default and a validity rule in `lib/db.js`, a control in `public/views/settings.js`. No database upgrade step is needed: settings are stored as key/value rows |
 | Add a field to cards | The column in `lib/db.js` (see below), then `lib/notes.js`, then the forms in `ui/card-form.js` (adding: shown by the Add page and by the side panel) and `ui/card-editor.js` (editing: shown by the card's page and by the side panel) |
@@ -629,8 +648,8 @@ There is no shared library: each app has its own copy of these files, so that ei
 
 | How alike | Files |
 |---|---|
-| The same, or all but the comments | `lib/errors.js`, `public/ui/dom.js`, `public/shared/latest-only.js`, `public/shared/one-at-a-time.js`, `public/shared/keys.js`, `public/ui/tags.js`, `scripts/download.js` |
+| The same, or all but the comments | `lib/errors.js`, `public/ui/dom.js`, `public/shared/latest-only.js`, `public/shared/one-at-a-time.js`, `public/shared/keys.js`, `public/shared/align.js`, `public/ui/tags.js`, `scripts/download.js` |
 | The same work, with small differences (names, wording, a column more or less) | `lib/fsrs.js`, `lib/ai.js`, `lib/tags.js`, `lib/opinions.js`, `public/app.js`, `public/ui/api.js`, `scripts/libraries.js`, `public/ui/opinion.js`, `public/ui/tree.js`, `public/ui/card-editor.js`, `public/shared/review-logic.js`, `public/shared/feedback.js`, `public/shared/tree-depth.js`, `public/views/cards.js`, `public/views/check.js`, `public/views/texts.js`, `public/views/text.js` |
-| The same plan, written for each app | `server.js`, `lib/db.js`, `lib/scheduler.js`, `lib/notes.js`, `lib/texts.js`, `lib/wordlists.js`, `lib/stats.js`, `lib/suggest.js`, `public/ui/common.js`, `public/ui/wordlists.js`, `public/views/review.js`, `public/views/settings.js`, `public/views/discover.js`, `public/views/stats.js`, `scripts/launch.js`, `scripts/sandbox.js`, `install.sh` |
+| The same plan, written for each app | `server.js`, `lib/db.js`, `lib/scheduler.js`, `lib/notes.js`, `lib/texts.js`, `lib/wordlists.js`, `lib/cardfile.js`, `lib/stats.js`, `lib/suggest.js`, `public/ui/common.js`, `public/ui/wordlists.js`, `public/ui/card-file.js`, `public/shared/limits.js`, `public/views/review.js`, `public/views/settings.js`, `public/views/discover.js`, `public/views/stats.js`, `scripts/launch.js`, `scripts/sandbox.js`, `install.sh` |
 
 A fix to the first group can be copied as it is, and one to the second usually applies with `cherry-pick`. In the third, look whether the same mistake is there and mend it by hand. Everything about the language itself (stress, origins, verbs and grammar here; characters and tones there) belongs to one app only. To see how two copies differ now: `git diff main:lib/tags.js mandarin/main:lib/tags.js`.

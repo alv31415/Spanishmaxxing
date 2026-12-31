@@ -351,7 +351,7 @@ export async function reviewView(ctx) {
       typing ? h('div', { class: 'typed' }, input) : null,
       // What you typed, right under the answer so that the two can be compared, with every letter marked.
       flipped && verdict ? h('div', { class: 'typed-back center mt12' },
-        h('div', { class: 'marks', title: 'What you typed. Crossed out: not in the answer. Dotted line: check the accent. _ : a letter is missing.' },
+        h('div', { class: 'marks', title: 'What you typed. Crossed out: not in the answer. Dotted line: check the accent. _ : a letter or a space is missing.' },
           typedParts.map((part) => h('span', { class: part.mark || '' }, part.text))),
         h('div', { class: `verdict ${verdict}` }, verdictText)) : null,
       flipped ? equivalentsBox(card.equivalents) : null,
