@@ -23,6 +23,18 @@ test('the dictionary finds forms, articles and the right reading', () => {
   assert.match(autoEnglish('mañana').english, /tomorrow/);
 });
 
+test('automatic translations are short and give the everyday meaning', () => {
+  const says = Object.fromEntries('de por sí esto había ni policía sobre'.split(' ').concat('el perro').map((w) => [w, autoEnglish(w).english]));
+  assert.deepEqual(says, { de: 'of, from', por: 'for, because of, by, through', sí: 'yes', esto: 'this', había: 'there was, there were; had', ni: 'nor, not even', policía: 'police, police officer', sobre: 'on, about, over', 'el perro': 'dog' });
+  assert.equal(autoEnglish('así').english, 'like this; like that; as such; thus; so; thereby; this way'); // cut after a whole meaning
+  assert.equal(autoEnglish('usted').english, 'you (formal)');
+  // a form is read as the form, unless an article says it is the other word
+  assert.deepEqual(['son', 'era', 'pasa', 'mala'].map((w) => lookupWord(w).lemma), ['ser', 'ser', 'pasar', 'malo']);
+  assert.match(autoEnglish('la llama').english, /flame/);
+  assert.match(autoEnglish('las flores').english, /^flower/);
+  assert.deepEqual([withArticle('era'), withArticle('policía')], ['', 'la policía']);
+});
+
 test('origins: the days of the week belong together, families are real relatives', () => {
   const days = sameOrigin('miércoles').flatMap((g) => g.words.map((w) => w.word));
   for (const day of ['lunes', 'martes', 'jueves', 'viernes']) assert.ok(days.includes(day), day);

@@ -11,7 +11,7 @@ import { deleteNote, createNote, getNote, updateNote } from '../lib/notes.js';
 import { uploadBackup } from '../lib/backup.js';
 import { isPublicAddress, checkLink, download, ask, playNetwork } from '../lib/link.js';
 import {
-  readLinkList, previewLink, addLink, removeList, listLists, feedLists, checkLists, listUpdate, applyListUpdate, fetchList, forgetSite, allowSite, moreNow,
+  readLinkList, previewLink, addLink, removeList, listLists, feedLists, checkLists, listUpdate, applyListUpdate, fetchList, updateList, forgetSite, allowSite, moreNow,
 } from '../lib/wordlists.js';
 
 const db = openDb();
@@ -464,8 +464,9 @@ test('a ready-made list replaces the dictionary’s guess on a card, and nothing
   const cheese = db.prepare("SELECT id FROM notes WHERE spanish = 'el queso'").get().id;
   updateNote(cheese, { spanish: 'el queso', english: 'my cheese' }, db); // saved by you: no longer a guess
   const table = card('la mesa');
-  const a1 = await fetchList('a1', { get: async () => ({ file: phrases(A1), etag: '"1"' }) }, db);
-  assert.equal(a1.translated, 1);
+  await fetchList('a1', { get: async () => ({ file: phrases(A1), etag: '"1"' }) }, db);
+  assert.deepEqual(state('a1').replaced.map((r) => [r.spanish, r.after]), [['el perro', 'dog (A1)']]); // shown until you have seen it
+  assert.deepEqual(updateList('a1', { seen: true }, db).replaced, []);
   assert.deepEqual([card('el perro'), card('la uva').english, card('el queso').english, card('la mesa')], [{ english: 'dog (A1)', flagged: 0 }, 'grape', 'my cheese', table]);
   // the word becomes a card only now: the ready-made translation is used from the start
   const late = await add(HEAD + 'el gato,\n', { url: 'https://lists.example/2.csv', name: 'Late' });
@@ -476,6 +477,22 @@ test('a ready-made list replaces the dictionary’s guess on a card, and nothing
   assert.deepEqual(listUpdate('a1', db).items.map((i) => [i.spanish, i.card, i.cardAfter]), [['la mesa', 'updated', 'table (A1)']]);
   applyListUpdate('a1', Date.now(), db);
   assert.deepEqual(card('la mesa'), { english: 'table (A1)', flagged: 0 });
+});
+
+test('a word that loses its English in a linked list takes it from a ready-made list, else from the dictionary', async () => {
+  const { id } = await add(HEAD + 'el perro,hound\nla uva,berry\nel queso,cheddar\n');
+  moreNow(id, Date.now(), db);
+  updateNote(db.prepare("SELECT id FROM notes WHERE spanish = 'el queso'").get().id, { spanish: 'el queso', english: 'my cheese' }, db);
+  const A1 = [['perro', 'dog (A1)', 'm'], ['queso', 'cheese (A1)', 'm']].map(([spanishText, englishText, gender]) => ({ spanishText, englishText, englishVariants: [], cefr: 'A1', partOfSpeech: 'noun', gender, frequencyRank: 5, regionalVariants: [], forms: [] }));
+  await fetchList('a1', { get: async () => ({ file: zipOf('phrases.json', JSON.stringify(A1)), etag: '"1"' }) }, db);
+  assert.equal(card('el perro').english, 'hound'); // the linked list's own wording stays when A1 is added
+  await checkLists({ get: async () => ({ unchanged: true }), getLink: play(HEAD + 'el perro,\nla uva,\nel queso,\n'), force: true }, db);
+  const items = Object.fromEntries(listUpdate(id, db).items.map((i) => [i.spanish, [i.card, i.cardAfter]]));
+  assert.deepEqual([items['el perro'], items['el queso']], [['updated', 'dog (A1)'], ['edited', 'my cheese']]); // shown before you decide
+  assert.equal(items['la uva'][0], 'updated');
+  applyListUpdate(id, Date.now(), db);
+  assert.deepEqual([card('el perro'), card('la uva').flagged, card('el queso').english], [{ english: 'dog (A1)', flagged: 0 }, 1, 'my cheese']);
+  assert.match(card('la uva').english, /grape/);
 });
 
 test('what is wrong with a list’s source is said on the list, and your copy stays', async () => {
@@ -524,7 +541,7 @@ test('removing a site stops the checks of its lists, and “Allow” starts them
   await go();
   assert.deepEqual([asked, state(id).askSite], [1, 'lists.example']);
   assert.match(state(id).checkProblem, /isn’t checked for updates/);
-  assert.throws(() => allowSite('elsewhere.example', db), { status: 400 }); // only a site one of your lists needs
+  assert.throws(() => allowSite('elsewhere.example', db), { status: 404 }); // only a site one of your lists needs
   allowSite('lists.example', db);
   await go();
   assert.deepEqual([asked, state(id).askSite, state(id).checkProblem], [2, null, null]);
@@ -562,6 +579,7 @@ test('a deck from before this version gains the new columns and keeps its lists'
   migrate(old);
   assert.deepEqual({ ...old.prepare('SELECT id, etag, url, modified FROM word_lists').get() }, { id: 'a1', etag: '"abc"', url: '', modified: '' });
   assert.equal(old.prepare('SELECT guessed FROM list_words').get().guessed, 0);
+  assert.equal(old.prepare('SELECT notice FROM word_lists').get().notice, '');
   assert.equal(old.prepare('PRAGMA user_version').get().user_version, MIGRATIONS.length);
   migrate(old); // again: nothing to do, and no error
   old.close();

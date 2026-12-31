@@ -119,6 +119,15 @@ export function wordLists() {
       await draw();
     };
 
+    // The cards that only had the dictionary's translation, and took this list's when you added it. Shown until "Got it".
+    const SHOWN = 8;
+    const replaced = !f.replaced.length ? null : h('div', { class: 'changed' },
+      h('p', { class: 'small' }, h('b', {}, `This list replaced ${plural(f.replaced.length, 'automatic translation')} in your cards:`)),
+      h('ul', { class: 'small' }, f.replaced.slice(0, SHOWN).map((r) => h('li', {},
+        h('a', { href: '#/note/' + r.noteId }, es(r.spanish)), ': ', h('span', { class: 'muted' }, r.before), ' → ', r.after))),
+      f.replaced.length > SHOWN ? h('p', { class: 'muted small' }, `…and ${f.replaced.length - SHOWN} more.`) : null,
+      h('button', { class: 'btn small', onclick: () => change({ seen: true }) }, 'Got it'));
+
     // The list's source has changed since you fetched it. Nothing has been taken in: this box says
     // what would change, word by word and card by card, and waits for you to decide.
     const details = h('div');
@@ -193,6 +202,7 @@ export function wordLists() {
           h('b', {}, f.solid), ' solid · ', h('b', {}, f.cards - f.solid), ' more in your deck · ', h('b', {}, f.waiting), ` waiting, of ${f.total} words`,
           h('span', { class: 'muted', title: 'Solid words are ones you should remember for at least three weeks' }, ' ⓘ')),
         h('p', { class: 'muted small' }, `${plural(f.started7, 'word')} started in the last 7 days. `, paceText),
+        replaced,
         updateBox,
         checkText,
         f.waiting ? checkSwitch(f.placement, (e) => change({ placement: e.target.checked })) : null,
@@ -225,9 +235,8 @@ export function wordLists() {
   /** Once a list is stored: straight to the check, if you asked for it and your cards suggest there is anything to ask about. */
   async function added(list, placement) {
     if (!box.isConnected) return; // you went to another page while it downloaded: the list is there, and you stay where you are
-    const better = list.translated ? `. It replaced ${plural(list.translated, 'automatic translation')} in your cards.` : '';
-    if (placement && list.toCheck) { toast(`${list.title} added: ${plural(list.toCheck, 'word')} to check${better}`); location.hash = '#/check/' + list.id; return; }
-    toast(better ? `${list.title} added${better}` : placement ? `${list.title} added. None of its words look familiar from your cards.` : `${list.title} added`);
+    if (placement && list.toCheck) { toast(`${list.title} added: ${plural(list.toCheck, 'word')} to check`); location.hash = '#/check/' + list.id; return; }
+    toast(placement ? `${list.title} added. None of its words look familiar from your cards.` : `${list.title} added`);
     await draw();
   }
   const link = listLink({ checkSwitch, added, changed: () => draw() }); // made once, so that what you typed stays while the lists are redrawn
