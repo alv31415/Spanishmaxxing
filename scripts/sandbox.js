@@ -39,5 +39,5 @@ process.env.PORT ||= '4758';
 if (args.includes('--no-ai')) process.env.SPANISH_NO_AI = '1';        // lib/ai.js then behaves as if there were no key
 console.log('SANDBOX: changes here do not affect your real deck.'
   + (process.env.SPANISH_NO_AI === '1' ? ' The AI is switched off.' : ' The AI still uses your real key and credits (add --no-ai to switch it off).'));
-const { start } = await import('../server.js'); // imported only now, so it sees the variables set above
-await start();
+const { startInTerminal } = await import('../server.js'); // imported only now, so it sees the variables set above
+await startInTerminal();

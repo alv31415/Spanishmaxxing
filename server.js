@@ -41,11 +41,16 @@ const id = (value) => {
   return Number(value);
 };
 
-/** Which tag a review request is for (null = all cards), plus the list of tags for the page's menu. */
+/**
+ * Which tag a review request is for (null = all cards), plus the list of tags for the page's menu.
+ * The page sends the tag's name along with its id. If tag 3 now has another name, it is not the tag
+ * that was chosen: that one is gone and a new tag was given its id. The answer is then all cards.
+ */
 function reviewScope(query) {
-  const tags = listTags();
-  const tag = tags.find((t) => t.id === Number(query.get('tag')))?.id ?? null;
-  return { tag, tags };
+  const tags = listTags(), name = query.get('name');
+  const found = tags.find((t) => t.id === Number(query.get('tag')));
+  const same = found && (name == null || found.name.toLowerCase() === name.toLowerCase());
+  return { tag: same ? found.id : null, tags };
 }
 // Two shapes that recur in the table of routes below.
 /** An id that may be absent (?tag=3, or no tag at all): the id, or null. */
@@ -123,6 +128,7 @@ const ABOUT = {
 // fromPage: the request was made by one of the app's own pages (see onlyFromThePage above)
 const routes = [
   ['GET', '/api/state', () => (checkListsQuietly(), topUp(), {
+    app: 'spanishmaxxing', // who is answering: the launcher asks before it opens a busy port in the browser (scripts/launch.js)
     counts: counts(Date.now(), db, null, { why: 'never' }),
     nextDue: nextDue(),
     settings: getSettings(),
@@ -399,7 +405,20 @@ export function start(port = Number(process.env.PORT) || 4757) {
   }));
 }
 
+/**
+ * start(), for the two commands typed in a terminal (`npm start` and `npm run sandbox`). The usual
+ * reason for a failed start is that the app is already open, so that is said in a sentence instead
+ * of a page of error text. (Opening by double-click has its own answer to this: scripts/launch.js.)
+ */
+export async function startInTerminal() {
+  try { await start(); } catch (e) {
+    if (e.code !== 'EADDRINUSE') throw e; // EADDRINUSE: another program is already listening on this port
+    console.error(`Port ${e.port} is already in use, so the app is probably open already: try http://localhost:${e.port}. To start it afresh, stop the other copy first.`);
+    process.exit(1);
+  }
+}
+
 // Start straight away when run as `node server.js`, but not when another file imports this one
-// (the tests and scripts/sandbox.js call start() themselves).
+// (the tests, scripts/launch.js and scripts/sandbox.js do the starting themselves).
 // realpathSync: compare real locations, so starting through a shortcut (symlink) still counts.
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) start();
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) await startInTerminal();

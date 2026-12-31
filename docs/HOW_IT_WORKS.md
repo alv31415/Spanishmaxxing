@@ -351,6 +351,8 @@ Every number on the Stats page is computed on request from the notes and the `re
 
 Cards are counted only in the directions chosen in Settings (`studiedDirections()` in `lib/scheduler.js`), so "coming due" never lists cards Review will not offer. Past answers are all counted, whichever direction they were in.
 
+"Minutes today" adds up how long each card was on screen before you graded it (`reviews.duration_ms`). At most two minutes count for one card, because a longer time usually means you walked away.
+
 ## 7. Suggestions (`lib/suggest.js`)
 
 **Offline.** First relatives of words you have (from `links` and `roots`), at most two per word, the most common first; then the most frequent words of Spanish you do not have. Words of a list you fetched are left out, because they arrive by themselves. Anything that looks like a word you are still learning is left out until you know it.
@@ -461,7 +463,7 @@ Below the list, `handle()` is the plumbing every request goes through: work out 
 
 Only a 500 is printed in the terminal, so the terminal shows real bugs and nothing else.
 
-**Starting.** `start(port)` creates the server. Running `node server.js` calls it for you; the tests and the sandbox script import the file and call `start()` themselves, the tests with port 0, which means "any free port".
+**Starting.** `start(port)` creates the server. Running `node server.js` calls it for you; the tests and the sandbox script import the file and call `start()` themselves, the tests with port 0, which means "any free port". A port can have only one program listening on it, so a second copy cannot start. `startInTerminal()` turns that error into one sentence with the address to open; the launcher opens the copy that is already running, after checking by the name in `/api/state` that it is this app (`isOurs()`).
 
 ## 10. The interface (`public/`)
 
@@ -517,7 +519,7 @@ Everything a view does outside its own page goes through `ctx`. That is what sto
 
 **Coming back to a page as you left it.** The router does this for every page, so no page has scrolling code of its own. Going Back or Forward in the browser reopens a page at the place you had scrolled to: each step of the browser's history gets a number (stored in `history.state`), and the router notes the scroll position of the step being left. A page that also wants its own state back (the search box and chosen tag on Cards) says so in one line with `ctx.keep()` and reads it from `ctx.kept`; such a page reopens at its scroll position however you return to it. All of this lasts while the app is open in the tab.
 
-**The remembered tag.** Which tag Review is narrowed to is remembered between visits (`reviewScope` in `ui/common.js`). A deleted tag is forgotten as soon as Review or Cards learns that it is gone, because the database may give its id to the next tag you make.
+**The remembered tag.** Which tag Review is narrowed to is remembered between visits (`reviewScope` in `ui/common.js`), by its id and its name together. The id alone is not enough, because the database may give the id of a deleted tag to the next tag you make. Review sends both, and if the tag with that id now has another name, the server answers with all cards and the choice is forgotten. Renaming the tag on Cards updates the remembered name.
 
 ### Reading one view: Review
 
@@ -591,7 +593,7 @@ Three things to know about the tests. They use the real dictionary, so it must h
 | `npm run sandbox -- --copy` | A fresh copy of your real deck to experiment on. |
 | `npm run sandbox -- --no-ai` | The AI switched off for this run. Without it the sandbox uses your real keys, and so your real credits. Can be combined with the others. |
 
-How it works: `lib/db.js` decides where the data lives from an environment variable, `SPANISH_DATA_DIR`. [scripts/sandbox.js](../scripts/sandbox.js) sets that variable to `data/sandbox`, picks another port, and then starts the ordinary server. The same code runs; only the data folder differs. The page shows a "sandbox" label next to the title so you can tell the two apart. Page hints are remembered separately as well, because the browser stores them per address and the port is part of the address.
+How it works: `lib/db.js` decides where the data lives from an environment variable, `SPANISH_DATA_DIR`. [scripts/sandbox.js](../scripts/sandbox.js) sets that variable to `data/sandbox`, picks another port, and then starts the ordinary server. The same code runs; only the data folder differs. The page shows a "sandbox" label next to the title so you can tell the two apart. The API keys are the real app's (there is one `.env`), so Settings in the sandbox shows which are saved but has no form to change them. Page hints are remembered separately as well, because the browser stores them per address and the port is part of the address.
 
 ## 12. Debugging
 

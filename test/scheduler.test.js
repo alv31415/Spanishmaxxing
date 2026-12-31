@@ -315,3 +315,19 @@ test('counting the phrases in line can stop early, and gives the same number up 
     assert.equal(ready(), 2, 'a phrase met today is no longer in line');
   });
 });
+
+test('minutes today: the time spent on today\'s cards, with at most two minutes for one card', async () => {
+  await withNotes([['reloj', 'clock'], ['hora', 'hour'], ['minuto', 'minute']], ({ ids, db, cardOf }) => {
+    const now = quietDay();
+    const study = (i, durationMs, at) => answer(cardOf(ids[i], 'es2en').id, 3, { now: at, durationMs });
+    const today = () => stats(now, db).totals.minutesToday;
+    study(0, 90_000, now - DAY);
+    assert.equal(today(), 0, 'yesterday does not count');
+    study(1, 60_000, now);
+    assert.equal(today(), 1);
+    study(2, 60 * MIN, now); // left on screen for an hour
+    assert.equal(today(), 3);
+    study(0, null, now);     // an answer whose time is not known adds nothing
+    assert.equal(today(), 3);
+  });
+});

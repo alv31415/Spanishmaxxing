@@ -104,6 +104,28 @@ test('reviewing one tag: the numbers say how many cards wait outside it', () => 
   }
 }));
 
+test('a remembered tag is only that tag while it still has the name it was remembered with', () => withServer(async ({ base }) => {
+  const { createNote, deleteNote } = await import('../lib/notes.js');
+  const get = async (path) => (await fetch(`${base}/api/${path}`)).json();
+  const first = createNote({ spanish: 'rojo', english: 'red', tags: ['Días'] });
+  const { id } = (await get('tags'))[0];
+  const chosen = async (name) => {
+    const query = `?tag=${id}` + (name ? '&name=' + encodeURIComponent(name) : '');
+    const [next, counts] = [await get('review/next' + query), await get('review/counts' + query)];
+    assert.equal(next.tag, counts.tag, 'both requests agree');
+    return next.tag;
+  };
+  assert.equal(await chosen(), id, 'no name sent: the id is taken at its word');
+  assert.equal(await chosen('Días'), id);
+  assert.equal(await chosen('días'), id, 'capitals do not matter, as for tags everywhere');
+  // the tag goes with its last card, and the next tag made is given its id
+  deleteNote(first);
+  createNote({ spanish: 'el pan', english: 'bread', tags: ['food'] });
+  assert.equal((await get('tags'))[0].id, id, 'the database uses the id again');
+  assert.equal(await chosen('Días'), null, 'another tag now: back to all cards');
+  assert.equal(await chosen('food'), id);
+}));
+
 test('answering over HTTP: a bad grade, an unknown card and a card already answered are refused, each in its own way', () => withServer(async ({ base }) => {
   const { createNote } = await import('../lib/notes.js');
   const { openDb } = await import('../lib/db.js');

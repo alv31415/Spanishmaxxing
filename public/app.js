@@ -162,7 +162,7 @@ async function route(redraw = false) {
   try {
     const state = await api('GET', '/state');
     if (!isCurrent()) return;
-    Object.assign(session, { settings: state.settings, ai: state.ai, aiOff: state.aiOff, aiName: state.aiName, providers: state.providers, deckSize: state.notes, starterCount: state.starterCount, about: state.about });
+    Object.assign(session, { settings: state.settings, ai: state.ai, aiOff: state.aiOff, aiName: state.aiName, providers: state.providers, deckSize: state.notes, starterCount: state.starterCount, about: state.about, sandbox: state.sandbox });
     listNews(state.listUpdates);
     // Asking for the state has just started a check of the word lists' source (server.js, checkListsQuietly),
     // and its answer came back before the check did. So once, when the app is opened, ask again and wait for it.

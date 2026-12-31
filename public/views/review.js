@@ -32,6 +32,7 @@ export async function reviewView(ctx) {
   const { page } = ctx;
   let mode = recall('mode') === 'type' ? 'type' : 'flip'; // flip and self-grade, or type the answer
   let scope = reviewScope.get();                          // 0 = all cards, otherwise a tag id
+  let scopeName = reviewScope.name();                     // that tag's name, sent with it: see reviewScope
   let tags = [];
   let card = null, counts = null, nextDue = null;
   let listProblem = null; // why today's words from your word lists could not be added, if they could not
@@ -73,9 +74,12 @@ export async function reviewView(ctx) {
     listProblem = r.listProblem;
     tags = r.tags;
     // The server answers with tag = null if that tag no longer exists (deleted here in the panel, or
-    // in another tab). The remembered choice is then dropped at once: see reviewScope.
-    if (scope && !r.tag) reviewScope.set(0);
+    // in another tab). The remembered choice is then dropped at once. If it was remembered without
+    // its name, the name is added now that it is known. See reviewScope.
+    const name = tags.find((t) => t.id === r.tag)?.name || '';
+    if (scope && (!r.tag || name !== scopeName)) reviewScope.set(r.tag, name);
     scope = r.tag || 0;
+    scopeName = name;
   }
 
   /** `resume` true: this is the page being opened, so pick up the card you left if it is still the next one. */
@@ -83,7 +87,7 @@ export async function reviewView(ctx) {
     // Switching tag twice in a row starts two of these. Only the newer one may draw: if the older
     // answer came back last, it would show a card of the tag you had just switched away from.
     const stillLatest = beginLoad();
-    const r = await api('GET', '/review/next' + (scope ? '?tag=' + scope : ''));
+    const r = await api('GET', '/review/next' + reviewScope.query(scope, scopeName));
     if (!stillLatest()) return;
     // Any breakdown requested before this point was for the card we are leaving, including one
     // asked for while the line above was waiting. Cancelling here, after the wait, covers every
@@ -187,7 +191,8 @@ export async function reviewView(ctx) {
   /** Switches to one tag, or to all cards (0). */
   function chooseScope(id) {
     scope = id;
-    reviewScope.set(scope);
+    scopeName = tags.find((t) => t.id === id)?.name || '';
+    reviewScope.set(scope, scopeName);
     load();
   }
 
@@ -208,7 +213,7 @@ export async function reviewView(ctx) {
     const shown = card;
     let numbers = null, data = null;
     if (shown) {
-      numbers = await api('GET', '/review/counts' + (scope ? '?tag=' + scope : ''));
+      numbers = await api('GET', '/review/counts' + reviewScope.query(scope, scopeName));
       data = await apiOrNull('/notes/' + shown.note_id); // null: the card on screen is the one that was deleted
     }
     const action = deckChangeAction({ shown, current: card, busy: saving.busy, noteFound: Boolean(data) });

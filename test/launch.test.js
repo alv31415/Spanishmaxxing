@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { DatabaseSync } from 'node:sqlite';
 import './helpers.js'; // first: it points the app at a throwaway data folder
-import { openCommand, dictionaryReady } from '../scripts/launch.js';
+import { openCommand, dictionaryReady, isOurs } from '../scripts/launch.js';
 import { ensureLibraries, librariesProblem } from '../scripts/libraries.js';
 import { download } from '../scripts/download.js';
 import { start } from '../server.js';
@@ -38,6 +38,35 @@ test('the dictionary only counts as installed once it holds words', () => {
 test('starting on a port in use is reported to the caller', async () => {
   const server = await start(0);
   try { await assert.rejects(start(server.address().port), { code: 'EADDRINUSE' }); } finally { server.close(); }
+});
+
+test('`npm start` while the app is open says so in one line, not with a page of error text', async () => {
+  const server = await start(0), { port } = server.address();
+  try {
+    const run = spawnSync(process.execPath, [fileURLToPath(new URL('../server.js', import.meta.url))],
+      { env: { ...process.env, PORT: String(port) }, encoding: 'utf8', timeout: 20000 });
+    assert.equal(run.status, 1);
+    const said = run.stderr.split('\n').filter((line) => /in use|EADDRINUSE|^\s+at /.test(line)); // "at …" lines are the error text
+    assert.equal(said.length, 1, run.stderr);
+    assert.match(said[0], new RegExp(`^Port ${port} is already in use.*http://localhost:${port}`));
+  } finally { server.close(); }
+});
+
+test('the launcher takes only this app for itself, not another program on the port', async () => {
+  const askAt = async (server) => {
+    try { return await isOurs(`http://127.0.0.1:${server.address().port}`); } finally { server.closeAllConnections(); server.close(); }
+  };
+  const other = async (answer) => {
+    const server = createServer((req, res) => res.end(answer));
+    await new Promise((ready) => server.listen(0, '127.0.0.1', ready));
+    return askAt(server);
+  };
+  assert.equal(await askAt(await start(0)), true);
+  assert.equal(await other('{"app": "mandarinmaxxing", "starterCount": 16}'), false, 'a sister app with the same fields');
+  assert.equal(await other('{"starterCount": 16}'), false, 'no name given');
+  assert.equal(await other('<html>hello</html>'), false);
+  assert.equal(await other('null'), false);
+  assert.equal(await isOurs('http://127.0.0.1:1'), false, 'nothing answers');
 });
 
 const folder = (name) => mkdtempSync(path.join(process.env.SPANISH_DATA_DIR, name + '-'));

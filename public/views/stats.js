@@ -77,6 +77,8 @@ export async function statsView(ctx) {
       tile(t.notes, 'phrases'),
       tile(t.words, 'different words'),
       tile(t.reviewsToday, 'reviews today'),
+      // rounded to whole minutes, so a few quick answers would show as 0: "<1" says there was something
+      tile(t.minutesToday || (t.reviewsToday ? '<1' : 0), 'minutes today'),
       tile(t.reviews, 'reviews in total'),
       tile(t.retention == null ? '—' : percent(t.retention), 'recall on mature cards'),
       tile(t.streak, 'day streak')),

@@ -163,7 +163,7 @@ On **Discover**, open **What are you interested in?** to steer the suggestions (
 | **Add** | Type a word or phrase; see its breakdown, its article, false friends and lookalikes; save it. |
 | **Texts** | Learn a passage by heart. Paste a poem, song or dialogue, one line per row, and save: each line becomes a card, and "what comes next" cards show you the lines before and ask for the following one. |
 | **Discover** | Ready-made [word lists](#word-lists) from A1 to B2, and what to learn next: relatives of words you have, common words, and ideas from an AI, shaped by your interests. |
-| **Stats** | Activity, words you mix up, weakest patterns, where your words come from. |
+| **Stats** | Activity, minutes studied today, words you mix up, weakest patterns, where your words come from. |
 | **Settings** | New cards per day (separately for your own cards, word lists and texts), directions, colours, sound, the "Easy to mix up" box, Latin American words, which tenses to practise, and a button to download a backup. |
 
 ### Word lists
@@ -204,7 +204,7 @@ The sandbox uses your real API keys, and so your real credits, unless you add `-
 - **macOS will not open `start.command`.** See the note on the first start under [Run the app](#run-the-app). This is needed once.
 - **`node: command not found` after using the installer.** The installer put Node.js inside the app's folder, not on your system. Open the app with `start.command`.
 - **An error mentions `node:sqlite`.** Your Node.js is too old. Run `bash install.sh`, then open the app with `start.command`, or install version 24 or newer yourself.
-- **"Address already in use", or "another program is using port 4757".** Close the other copy or program, or use another port: `PORT=4800 npm start`.
+- **"Port 4757 is already in use", or "another program is using port 4757".** The app is probably open already: try <http://localhost:4757>. Otherwise close the other copy or program, or use another port: `PORT=4800 npm start`.
 - **No sound, or a voice you do not like.** On a Mac the app uses the voice Mónica. If it is missing, or you want a more natural version, download it (look for "Enhanced") under System Settings → Accessibility → Spoken Content; the app then picks the best one. On other computers the browser's Spanish voice is used, if it has one.
 
 ## Your data

@@ -22,7 +22,7 @@ const beginPanel = latestOnly(); // only the newest thing clicked may fill the p
 export function closePanel() {
   beginPanel(); // anything still loading for the panel is now out of date
   panel.hidden = true;
-  panel.replaceChildren();
+  fill(panel);
 }
 
 /** The top line of the panel: what is being shown, and the Close button. */
@@ -99,7 +99,7 @@ export async function openPanel(node) {
   const stillLatest = beginPanel();
   const text = node.text;
   panel.hidden = false;
-  panel.replaceChildren(panelHeader(/^-|-$/.test(text) ? 'word part' : 'word'));
+  fill(panel, panelHeader(/^-|-$/.test(text) ? 'word part' : 'word'));
   panel.scrollTop = 0;
   const d = await api('GET', '/word/' + encodeURIComponent(text));
   if (!stillLatest()) return; // something else was clicked, or the panel was closed, while this loaded
@@ -146,7 +146,7 @@ async function showAddForm(spanish, { onSaved, onCancel }) {
   const stillLatest = beginPanel();
   const form = await cardForm({ text: bareWord(spanish) && spanish, onSaved, onCancel });
   if (!stillLatest()) return;
-  panel.replaceChildren(
+  fill(panel,
     panelHeader('new card'),
     form.el);
   form.focus();
@@ -169,7 +169,9 @@ export async function openCardPanel(noteId, { back = closePanel, focus = false }
   const editor = await cardEditor({ note, onSaved: back, onCancel: back, onDeleted: closePanel });
   if (!stillLatest()) return;
   panel.hidden = false;
-  panel.replaceChildren(
+  // fill(), not replaceChildren(): a part that is absent is null (examplesBox, for a sentence no card
+  // of yours holds), and the browser's own function would write the word "null" in its place.
+  fill(panel,
     panelHeader('your card'),
     h('div', { class: 'glyph' }, es(note.spanish), speakButton(note.spanish)),
     h('p', {}, note.english),

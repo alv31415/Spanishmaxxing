@@ -39,7 +39,7 @@ export async function textView(ctx) {
     h('h1', { lang: 'es' }, text.title),
     h('p', { class: 'muted' }, `${plural(text.lines.length, 'line')} · ${linked} linked to the line before`),
     h('div', { class: 'row' },
-      text.tagId ? h('button', { class: 'btn primary', onclick: () => reviewTag(text.tagId) }, 'Review this text') : null,
+      text.tagId ? h('button', { class: 'btn primary', onclick: () => reviewTag(text.tagId, text.tag) }, 'Review this text') : null,
       canSpeak() && text.lines.length ? h('button', { class: 'btn', onclick: () => speakAll(text.lines.map((l) => l.spanish)) }, '🔊 Play it all') : null),
 
     h('div', { class: 'passage-lines' }, text.lines.map(line)),

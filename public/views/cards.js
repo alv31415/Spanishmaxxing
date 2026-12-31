@@ -29,7 +29,10 @@ export async function cardsView(ctx) {
   async function renameTag(current) {
     const name = prompt('Rename this tag', current.name);
     if (name == null) return; // cancelled
-    await api('PUT', '/tags/' + current.id, { name });
+    const renamed = await api('PUT', '/tags/' + current.id, { name });
+    // Review remembers its tag with its name (reviewScope in ui/common.js), so it is told the new one.
+    // With the old name it would take the renamed tag for another tag, and go back to all cards.
+    if (reviewScope.get() === current.id) reviewScope.set(current.id, renamed.name);
     await refresh();
   }
 

@@ -63,6 +63,16 @@ test('every import between page files points at a file and a name that exists', 
   }
 });
 
+test('page files put content on the page with fill() and add(), which leave out absent parts', async () => {
+  // The browser's own replaceChildren() and append() write the word "null" for a part that is null.
+  // That happened in the side panel. Only ui/dom.js, which wraps them, may call replaceChildren().
+  const { readFileSync, readdirSync } = await import('node:fs');
+  const root = new URL('../public/', import.meta.url);
+  const files = ['app.js', ...['ui', 'views'].flatMap((dir) => readdirSync(new URL(dir + '/', root)).map((f) => `${dir}/${f}`))];
+  const calls = files.filter((f) => /\.replaceChildren\(/.test(readFileSync(new URL(f, root), 'utf8')));
+  assert.deepEqual(calls, ['ui/dom.js']);
+});
+
 test('the Enter that confirms a composed character does not save or submit', async () => {
   const { isSubmitEnter } = await import('../public/shared/keys.js');
   assert.equal(isSubmitEnter({ key: 'Enter' }), true);

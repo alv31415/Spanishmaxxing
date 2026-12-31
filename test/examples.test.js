@@ -269,6 +269,15 @@ test('the AI is told only words you have: not the word-list cards you have not s
   assert.deepEqual(deck, ['la mesa']);
 });
 
+test('the AI is told the words you have studied before newer ones you have not', async () => {
+  const id = add('beber'), studied = add('la taza');
+  add('el vaso'); add('la jarra');
+  answer(db.prepare('SELECT id FROM cards WHERE note_id = ?').get(studied).id, 3, { now: quietDay() });
+  let deck;
+  await generateExamples(id, { ask: async (q) => { deck = q.deck; return { ok: false, reason: '' }; } });
+  assert.deepEqual(deck, ['la taza', 'la jarra', 'el vaso'], 'studied first, then newest first');
+});
+
 test('over HTTP, with a pretend AI: only the app\'s page may ask, every press is a new request, opinions go along, and Review shows the sentences', () => withKeys({ ANTHROPIC_API_KEY: fakeKey() }, () => withServer(async ({ port }) => {
   const id = add('llevar');
   add('Llevo gafas'); add('Lleva razón siempre');

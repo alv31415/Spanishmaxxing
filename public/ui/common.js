@@ -12,6 +12,7 @@ export const session = {
   providers: [],      // the providers to choose from, each with the end of its key if there is one ("…aB3d")
   deckSize: 0,        // number of notes; 0 means a first-time user
   starterCount: 0,    // how many example cards the welcome screen offers
+  sandbox: false,     // is this the test copy (npm run sandbox)?
   about: {},          // the versions running ({ version, node, platform }), put into bug reports
 };
 
@@ -52,18 +53,27 @@ export function remember(key, value) {
 }
 
 /**
- * The tag the Review page is narrowed to (0: all cards), remembered between visits by its id.
- * The database can give the id of a deleted tag to a later one, and the remembered choice would then
- * quietly mean that other tag. So every page that is told which tags exist and finds this one gone
- * forgets it at once: Review (takeNumbers) and Cards (drawTags).
+ * The tag the Review page is narrowed to (0: all cards), remembered between visits.
+ *
+ * It is remembered by its id and its name together. The id alone is not enough: the database can
+ * give the id of a deleted tag to the next tag you make, so a remembered "3" could come to mean a
+ * tag you never chose. Review sends both, and the server takes the choice to be gone unless tag 3
+ * still has that name (reviewScope in server.js).
  */
 export const reviewScope = {
   get: () => Number(recall('scope')) || 0,
-  set: (tagId) => remember('scope', tagId || null),
+  /** The name remembered with it, or '' if there is none (a choice made before names were kept). */
+  name: () => recall('scopeName') || '',
+  /** What to add to a request's address for this tag: '?tag=3&name=colours', or '' for all cards. */
+  query: (id, name) => (!id ? '' : `?tag=${id}` + (name ? '&name=' + encodeURIComponent(name) : '')),
+  set(tagId, name = '') {
+    remember('scope', tagId || null);
+    remember('scopeName', (tagId && name) || null);
+  },
 };
 /** Opens Review narrowed to this tag. */
-export function reviewTag(tagId) {
-  reviewScope.set(tagId);
+export function reviewTag(tagId, name) {
+  reviewScope.set(tagId, name);
   location.hash = '#/review';
 }
 

@@ -47,8 +47,17 @@ function prepare() {
   return spawnSync(process.execPath, ['scripts/setup.js'], { cwd: ROOT, stdio: 'inherit' }).status === 0 && dictionaryReady(dictionary);
 }
 
-/** Is it this app that answers at `url`, rather than some other program? */
-const isOurs = (url) => fetch(url + '/api/state').then((r) => r.json()).then((s) => 'starterCount' in s, () => false);
+/**
+ * Is it this app that answers at `url`, rather than some other program? The app gives its name in
+ * /api/state, because a sister app such as Mandarinmaxxing answers the same address with much the
+ * same fields. No answer within 3 seconds, or one that is not JSON, counts as another program.
+ */
+export async function isOurs(url) {
+  try {
+    const res = await fetch(url + '/api/state', { signal: AbortSignal.timeout(3000) });
+    return (await res.json())?.app === 'spanishmaxxing';
+  } catch { return false; }
+}
 
 async function main() {
   const only = process.argv.includes('--prepare');

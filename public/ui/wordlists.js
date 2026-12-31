@@ -206,7 +206,7 @@ export function wordLists() {
         f.placement && f.assumedNew ? h('a', { class: 'btn' + (f.toCheck ? ' quiet' : ''), href: `#/check/${list.id}?rest=1`,
           title: 'Optional: also go through the words taken to be new, and set aside the ones you know' }, `Check the rest too (${f.assumedNew})`) : null,
         arriving ? more : null,
-        f.tagId ? h('button', { class: 'btn', title: 'Review only the cards of this list', onclick: () => reviewTag(f.tagId) }, 'Review') : null,
+        f.tagId ? h('button', { class: 'btn', title: 'Review only the cards of this list', onclick: () => reviewTag(f.tagId, f.tag) }, 'Review') : null,
         h('button', { class: 'btn quiet', onclick: remove }, 'Remove')));
   }
 
