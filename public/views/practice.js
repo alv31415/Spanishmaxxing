@@ -71,7 +71,7 @@ export async function practiceView(ctx) {
     fill(ctx.page, h('div', { class: 'done' },
       h('div', { class: 'headline' }, es('¡Muy bien!')),
       h('p', {}, 'No patterns are due.'),
-      h('p', { class: 'muted small' }, nextDue ? `Next one ${fmtDue(nextDue)}. ` : '', `${counts.met} of ${counts.total} patterns started; a few new ones are added each day.`),
+      h('p', { class: 'muted small' }, nextDue ? `Next one ${fmtDue(nextDue)}. ` : '', `You’ve started ${counts.met} of ${counts.total} patterns. A few new ones are added each day.`),
       h('div', { class: 'row centered' },
         h('button', { class: 'btn primary', onclick: () => { free = true; load(); } }, 'Keep practising'),
         h('a', { class: 'btn', href: '#/settings' }, 'Choose tenses'))));
@@ -106,10 +106,9 @@ export async function practiceView(ctx) {
   }
 
   const countsLine = () => [
-    h('p', { class: 'center muted small' }, 'Learn a pattern once, then practise it with different verbs. It comes back just before you would forget it.'),
     h('div', { class: 'counts' },
       h('span', {}, h('b', {}, counts.due), ' due'), h('span', {}, h('b', {}, counts.new), ' new'),
-      drill.free ? h('span', {}, 'extra practice, not recorded') : null)];
+      drill.free ? h('span', {}, 'extra practice (doesn’t affect your schedule)') : null)];
 
   function renderLesson() {
     const start = () => { learning = false; render(); };

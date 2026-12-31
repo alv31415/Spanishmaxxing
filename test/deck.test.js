@@ -13,8 +13,8 @@ import { stats } from '../lib/stats.js';
 test('creating a card, answering it and undoing', () => {
   const id = createNote({ spanish: 'cansado', english: 'tired' });
   assert.equal(getNote(id).cards.length, 2);
-  assert.throws(() => createNote({ spanish: 'Cansado', english: 'x' }), /already exists/);
-  assert.throws(() => createNote({ spanish: '123!', english: 'x' }), /Spanish word/);
+  assert.throws(() => createNote({ spanish: 'Cansado', english: 'x' }), /already have this card/);
+  assert.throws(() => createNote({ spanish: '123!', english: 'x' }), /some Spanish/);
 
   const card = nextCard();
   assert.equal(card.spanish, 'cansado');

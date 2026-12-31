@@ -21,7 +21,7 @@ test('a CSV text is cut into rows and fields, and each row knows its line', () =
     { line: 1, cells: ['a', 'b'] }, { line: 3, cells: ['c, d', 'say "hi"'] }, { line: 4, cells: ['two\nlines', 'x'] }, { line: 6, cells: ['last'] }]);
   assert.deepEqual(parseCsv('5" of rain,x\n,\n')[0].cells, ['5" of rain', 'x'], 'a quote inside a field is only a quote');
   assert.equal(parseCsv('a\n , \n').length, 1, 'a line of nothing but separators is empty');
-  assert.throws(() => parseCsv('a,b\n"c,d\ne,f\n'), (e) => e.status === 400 && /line 2 is never closed/.test(e.message));
+  assert.throws(() => parseCsv('a,b\n"c,d\ne,f\n'), (e) => e.status === 400 && /unclosed double quote on line 2/.test(e.message));
 });
 
 test('the columns are found by name in either language, or by position', () => {
@@ -42,12 +42,12 @@ test('a file that is not a list of cards is refused with a reason', () => {
   const refused = (text, pattern, code = 400) => assert.throws(() => previewFile(text, db), (e) => e.status === code && pattern.test(e.message));
   refused('', /empty/);
   refused('\n,,\n', /empty/);
-  refused('Spanish,English\n', /holds no cards/);
+  refused('Spanish,English\n', /but no cards/);
   refused('English,Notes\nbread,x\n', /no column named Spanish/);
   refused('Spanish\n\uFFFD\n', /CSV UTF-8/);
   refused('PK\u0003\u0004\0\0', /CSV UTF-8/); // how an .xlsx file begins
   refused(undefined, /No file/);
-  refused('x'.repeat(MAX_FILE + 1), /larger than 20 MB/, 413);
+  refused('x'.repeat(MAX_FILE + 1), /The limit is 20 MB/, 413);
 });
 
 test('letters are read right whichever program saved the file', () => {
@@ -101,7 +101,7 @@ test('adding does what the preview said, as ordinary new cards of your own', () 
   assert.deepEqual([dog.english, dog.needs_check], [promised.sample.find((r) => r.spanish === 'el perro').english, 1], 'a dictionary meaning is flagged');
   assert.equal(noteOf('hola').english, 'hello', 'a card you have is left as it is');
   assert.ok(counts(Date.now(), db).new >= 5, 'they wait in Review');
-  assert.throws(() => importFile(FILE, {}, db), (e) => e.status === 409 && /no card you do not already have/.test(e.message));
+  assert.throws(() => importFile(FILE, {}, db), (e) => e.status === 409 && /already have every card/.test(e.message));
   assert.throws(() => importFile('Spanish\nel vino\n', { tags: 'x' }, db), (e) => e.status === 400);
 });
 

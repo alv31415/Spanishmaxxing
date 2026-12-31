@@ -85,7 +85,7 @@ Step 1 also sends how many times the card had been answered when you saw it. If 
 | `public/ui/grammar.js` | The "How this sentence works" box under a breakdown |
 | `public/ui/examples.js` | The "In context" list of example sentences |
 | `public/ui/opinion.js` | The two thumbs under something the AI wrote, and "Write it again" |
-| `public/ui/card-file.js` | "Add many from a file", on the Add page |
+| `public/ui/card-file.js` | "Import cards from a file", on the Add page |
 | `public/ui/wordlists.js` | The "Word lists" part of the Discover page (the check has its own page, `public/views/check.js`) |
 | `public/ui/speak.js` | Playing sound (the Mac's voice from `lib/speech.js`, else the browser's) |
 | `public/ui/card-form.js`, `card-editor.js` | Adding and editing a card, on a page or in the side panel |
@@ -96,6 +96,7 @@ Step 1 also sends how many times the card had been answered when you saw it. If 
 |---|---|
 | `public/shared/text-split.js` | Cutting a pasted text into lines |
 | `public/shared/tidy.js` | Cleaning text before it is stored: characters nobody can see are dropped |
+| `public/shared/messages.js` | Messages used in more than one place, each written once |
 | `public/shared/text-of.js`, `limits.js` | Turning a file's bytes into text; how large a file of cards may be |
 | `public/shared/spanish.js` | Syllables, stress, rhyme, checking a typed answer, and the "same card" key |
 | `public/shared/typed-marks.js`, `align.js` | Where a typed answer went wrong, letter by letter; lining two lists up, to find what is missing and what is extra |
@@ -166,7 +167,7 @@ There is also a *view*, `offered_words`. A view is a saved query that can be rea
 
 **Texts.** A text adds no new kind of thing to review. Each line is an ordinary note, so search, tags, breakdowns and the schedule work on it unchanged. `texts` holds the title and `text_lines` says "note 40 is line 3 of text 2". Every line also carries the title as a tag, which is how Review narrows to one text; the text remembers the name of that tag in its own column (`texts.tag`), so renaming the tag does not lose it. What is new is a third card per line, with `direction` set to `next`: its question is the lines before it (`cueFor()` in `lib/texts.js`), its answer the line itself. A refrain ends the same way every time while a different verse follows, so when the same lines come up in several places the question also shows the last line before them that occurs only once, with a ⋯ after it if lines are left out in between. A note has one `next` card at most, so a line that is repeated is asked about at its first place only.
 
-**Listening cards.** A card with `direction` set to `listen` plays the Spanish and asks you to type it. They exist only while "Also study listening cards" is on in Settings, which it is not to start with. `setListening()` in `lib/db.js` makes one for every note when you switch it on, and `createNote()` for each note added after that. Switching it off deletes those never studied, which hold nothing, and leaves the rest: a studied card carries what you remember, so it waits, unseen, until you switch the setting on again. Doing it this way, and not giving everybody the cards and hiding them, means a deck that does not use them is exactly what it was before they existed.
+**Listening cards.** A card with `direction` set to `listen` plays the Spanish and asks you to type it. They exist only while "Listening cards" is on in Settings, which it is not to start with. `setListening()` in `lib/db.js` makes one for every note when you switch it on, and `createNote()` for each note added after that. Switching it off deletes those never studied, which hold nothing, and leaves the rest: a studied card carries what you remember, so it waits, unseen, until you switch the setting on again. Doing it this way, and not giving everybody the cards and hiding them, means a deck that does not use them is exactly what it was before they existed.
 
 **Why tags need two tables.** A note can have several tags, and a tag can be on many notes. A single `tag` column on `notes` could hold only one, and a comma-separated list in that column would be awkward to search and rename. The standard answer is a third table with one row per pairing: `note_tags` says "note 12 has tag 3". Finding a tag's cards, or a card's tags, is then one lookup in that table. Renaming a tag changes one row in `tags` and every card follows. (A word list remembers the name of its tag in `word_lists.tag`, so `renameTag()` updates that too, and the tag cannot be deleted while the list is there.) The code is in `lib/tags.js`.
 
@@ -463,7 +464,7 @@ Design rules:
   - Suggestions and example sentences are neither read from the cache nor written to it, because asking again should produce new ones (example sentences are kept in their own table instead).
 
   If the same answer is asked for twice at the same moment, the second request waits for the first instead of being sent as well.
-- **Asked when you say so.** A word's story and a sentence's explanation are not requested just because you opened something. The page first looks for a saved one (`?ai=saved`, which never sends a request) and otherwise shows a button. The setting `autoExplain` ("Ask the AI as soon as I open a word or a sentence", off by default) makes it ask at once instead.
+- **Asked when you say so.** A word's story and a sentence's explanation are not requested just because you opened something. The page first looks for a saved one (`?ai=saved`, which never sends a request) and otherwise shows a button. The setting `autoExplain` ("Explain words and sentences automatically", off by default) makes it ask at once instead.
 - **The keys stay on the server.** Settings sends a pasted key to the server once (`PUT /api/key`); the server writes it to `.env`, which git ignores and only your user account can read, and uses it at once. Each provider has its own line there, so several keys can be kept. A key is never sent back: the page only learns its last four characters. The sandbox refuses to change keys, because it shares the real `.env`.
 - **It can be switched off for one run.** Starting the app with `SPANISH_NO_AI=1` makes it behave as if there were no key, whatever `.env` holds. The tests always run this way, and the sandbox can (`--no-ai`), so trying things out cannot spend credits. Answers already stored in `ai_cache` are still shown.
 

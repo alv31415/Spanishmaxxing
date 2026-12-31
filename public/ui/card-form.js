@@ -10,6 +10,7 @@ import { compareBox } from './compare.js';
 import { equivalentsBox } from './equivalents.js';
 import { latestOnly } from '../shared/latest-only.js';
 import { oneAtATime } from '../shared/one-at-a-time.js';
+import { HAVE_CARD } from '../shared/messages.js';
 
 /**
  * Builds the form.
@@ -41,7 +42,7 @@ export async function cardForm({ text = '', onBreakdown = () => {}, onSaved = nu
   /** Things worth knowing before saving: the noun's article, a false friend, cards it resembles. */
   function showAdvice(r) {
     fill(advice,
-      r.withArticle ? h('p', {}, 'Nouns stick better with their article: ',
+      r.withArticle ? h('p', {}, 'Nouns are easier to learn with their article: ',
         h('button', { type: 'button', class: 'btn', onclick: () => { fields.spanish.value = r.withArticle; awaitingLookup = true; lookUp(); } }, `Use “${r.withArticle}”`)) : null,
       r.otherNoteId ? h('p', {}, 'You already have this word with a different article.') : null,
       r.falseFriend ? h('p', {}, h('b', {}, 'False friend: '), `it does not mean “${r.falseFriend}”.`) : null,
@@ -70,9 +71,9 @@ export async function cardForm({ text = '', onBreakdown = () => {}, onSaved = nu
     if (!r || !stillLatest()) return;
     awaitingLookup = false;
     if (!edited) fields.english.value = r.english;
-    if (r.noteId) status.textContent = 'You already have this card.';
+    if (r.noteId) status.textContent = HAVE_CARD;
     else if (r.exact) status.textContent = 'Filled from the dictionary.';
-    else status.textContent = 'Only a guess from the dictionary — check it.';
+    else status.textContent = 'This is a guess from the dictionary, so check it.';
     saveButton.disabled = Boolean(r.noteId);
     showAdvice(r);
     onBreakdown(r.tree);

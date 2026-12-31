@@ -237,7 +237,7 @@ test('the AI\'s sentences: those without the word are dropped, the rest are save
   assert.equal((await generateExamples(like, { ask: reply('¿Te gusta el café?') })).ok, true);
   // a refusal, or an answer with nothing usable, leaves the saved ones alone
   assert.equal((await generateExamples(id, { ask: async () => ({ ok: false, reason: 'No credits.' }) })).reason, 'No credits.');
-  assert.match((await generateExamples(id, { ask: reply('Trae una caja.') })).reason, /no usable sentences/);
+  assert.match((await generateExamples(id, { ask: reply('Trae una caja.') })).reason, /couldn’t answer/);
   assert.equal(shown(id).length, 3);
   await generateExamples(id, { ask: reply('Llevamos dos años aquí.') });
   assert.deepEqual(shown(id), ['Llevamos dos años aquí.', 'Llevo gafas']);

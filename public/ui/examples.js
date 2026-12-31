@@ -41,7 +41,7 @@ export function examplesBox(noteId, examples, word) {
     fill(box,
       h('h2', {}, 'In context'),
       exampleList(list) || h('p', { class: 'muted small' },
-        'No examples yet. Longer cards of yours and lines of your texts that use this word, in any form, show up here by themselves.'),
+        'No examples yet. Sentences from your cards and texts will show up here.'),
       session.ai && !isSentence(word) ? h('div', { class: 'row mt12' },
         h('button', { type: 'button', class: 'btn', onclick: ask, title: 'Three short sentences showing its different uses' + (fromAi.length ? '. They replace the ones above' : '') },
           fromAi.length ? `Ask ${session.aiName} for different ones` : `Ask ${session.aiName} for examples`)) : null,

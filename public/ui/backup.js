@@ -30,7 +30,7 @@ export function backupBox() {
   async function take(file) {
     if (!file) return;
     const mine = ++turn;
-    if (file.size > MAX_BACKUP) { problem(`${file.name} is larger than any backup of this app should be, so it was not read.`); return; }
+    if (file.size > MAX_BACKUP) { problem(`${file.name} is too large to be a backup.`); return; }
     fill(result, h('p', { class: 'muted' }, `Reading ${file.name}…`));
     try {
       const seen = await api('POST', '/backup/preview', file);
@@ -50,8 +50,8 @@ export function backupBox() {
       h('table', {},
         h('tr', {}, h('td', { class: 'muted' }, 'The backup'), h('td', {}, describe(backup))),
         h('tr', {}, h('td', { class: 'muted' }, 'Your deck now'), h('td', {}, empty ? 'empty' : describe(now)))),
-      empty ? null : h('p', { class: 'small mt12' }, h('b', {}, 'The backup replaces your deck; the two are not mixed. '),
-        'What you added or reviewed since the backup was made will not be in it. A copy of your deck as it is now is kept, and you can go back to it from here.'),
+      empty ? null : h('p', { class: 'small mt12' }, h('b', {}, 'This will replace your current deck. '),
+        'Anything you’ve added or reviewed since the backup won’t be in it. A copy of your current deck will be kept here in case you want it back.'),
       h('div', { class: 'row mt12' },
         h('button', { class: 'btn primary', type: 'button', onclick: (e) => upload(e.target) }, empty ? 'Use this backup' : 'Replace my deck with this backup'),
         h('button', { class: 'btn', type: 'button', onclick: () => { turn++; fill(result); } }, 'Cancel'))));
@@ -61,14 +61,14 @@ export function backupBox() {
     const { decks } = await api('GET', '/backup/earlier');
     if (!decks.length) return;
     const goBack = async (deck, button) => {
-      if (!confirm(`Go back to the deck with ${describe(deck)}?\n\nYour deck as it is now is kept in the same way.`)) return;
+      if (!confirm(`Go back to the deck with ${describe(deck)}? Your current deck will be saved here too, so you can switch back.`)) return;
       try {
         await withBusy(button, 'Going back…', () => api('POST', `/backup/earlier/${deck.at}`));
         startAfresh(`Your earlier deck is back: ${plural(deck.cards, 'card')}`);
       } catch (e) { toast(e.message); }
     };
     fill(earlier,
-      h('label', {}, 'Decks you replaced (the last five are kept)'),
+      h('label', {}, 'Previous decks (last five)'),
       h('table', {}, decks.map((deck) => h('tr', {},
         h('td', { class: 'small' }, `Replaced ${timeOf(deck.at)}: ${describe(deck)}`),
         h('td', {}, h('button', { class: 'btn small', type: 'button', onclick: (e) => goBack(deck, e.target) }, 'Go back to it'))))));
@@ -76,12 +76,10 @@ export function backupBox() {
   drawEarlier().catch(console.error); // the rest of the page does not wait for it
 
   return h('div', {},
-    h('p', { class: 'muted small' }, 'A backup is a complete copy of your deck in one file: every card, its schedule, your review history, tags, texts, word lists and settings. '
-      + 'Keep it somewhere other than this computer. It does not contain your AI keys, nor the colours chosen under Look.'),
+    h('p', { class: 'muted small' }, 'A backup is a single file with your cards, progress, texts, word lists and settings. It doesn’t include your AI keys or colours. Keep a copy somewhere other than this computer.'),
     h('div', { class: 'row' },
       // an ordinary link: the browser saves what the server sends instead of showing it
       h('a', { class: 'btn', href: '/api/backup', download: '' }, 'Download a backup'),
       h('button', { class: 'btn', type: 'button', onclick: () => input.click() }, 'Upload a backup'), input),
-    h('p', { class: 'muted small mt6' }, 'Uploading first shows what the backup holds. Nothing changes until you confirm.'),
     result, earlier);
 }

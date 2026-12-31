@@ -25,6 +25,7 @@ import { statsView } from './views/stats.js';
 import { settingsView } from './views/settings.js';
 import { helpView } from './views/help.js';
 import { checkView } from './views/check.js';
+import { SOMETHING_WRONG } from './shared/messages.js';
 
 // address -> view. '#/note/12' uses the 'note' view with 12 as its argument.
 const VIEWS = {
@@ -89,7 +90,7 @@ function noteLeaving() {
 // it, say so on screen instead of failing silently. Views still catch the errors they can explain better.
 addEventListener('unhandledrejection', (e) => {
   console.error(e.reason);
-  toast(e.reason?.message || 'Something went wrong.');
+  toast(e.reason?.message || SOMETHING_WRONG);
 });
 
 installTooltips();
@@ -101,7 +102,7 @@ let askedListNews = false;
 function listNews(count) {
   const discover = $('#nav a[href="#/discover"]');
   discover.classList.toggle('news', count > 0);
-  discover.title = count > 0 ? 'A word list has changed at its source: see what would change' : '';
+  discover.title = count > 0 ? 'A word list has an update' : '';
 }
 
 /**
@@ -174,7 +175,7 @@ async function route(redraw = false) {
     await VIEWS[viewName](ctx);
   } catch (e) {
     console.error(e);
-    fill(page, h('p', {}, 'Something went wrong: ' + e.message));
+    fill(page, h('p', {}, e.status ? e.message : SOMETHING_WRONG));
   }
   if (!isCurrent()) return;
 

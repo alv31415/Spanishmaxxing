@@ -26,13 +26,10 @@ test('suggested grade, the done-screen note, and "latest wins"', async () => {
   assert.deepEqual(['ok', 'accents', 'article', 'no', null].map(suggestedGrade), [3, 2, 2, 1, 0]);
 
   assert.equal(waitingNote({ newTotal: 0, newHeld: 0, limitReached: true }), '');
-  assert.match(waitingNote({ newTotal: 5, newHeld: 0, limitReached: true }), /^5 new cards waiting; today's limit/);
-  const held = (newHeld, newHeldAlike) => waitingNote({ newTotal: 9, newHeld, newHeldAlike, limitReached: false });
-  assert.match(held(1, 0), /^1 new card held until tomorrow: you studied another card of the same phrase/);
-  assert.doesNotMatch(held(1, 0), /look/, 'only the reason that applies');
-  assert.match(held(2, 2), /^2 new cards held until tomorrow: they look or sound like/);
-  assert.doesNotMatch(held(2, 2), /direction/);
-  assert.match(held(3, 1), /^3 new cards held until tomorrow: 2 because you studied .*; 1 because it looks or sounds like/);
+  assert.match(waitingNote({ newTotal: 5, newHeld: 0, limitReached: true }), /reached today’s limit, with 5 new cards still waiting/);
+  const held = (newHeld) => waitingNote({ newTotal: 9, newHeld, limitReached: false });
+  assert.match(held(1), /^1 new card is coming tomorrow, since it’s too similar to one/);
+  assert.match(held(3), /^3 new cards are coming tomorrow, since they’re too similar to ones/);
   assert.equal(waitingNote({ newTotal: 2, newHeld: 0, newHeldAlike: 0, limitReached: false }), ''); // they are simply next in line
 
   const begin = latestOnly();

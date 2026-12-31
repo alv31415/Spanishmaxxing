@@ -22,6 +22,7 @@ import { latestOnly } from '../shared/latest-only.js';
 import { oneAtATime } from '../shared/one-at-a-time.js';
 import { isSubmitEnter } from '../shared/keys.js';
 import { newTreeState } from '../shared/tree-depth.js';
+import { AUTO_TRANSLATED } from '../shared/messages.js';
 
 const GRADE_NAMES = { 1: 'Again', 2: 'Hard', 3: 'Good', 4: 'Easy' };
 
@@ -261,18 +262,18 @@ export async function reviewView(ctx) {
     ctx.hint(null);
     fill(page, h('div', { class: 'welcome' },
       h('div', { class: 'headline' }, es('¡Hola!')),
-      h('p', {}, 'Welcome. This is a flashcard app for learning Spanish.'),
+      h('p', {}, 'Welcome to Spanishmaxxing!'),
       h('ul', {},
-        h('li', {}, h('b', {}, 'Review words. '), 'Cards come back just before you would forget them.'),
-        h('li', {}, h('b', {}, 'Practise grammar. '), 'Verb forms by pattern, ser or estar, por or para.'),
-        h('li', {}, h('b', {}, 'Break down. '), 'See how words are built, where they come from, and which ones share an origin.'),
-        h('li', {}, h('b', {}, 'Grow. '), 'Fetch the most common words of a level, from A1 to B2, or get relatives of the words you already know.')),
+        h('li', {}, h('b', {}, 'Review words. '), 'Cards come back just before you’d forget them.'),
+        h('li', {}, h('b', {}, 'Practise grammar. '), 'Verb forms, ser or estar, por or para.'),
+        h('li', {}, h('b', {}, 'Break down words. '), 'See how a word is built, where it comes from and what it’s related to.'),
+        h('li', {}, h('b', {}, 'Discover new words. '), 'Add a word list from A1 to B2, or get suggestions based on the words you know.')),
       h('div', { class: 'row centered' },
         h('button', { class: 'btn primary', onclick: addStarter }, `Start with ${session.starterCount} example cards`),
         h('a', { class: 'btn', href: '#/add' }, 'Add my own first card'),
-        h('a', { class: 'btn', href: '#/discover' }, 'Fetch a word list')),
+        h('a', { class: 'btn', href: '#/discover' }, 'Add a word list')),
       h('p', { class: 'muted small mt16' },
-        'The examples are ordinary cards: you can edit or delete them later.')));
+        'You can edit or delete the examples later.')));
   }
 
   /** Nothing to study right now. */
@@ -310,7 +311,7 @@ export async function reviewView(ctx) {
     // A listening card: the sound is the question. The button stays when the answer shows, to compare the two.
     const heard = () => h('div', { class: 'listen' },
       speakButton(card.spanish, { label: 'Play', shortcut: flipped ? 'p' : '↑', cls: 'loud' }) || h('p', { class: 'problem small' }, 'This browser cannot play sound.'),
-      flipped ? null : h('div', { class: 'hint' }, 'Type what you hear. Press ↑ to hear it again, or shift + ↑ slowly. Enter on an empty box shows the answer.'));
+      flipped ? null : h('div', { class: 'hint' }, 'Type what you hear. ↑ plays it again, shift + ↑ plays it slowly.'));
     // A "what comes next" card of a text: the lines before it are the question, and the line is the answer.
     const cue = card.cue;
     const linesBefore = () => h('div', { class: 'cue' },
@@ -325,7 +326,7 @@ export async function reviewView(ctx) {
       next || listen ? english() : null, // the two kinds of card whose question shows no meaning
       listen ? null : speakButton(card.spanish, { shortcut: 'p' }), // a listening card has its own already
       card.notes && h('div', { class: 'muted small' }, card.notes),
-      card.needs_check ? h('div', { class: 'chip flag' }, 'translation was auto-filled — check it') : null,
+      card.needs_check ? h('div', { class: 'chip flag' }, AUTO_TRANSLATED) : null,
     ];
     // the word you just gave instead comes first, then known lookalikes
     const confusable = !flipped ? [] : [...(mixup ? [{ ...mixup, times: 1, why: 'you just gave this one' }] : []),
@@ -344,7 +345,7 @@ export async function reviewView(ctx) {
       },
     });
 
-    const verdictText = { ok: 'Correct.', accents: 'Right letters, but check the accents.', article: 'Right word, but check el or la.', sound: 'It sounds the same, but it is written differently.', no: 'Not quite.' }[verdict];
+    const verdictText = { ok: 'Correct.', accents: 'Right letters, but check the accents.', article: 'Right word, but check el or la.', sound: 'Sounds the same, but it’s spelled differently.', no: 'Not quite.' }[verdict];
     const gradeButton = (g) => h('button', { class: 'btn' + (g === suggested ? ' suggested' : ''), onclick: () => grade(g) },
       h('b', {}, GRADE_NAMES[g], kbd(g)),
       h('span', {}, card.intervals[g])); // when the card would come back, e.g. "10m" or "4d"
@@ -363,7 +364,7 @@ export async function reviewView(ctx) {
       typing ? h('div', { class: 'typed' }, input) : null,
       // What you typed, right under the answer so that the two can be compared, with every letter marked.
       flipped && verdict ? h('div', { class: 'typed-back center mt12' },
-        h('div', { class: 'marks', title: 'What you typed. Crossed out: not in the answer. Dotted line: check the accent. _ : a letter or a space is missing.' },
+        h('div', { class: 'marks', title: 'Crossed-out letters are extra, a dotted line means the wrong accent, and _ is a missing letter or space.' },
           typedParts.map((part) => h('span', { class: part.mark || '' }, part.text))),
         h('div', { class: `verdict ${verdict}` }, verdictText)) : null,
       flipped ? equivalentsBox(card.equivalents) : null,

@@ -6,6 +6,7 @@ import { es, session, toast, deckChanged, askAi } from './common.js';
 import { openPanel } from './panel.js';
 import { WORD } from '../shared/spanish.js';
 import { opinionBar, undoRewrite } from './opinion.js';
+import { IN_YOUR_CARDS, aiFailed } from '../shared/messages.js';
 
 /**
  * Returns a box that fills itself in. An explanation the AI wrote before is saved on the server and
@@ -33,7 +34,7 @@ export function grammarBox(text, { onWords = () => {} } = {}) {
       end = m.index + m[0].length;
     }
     pieces.push(e.spanish.slice(end));
-    const have = () => h('span', { class: 'muted small' }, 'In your cards');
+    const have = () => h('span', { class: 'muted small' }, IN_YOUR_CARDS);
     const addCard = async (ev) => {
       const button = ev.target;
       button.disabled = true; // a second press has nothing left to do
@@ -56,7 +57,7 @@ export function grammarBox(text, { onWords = () => {} } = {}) {
   const asText = (notes) => [...notes.patterns.map((p) => `${p.pattern}: ${p.note}`), ...notes.words.map((w) => `${w.text} = ${w.role}`)].join(' | ');
   const rewrite = async (notes, another) => {
     const next = await api('POST', '/grammar/rewrite', { text, current: asText(notes), again: another });
-    if (next.source !== 'ai') { toast(next.aiError || 'The AI could not write another one.'); return; }
+    if (next.source !== 'ai') { toast(next.aiError || aiFailed(session.aiName)); return; }
     show(next);
   };
   // After a rewrite: puts back the explanation it replaced, which is then the saved one again.
@@ -69,7 +70,7 @@ export function grammarBox(text, { onWords = () => {} } = {}) {
   // The button for the fuller explanation: asks the AI, then shows its answer in place of the notes.
   const askFuller = (e) => askAi(e.target, async () => {
     const full = await api('GET', path + '&ai=1');
-    if (full.source === 'ai') show(full); else toast(full.aiError || 'The AI could not explain it.');
+    if (full.source === 'ai') show(full); else toast(full.aiError || aiFailed(session.aiName));
   }).catch((err) => toast(err.message));
 
   /** Draws the notes, and hands the AI's per-word roles to the page around the box. */
@@ -92,7 +93,7 @@ export function grammarBox(text, { onWords = () => {} } = {}) {
       notes.reuse?.length ? [
         h('div', { class: 'why-label mt16' }, 'Say it yourself'),
         notes.reuse.map(reuseRow),
-        h('p', { class: 'muted small' }, 'Click a word to look inside it or add just that word; “Add as card” adds the whole sentence.'),
+        h('p', { class: 'muted small' }, 'Click a word to see it, or “Add as card” to add the sentence.'),
       ] : null,
       notes.words.length ? [
         h('div', { class: 'why-label mt16' }, 'Each word here'),
@@ -100,8 +101,8 @@ export function grammarBox(text, { onWords = () => {} } = {}) {
       ] : null,
       waiting ? h('p', { class: 'muted small' }, `Asking ${session.aiName} for a fuller explanation…`) : null,
       notes.source === 'dictionary' && notes.patterns.length && !waiting ? h('p', { class: 'muted small' },
-        'These are general notes on patterns found in it.',
-        session.ai ? null : ' With an AI set up in Settings, you can ask for an explanation of this very sentence.') : null,
+        'General notes on the patterns in this sentence.',
+        session.ai ? null : ' Set up AI in Settings to get a full explanation.') : null,
       canAsk ? h('div', { class: 'row mt12' },
         h('button', { type: 'button', class: 'btn', onclick: askFuller, title: 'What each word is doing in this sentence, in plain words' },
           `Ask ${session.aiName} to explain this sentence`)) : null,

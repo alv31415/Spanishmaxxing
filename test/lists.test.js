@@ -380,10 +380,10 @@ test('a change at the source costs no download while there is none, and is only 
   await checkLists({ get: offline, now: now + 4 * HOUR });
   assert.deepEqual([state().checkProblem, state().checkedAt], [null, now + 3 * HOUR]);
   await checkLists({ get: offline, force: true });
-  assert.match(state().checkProblem, /could not be reached/);
+  assert.match(state().checkProblem, /Couldn’t reach SpanishForge/);
   const error = console.error; console.error = () => {};
   try { await checkLists({ get: async () => ({ file: Buffer.from('<html>'), etag: '"x"' }), force: true }); } finally { console.error = error; }
-  assert.match(state().checkProblem, /no longer answers with a word list/);
+  assert.match(state().checkProblem, /couldn’t be read/);
   await check(now, { force: true });
   assert.deepEqual([state().checkProblem, state().update], [null, null]);
 });

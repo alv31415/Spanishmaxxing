@@ -33,7 +33,7 @@ trap 'EXPLAINED=1; printf "\nStopped. Your cards and settings were not touched; 
 need() { command -v "$1" >/dev/null 2>&1 || die "The program \"$1\" is missing; it normally comes with macOS and Linux."; }
 
 case "$WHAT" in all|--node) ;; *) die "Unknown option: $WHAT (use --node or nothing)" ;; esac
-case "$(uname -s)" in Darwin) OS=darwin ;; Linux) OS=linux ;; *) die "This installer is for macOS and Linux. On Windows, follow the "by hand" steps of track 1 in README.md." ;; esac
+case "$(uname -s)" in Darwin) OS=darwin ;; Linux) OS=linux ;; *) die "This installer is for macOS and Linux. On Windows, follow the "by hand" steps in README.md." ;; esac
 case "$(uname -m)" in arm64|aarch64) ARCH=arm64 ;; x86_64|amd64) ARCH=x64 ;; *) die "Unknown processor: $(uname -m)" ;; esac
 need curl; need tar
 

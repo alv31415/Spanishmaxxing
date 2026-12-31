@@ -33,6 +33,7 @@ import { previewText, createText, listTexts, getText, deleteText } from './lib/t
 import { httpError } from './lib/errors.js';
 import { fileURLToPath } from 'node:url';
 import { readFileSync, realpathSync } from 'node:fs';
+import { SOMETHING_WRONG, gone } from './public/shared/messages.js';
 
 const PUBLIC = path.join(ROOT, 'public');
 const db = openDb();
@@ -115,7 +116,7 @@ const reviewNumbers = (now, tag) => {
  * mark their requests with a header (public/ui/api.js); a link or a typed address cannot.
  */
 function onlyFromThePage(fromPage) {
-  if (!fromPage) throw httpError(403, 'This address can ask the AI, which costs credits, so it only answers the app\'s own pages. If you see this in the app itself, reload the page.');
+  if (!fromPage) throw httpError(403, SOMETHING_WRONG);
 }
 /** Wraps a route that always asks the AI, so that it answers only the app's own pages. */
 const fromPageOnly = (handler) => (request) => { onlyFromThePage(request.fromPage); return handler(request); };
@@ -189,7 +190,7 @@ const routes = [
   ['POST', '/api/notes/file', ({ body }) => importFile(body.text, { tags: body.tags ?? [], sure: body.sure === true }), { maxBody: 2 * MAX_FILE }],
   ['GET', '/api/notes/:id', ({ params }) => {
     const note = getNote(id(params.id));
-    if (!note) throw httpError(404, 'No such card.');
+    if (!note) throw httpError(404, gone('card'));
     return { note, tree: breakdown(note.spanish), lookalikes: lookalikes(note.spanish, { noteId: note.id }), equivalents: equivalents(note.spanish), examples: examplesFor(note.id) };
   }],
   ['POST', '/api/notes/:id/examples', fromPageOnly(({ params }) => generateExamples(id(params.id)))], // asks the AI for new ones
@@ -213,7 +214,7 @@ const routes = [
   ['POST', '/api/texts', ({ body }) => createText(body)],
   ['GET', '/api/texts/:id', ({ params }) => {
     const text = getText(id(params.id));
-    if (!text) throw httpError(404, 'No such text.');
+    if (!text) throw httpError(404, gone('text'));
     return text;
   }],
   // ?cards=1 also deletes the line cards this text created
@@ -405,7 +406,7 @@ async function handle(req, res) {
     if (e.code === 'ECONNRESET' || e.message === 'aborted') { res.destroy(); return; }
     if (!e.status) console.error(e);
     try {
-      send(e.status || 500, { error: e.status ? e.message : 'Something went wrong on the server.', noteId: e.noteId });
+      send(e.status || 500, { error: e.status ? e.message : SOMETHING_WRONG, noteId: e.noteId });
     } catch (failure) { console.error(failure); res.destroy(); } // e.g. the answer was already half sent: never let that stop the server
   }
 }

@@ -138,12 +138,12 @@ test('answering over HTTP: a bad grade, an unknown card and a card already answe
   const { id } = card();
   assert.deepEqual(await post('/review/answer', { cardId: id, rating: 5, reps: 0 }), { status: 400, error: 'rating must be 1-4' });
   assert.equal((await post('/review/answer', { cardId: id, reps: 0 })).status, 400, 'no grade at all');
-  assert.deepEqual(await post('/review/answer', { cardId: 999999, rating: 3 }), { status: 404, error: 'No such card.' });
+  assert.deepEqual(await post('/review/answer', { cardId: 999999, rating: 3 }), { status: 404, error: 'This card no longer exists.' });
   assert.equal(card().reps, 0, 'none of the refused answers changed the card');
 
   assert.deepEqual(await post('/review/answer', { cardId: id, rating: 3, reps: 0, mode: 'type', durationMs: 1200 }), { status: 200, ok: true });
   // the same press arriving twice (a double click, a second tab): the page saw the card at reps 0
-  assert.deepEqual(await post('/review/answer', { cardId: id, rating: 3, reps: 0 }), { status: 409, error: 'That card was already answered.' });
+  assert.deepEqual(await post('/review/answer', { cardId: id, rating: 3, reps: 0 }), { status: 409, error: 'You’ve already answered this.' });
   assert.equal(card().reps, 1, 'counted once');
   assert.deepEqual({ ...openDb().prepare('SELECT mode, duration_ms FROM reviews').get() }, { mode: 'type', duration_ms: 1200 });
 
@@ -153,7 +153,7 @@ test('answering over HTTP: a bad grade, an unknown card and a card already answe
 
   // the Practice page refuses in the same way
   assert.deepEqual(await post('/practice/answer', { key: 'present:e-ie', rating: 3, reps: 0 }), { status: 200, ok: true });
-  assert.deepEqual(await post('/practice/answer', { key: 'present:e-ie', rating: 3, reps: 0 }), { status: 409, error: 'That was already answered.' });
+  assert.deepEqual(await post('/practice/answer', { key: 'present:e-ie', rating: 3, reps: 0 }), { status: 409, error: 'You’ve already answered this.' });
 }));
 
 test('texts over HTTP: preview, save, read, delete; only the app’s own page can have one translated by the AI', () => withServer(async ({ base }) => {

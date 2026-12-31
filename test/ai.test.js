@@ -17,7 +17,7 @@ test('SPANISH_NO_AI switches the AI off even when a key is present', () => withK
   assert.equal(process.env.SPANISH_NO_AI, '1', 'test/helpers.js sets it for every test');
   assert.equal(aiState().ai, false, 'the page hides its AI buttons');
   // this phrase is not in any cache, so it would have to go to the AI; it must come straight back instead
-  assert.deepEqual(await draftCard('frase nunca vista'), { ok: false, reason: 'The AI is switched off for this run.' });
+  assert.deepEqual(await draftCard('frase nunca vista'), { ok: false, reason: 'AI is off because the app was started with --no-ai.' });
   process.env.SPANISH_NO_AI = '0';
   assert.equal(aiState().ai, true, 'only the value 1 switches it off');
   delete process.env.SPANISH_NO_AI;
@@ -99,8 +99,8 @@ test('what goes wrong is explained, and nothing bad is kept', () => withKeys({ O
   assert.match(await outcome(failed(404, 'no such model')), /does not know the model "gpt-6.2-sol"/);
   assert.match(await outcome(failed(429, 'Limit: 20 requests per day')), /daily limit for the model "gpt-6.2-sol"/);
   assert.equal(await outcome(failed(400, 'You exceeded your quota: insufficient_quota')), 'No OpenAI API credits left.');
-  assert.equal(await outcome({ json: REPLY.openai('{"english": "dog"}') }), 'OpenAI returned something unreadable.', 'a field is missing');
-  assert.equal(await outcome({ json: REPLY.openai('Sorry!') }), 'OpenAI returned something unreadable.');
+  assert.equal(await outcome({ json: REPLY.openai('{"english": "dog"}') }), 'OpenAI couldn’t answer. Please try again.', 'a field is missing');
+  assert.equal(await outcome({ json: REPLY.openai('Sorry!') }), 'OpenAI couldn’t answer. Please try again.');
 }));
 
 test('a saved answer: only a usable one is kept, and it is found again after a change of model or card', () => withKeys({ ANTHROPIC_API_KEY: fakeKey('a') }, async () => {
@@ -113,15 +113,15 @@ test('a saved answer: only a usable one is kept, and it is found again after a c
   try {
     // an empty answer is refused and not kept, so asking again really asks again
     await withFakeAi(reply({ english: ' ', literal: '', note: '' }), async (sent) => {
-      for (let i = 0; i < 2; i++) assert.deepEqual(await draftCard('gato'), { ok: false, reason: 'The AI returned no translation.' });
+      for (let i = 0; i < 2; i++) assert.deepEqual(await draftCard('gato'), { ok: false, reason: 'Claude couldn’t answer. Please try again.' });
       assert.deepEqual([sent.length, rows().length], [2, 0]);
     });
     await withFakeAi(reply({ story: '' }), async () => {
-      assert.equal((await tellStory({ word: 'gato' })).reason, 'The AI returned no story.');
+      assert.equal((await tellStory({ word: 'gato' })).reason, 'Claude couldn’t answer. Please try again.');
     });
     // no pattern, and roles cut differently from the sentence: there would be nothing to show
     await withFakeAi(reply({ patterns: [], reuse: [], words: [word('Hasta luego')] }), async () => {
-      assert.equal((await explainSentence(hello)).reason, 'The AI returned no usable explanation.');
+      assert.equal((await explainSentence(hello)).reason, 'Claude couldn’t answer. Please try again.');
       assert.equal(rows().length, 0);
     });
     // no pattern but every word explained: a good answer for a greeting

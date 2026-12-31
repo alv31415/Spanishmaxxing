@@ -46,7 +46,7 @@ export async function cardEditor({ note, onSaved, onDeleted, onCancel = null, ex
         await api('PUT', '/notes/' + note.id, { ...formValues(fields), tags: tags.get() });
         return true;
       } catch (e) {
-        toast(e.message); // e.g. "Another card already has that text."
+        toast(e.message); // e.g. "You already have this card."
         return false;
       }
     });

@@ -31,7 +31,7 @@ export function lookBox() {
       return { name, input, back, el: h('div', { class: 'own' }, h('label', {}, input, label), back) };
     };
     const general = theme.COLOURS.map(picker), stress = theme.STRESS.map(picker), pickers = [...general, ...stress];
-    const clear = h('button', { class: 'btn plain', type: 'button', onclick: () => { theme.clearOwn(); refresh(); } }, `Remove my colours for the ${theme.look()} look`);
+    const clear = h('button', { class: 'btn plain', type: 'button', onclick: () => { theme.clearOwn(); refresh(); } }, `Reset my ${theme.look()} mode colours`);
     // Changes the values and not the elements: a chooser that is open would close if its input were drawn again.
     refresh = () => {
       const own = theme.own();
@@ -50,13 +50,12 @@ export function lookBox() {
       h('div', { class: 'row' }, theme.SETS.map(([id, label]) => h('button', {
         class: 'swatch' + (theme.set() === id ? ' on' : ''), type: 'button', 'aria-pressed': String(theme.set() === id), onclick: () => { theme.setSet(id); draw(); },
       }, h('i', { 'data-set': id }), label))),
-      h('label', {}, `Your own colours, for the ${theme.look()} look`),
+      h('label', {}, `Your own colours (${theme.look()} mode)`),
       h('div', { class: 'owns' }, general.map((p) => p.el)),
       h('label', {}, 'Stress colours'),
       h('div', { class: 'owns' }, stress.map((p) => p.el)),
       clear,
-      h('p', { class: 'muted small mt6' }, 'Click a colour to choose any other. It is used exactly as you choose it, on top of the set above; light and dark each keep their own. '
-        + 'The sets leave the stress colours alone; only you can change them. Those for right and wrong answers are fixed. All of this is remembered in this browser only.'));
+      h('p', { class: 'muted small mt6' }, 'Click a colour to change it. You can choose different ones for light and dark mode, but they’re only saved in this browser.'));
     refresh();
   }
 

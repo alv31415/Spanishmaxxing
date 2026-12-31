@@ -45,7 +45,7 @@ export async function statsView(ctx) {
   const byTag = !s.tags.length ? null : [
     h('h2', {}, 'By tag'),
     h('p', { class: 'muted small' },
-      'A card with several tags is counted under each of them. The columns after “Phrases” count cards: a phrase has one for each direction you study (Settings), and a line of a text has one more, “what comes next”.'),
+      'Cards with several tags are counted under each one.'),
     h('table', {}, headerRow('Tag', 'Phrases', 'New', 'Learning', 'Long-term', 'Due now', 'Recalled'), s.tags.map(tagRow)),
   ];
 
@@ -95,7 +95,7 @@ export async function statsView(ctx) {
     s.drills.length ? [h('h2', {}, 'Verb and grammar patterns, weakest first'),
       h('table', {}, headerRow('Grammar', 'Pattern', 'Answers', 'Lapses', 'Next'), s.drills.map(drillRow))] : null,
     s.origins.length ? [h('h2', {}, 'Where your words come from'),
-      h('p', { class: 'muted small' }, 'Older languages named in the recorded origin of each word. One word can have passed through several.'),
+      h('p', { class: 'muted small' }, 'A word can count towards more than one language.'),
       wordBars(s.origins, (lang) => lang)] : null,
     h('h2', {}, 'How your words are stressed'), wordBars(s.stress, (kind) => h('span', { 'data-tip': STRESS_KINDS[kind] }, STRESS_NAMES[kind])),
     byTag,

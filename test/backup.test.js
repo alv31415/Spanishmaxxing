@@ -72,12 +72,12 @@ test('a file that is not a sound backup of this app is refused, and the deck sta
   const good = backupFile(), before = everything();
   const other = altered(good, (d) => d.exec('DROP VIEW offered_words; ALTER TABLE notes RENAME COLUMN spanish TO hanzi'));
   const cases = [
-    ['not a database', Buffer.from('Spanish,English\nhola,hello'), /not a backup/], ['empty', Buffer.alloc(0), /not a backup/],
-    ['another app', other, /not a backup/],
+    ['not a database', Buffer.from('Spanish,English\nhola,hello'), /isn’t a Spanishmaxxing backup/], ['empty', Buffer.alloc(0), /isn’t a Spanishmaxxing backup/],
+    ['another app', other, /isn’t a Spanishmaxxing backup/],
     ['cut short', good.subarray(0, good.length >> 1), /damaged/],
     ['a newer version', altered(good, (d) => d.exec(`PRAGMA user_version = ${MIGRATIONS.length + 1}`)), /newer version/],
-    ['a trigger', altered(good, (d) => d.exec("CREATE TRIGGER t AFTER INSERT ON notes BEGIN DELETE FROM cards; END")), /not a backup/],
-    ['a table run by a module', altered(good, (d) => d.exec('CREATE VIRTUAL TABLE extra USING fts5(x)')), /not a backup/],
+    ['a trigger', altered(good, (d) => d.exec("CREATE TRIGGER t AFTER INSERT ON notes BEGIN DELETE FROM cards; END")), /isn’t a Spanishmaxxing backup/],
+    ['a table run by a module', altered(good, (d) => d.exec('CREATE VIRTUAL TABLE extra USING fts5(x)')), /isn’t a Spanishmaxxing backup/],
     ['bytes instead of text', altered(good, (d) => d.exec("UPDATE notes SET english = x'00ff' WHERE id = 1")), /damaged/],
     ['a review of a card that is not there', altered(good, (d) => d.exec('UPDATE reviews SET card_id = 9999')), /damaged/],
     ['a history the app cannot read', altered(good, (d) => d.exec("UPDATE reviews SET prev = '{'")), /damaged/],

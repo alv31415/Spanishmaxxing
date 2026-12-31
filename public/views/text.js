@@ -4,11 +4,12 @@ import { api, apiOrNull } from '../ui/api.js';
 import { toast, es, plural, reviewTag } from '../ui/common.js';
 import { openPanel, openCardPanel } from '../ui/panel.js';
 import { speakAll, speakButton, canSpeak } from '../ui/speak.js';
+import { gone } from '../shared/messages.js';
 
 export async function textView(ctx) {
   const text = await apiOrNull('/texts/' + ctx.arg);
   if (!text) {
-    fill(ctx.page, h('p', {}, 'That text no longer exists. ', h('a', { href: '#/texts' }, 'Back to texts')));
+    fill(ctx.page, h('p', {}, gone('text'), ' ', h('a', { href: '#/texts' }, 'Back to texts')));
     return;
   }
   // A card edited, added or deleted in the side panel can change a line or the missing words.
@@ -46,7 +47,7 @@ export async function textView(ctx) {
 
     text.missing.length ? [
       h('h2', {}, `${plural(text.missing.length, 'word')} here you have no card for`),
-      h('p', { class: 'muted small' }, 'Click one to see it and add it as a card. They are shown in their dictionary form; small words such as ', h('i', { lang: 'es' }, 'de'), ' and ', h('i', { lang: 'es' }, 'que'), ' are left out.'),
+      h('p', { class: 'muted small' }, 'Click a word to see it or add it as a card. Common words like ', h('i', { lang: 'es' }, 'de'), ' and ', h('i', { lang: 'es' }, 'que'), ' are left out.'),
       h('div', { class: 'pills' }, text.missing.map((w) =>
         h('button', { class: 'pill', title: w.gloss, onclick: () => openPanel({ text: w.word, type: 'word' }) }, es(w.text)))),
     ] : null,

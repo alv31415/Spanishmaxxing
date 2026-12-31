@@ -63,7 +63,7 @@ test('the preview fills in English, keeps your cards and what you typed, and sav
   assert.deepEqual(judged.lines.map((l) => [l.verdict, l.why, l.yours]), [['kept', undefined, 'Traveller, your steps'], ['changed', 'nada más is missing', 'the road'], [undefined, undefined, undefined], [undefined, undefined, undefined]]);
 
   assert.equal(db.prepare('SELECT COUNT(*) n FROM notes').get().n, 2);
-  await assert.rejects(previewText({ text: ' \n*** ' }), /Paste some Spanish/);
+  await assert.rejects(previewText({ text: ' \n*** ' }), /some Spanish/);
   await assert.rejects(previewText({ text: 'hola\n'.repeat(201) }), /at most 200/);
 });
 
@@ -151,7 +151,7 @@ test('a line two texts share survives the deletion of one; bad input is refused 
   assert.throws(() => createText({ title: 'x', lines: [] }), /no lines/);
   assert.throws(() => createText({ title: 'x', lines: [...LINES, { spanish: '***' }] }), /Spanish word/);
   assert.throws(() => createText({ title: 'x', lines: [null] }), /Spanish word/);
-  assert.throws(() => deleteText(999999), /No such text/);
+  assert.throws(() => deleteText(999999), /text no longer exists/);
   assert.equal(openDb().prepare('SELECT COUNT(*) n FROM texts').get().n, 0);
 });
 

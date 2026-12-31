@@ -5,6 +5,7 @@
 // Every sound in the app goes through speak().
 import { h } from './dom.js';
 import { toast } from './common.js';
+import { NO_VOICE } from '../shared/messages.js';
 
 const synth = typeof speechSynthesis === 'undefined' ? null : speechSynthesis;
 const Sound = globalThis.AudioContext;
@@ -108,7 +109,7 @@ async function browserSpeak(text, slow, mine) {
   if (mine !== turn) return false;
   const voice = bestVoice('es-ES');
   // better silent than Spanish read by an English voice
-  if (!voice) { toast('No Spanish voice found on this computer'); return false; }
+  if (!voice) { toast(NO_VOICE); return false; }
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.voice = voice;
   utterance.lang = voice.lang;

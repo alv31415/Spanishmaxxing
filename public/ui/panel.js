@@ -15,6 +15,7 @@ import { lettersBox } from './letters.js';
 import { equivalentsBox, regionToggle } from './equivalents.js';
 import { PERSONS, TENSES, latinAmericanRows } from '../shared/verbs.js';
 import { latestOnly } from '../shared/latest-only.js';
+import { IN_YOUR_CARDS, aiFailed, gone } from '../shared/messages.js';
 
 const panel = $('#panel');
 const beginPanel = latestOnly(); // only the newest thing clicked may fill the panel
@@ -54,17 +55,17 @@ function originBox(origin) {
       kind: 'story', text: r.story, context: origin.word, question: 'Does this story help?',
       rewrite: async (another) => {
         const next = await api('POST', '/story/rewrite', { text: origin.word, current: r.story, again: another });
-        if (next.source === 'ai') show(next); else toast(next.aiError || 'The AI could not tell it another way.');
+        if (next.source === 'ai') show(next); else toast(next.aiError || aiFailed(session.aiName));
       },
       // a rewrite just made: the one it replaced can be put back, and is then the saved one again
       undo: r.undo ? async () => { await undoRewrite(r.undo); show(await api('GET', path + '&ai=saved')); } : null,
     }));
 
   const askButton = () => h('button', {
-    type: 'button', class: 'btn small mt6', title: 'One small request to the AI; the story is then kept',
+    type: 'button', class: 'btn small mt6',
     onclick: (e) => askAi(e.target, async () => {
       const r = await api('GET', path);
-      if (r.source === 'ai') show(r); else toast(r.aiError || 'The AI could not tell this one.');
+      if (r.source === 'ai') show(r); else toast(r.aiError || aiFailed(session.aiName));
     }).catch((err) => toast(err.message)),
   }, `Ask ${session.aiName} to tell it as a story`);
 
@@ -111,7 +112,7 @@ export async function openPanel(node) {
   const openCard = (noteId) => h('button', { class: 'btn', onclick: () => openCardPanel(noteId, { back }) }, 'Open card');
   const look = (word) => h('button', { class: 'linkword', onclick: () => openPanel({ text: word }) }, es(word));
   const wordRow = (w) => h('div', { class: 'wordrow' }, look(w.word), h('span', { class: 'muted' }, w.gloss),
-    w.noteId ? h('span', { class: 'chip' }, 'have') : h('button', { class: 'btn quiet', title: 'Add', onclick: () => addHere(w.add) }, '+'));
+    w.noteId ? h('span', { class: 'chip' }, IN_YOUR_CARDS) : h('button', { class: 'btn quiet', title: 'Add', onclick: () => addHere(w.add) }, '+'));
 
   const affix = /^-|-$/.test(text), known = d.entries.length > 0 || d.forms.length > 0;
   const gender = { m: 'masculine', f: 'feminine' };
@@ -161,7 +162,7 @@ export async function openCardPanel(noteId, { back = closePanel, focus = false }
   const stillLatest = beginPanel();
   const data = await apiOrNull('/notes/' + noteId);
   if (!data) {
-    if (stillLatest()) toast('That card no longer exists.');
+    if (stillLatest()) toast(gone('card'));
     return;
   }
   const { note, examples } = data;
