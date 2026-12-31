@@ -4,7 +4,8 @@
 //   node scripts/record-demo.js [output.mp4]
 //
 // Run it again after changing how the app looks. It uses a throwaway example deck in a temporary
-// folder, with the AI switched off, so your own cards and API keys can never appear in the video.
+// folder, with no AI key, so your own cards and API keys can never appear in the video.
+// The word list A1 is really downloaded, so it needs the internet; the list from a link is a pretend one (below).
 // It needs two programs the app itself does not: ffmpeg, and Chrome or Playwright's headless Chromium
 // (set CHROME=/path/to/it if it is not found).
 import { spawn, spawnSync } from 'node:child_process';
@@ -32,19 +33,36 @@ process.on('exit', () => { browser?.kill(); rmSync(tmp, { recursive: true, force
 // ---------- the app, with an example deck ----------
 Object.assign(process.env, {
   SPANISH_DATA_DIR: tmp, SPANISH_REF_DB: path.join(ROOT, 'data', 'reference.db'), SPANISH_ENV_FILE: path.join(tmp, 'none.env'),
-  SPANISH_NO_AI: '1', SPANISH_NO_BROWSER: '1', PORT: process.env.PORT || '4759',
+  SPANISH_NO_BROWSER: '1', SPANISH_NO_LIST_CHECK: '1', PORT: process.env.PORT || '4759',
 });
+for (const key of ['ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'GEMINI_API_KEY']) delete process.env[key]; // a new user has none (with SPANISH_NO_AI, the pages would say that AI is switched off)
 const { start } = await import('../server.js'); // imported only now, so it sees the variables set above
 const { openDb, setSettings } = await import('../lib/db.js');
 const { addStarterDeck } = await import('../lib/starter.js');
 const { answer } = await import('../lib/scheduler.js');
 const { nextDrill, answerDrill } = await import('../lib/practice.js');
+const { createText } = await import('../lib/texts.js');
+const { playNetwork } = await import('../lib/link.js');
 
 addStarterDeck();
-setSettings({ autoSpeak: false });
-const cardId = (spanish) => openDb().prepare("SELECT c.id FROM cards c JOIN notes n ON n.id = c.note_id WHERE n.spanish = ? AND c.direction = 'es2en'").get(spanish).id;
+setSettings({ autoSpeak: false, linkHosts: ['docs.google.com'] }); // the site is allowed already: the question about it is the browser's own box, which cannot be filmed
+const cardId = (spanish, direction = 'es2en') => openDb().prepare('SELECT c.id FROM cards c JOIN notes n ON n.id = c.note_id WHERE n.spanish = ? AND c.direction = ?').get(spanish, direction).id;
 answer(cardId('el hambre'), 4, { now: Date.now() - 40 * DAY }); // due today
 answer(cardId('el hombre'), 4, { now: Date.now() - DAY });      // known, so it is shown next to hambre
+answer(cardId('el teléfono', 'en2es'), 4, { now: Date.now() - 20 * DAY }); // due today, to be typed
+
+// A poem by Antonio Machado (1875-1939), whose work is in the public domain.
+createText({ title: 'Caminante, no hay camino', lines: [
+  { spanish: 'Caminante, son tus huellas', english: 'Traveller, your footprints are' },
+  { spanish: 'el camino y nada más;', english: 'the path and nothing more;' },
+  { spanish: 'caminante, no hay camino,', english: 'traveller, there is no path,' },
+  { spanish: 'se hace camino al andar.', english: 'the path is made by walking.' },
+] });
+
+// The Google Sheet of the tour does not exist: lib/link.js is given a pretend internet that answers with these words.
+const SHEET = 'https://docs.google.com/spreadsheets/d/1aB2cD3eF4gH5iJ6kL7mN8oP9qR0sT/edit';
+const WORDS = 'Spanish,English\nel camarero,waiter\nla cuenta,bill\nla propina,tip\nel postre,dessert\n';
+playNetwork({ resolve: async () => [{ address: '93.184.216.34', family: 4 }], request: async () => ({ status: 200, headers: {}, body: Buffer.from(WORDS) }) });
 answerDrill('present:e-ie', 4, { now: Date.now() - 40 * DAY }); // due today
 
 // The Practise grammar page picks its question at random. Find a random seed that gives a clear one.
@@ -89,19 +107,19 @@ async function until(expression) {
 
 // ---------- things drawn on top of the app: captions, the pointer, title cards ----------
 function overlay() {
-  for (const k of ['review', 'cards', 'add', 'practice', 'discover', 'stats']) localStorage.setItem('hint:' + k, '1'); // hide first-visit hints
+  for (const k of ['review', 'cards', 'add', 'practice', 'texts', 'discover', 'stats']) localStorage.setItem('hint:' + k, '1'); // hide first-visit hints
   addEventListener('DOMContentLoaded', () => {
     const root = document.createElement('div');
     root.style.fontFamily = '-apple-system, BlinkMacSystemFont, sans-serif';
     root.innerHTML = `<style>
       #dv-cap { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 9999; background: #1c1b19f2; color: #fff; font-size: 18px; line-height: 1.35;
-        padding: 11px 22px; border-radius: 12px; max-width: 860px; width: max-content; text-align: center; opacity: 0; transition: opacity .25s; pointer-events: none; }
+        padding: 11px 22px; border-radius: 12px; max-width: 860px; width: max-content; box-shadow: 0 0 0 1px #ffffff40; text-align: center; opacity: 0; transition: opacity .25s; pointer-events: none; }
       #nav a { outline: none; }
       #toast { bottom: 88px !important; } /* above the caption */
-      #dv-dot { position: fixed; left: 0; top: 0; width: 24px; height: 24px; margin: -12px; border-radius: 50%; background: #1c1b1944; border: 2px solid #1c1b19aa; z-index: 9998;
+      #dv-dot { position: fixed; left: 0; top: 0; width: 24px; height: 24px; margin: -12px; border-radius: 50%; background: #1c1b1944; border: 2px solid #1c1b19aa; box-shadow: 0 0 0 1px #ffffff80; z-index: 9998;
         transform: translate(480px, 640px); transition: transform .55s ease-in-out; pointer-events: none; }
       #dv-dot.press { background: #257de0aa; }
-      #dv-title { position: fixed; inset: 0; z-index: 10000; background: #fbfaf8; display: grid; place-content: center; text-align: center; transition: opacity .4s; pointer-events: none; }
+      #dv-title { position: fixed; inset: 0; z-index: 10000; background: #fbfaf8; color: #1c1b19; display: grid; place-content: center; text-align: center; transition: opacity .4s; pointer-events: none; }
       #dv-title b { font-size: 52px; letter-spacing: .02em; } #dv-title p { font-size: 21px; color: #6f6b64; margin: 12px 0 0; }
     </style><div id="dv-title"><b>Spanish<i>maxxing</i></b><p></p></div><div id="dv-cap"></div><div id="dv-dot"></div>`;
     document.documentElement.append(root);
@@ -164,41 +182,73 @@ const camera = film();
 camera.catch(() => {}); // reported by the await below
 
 // ---------- the walkthrough ----------
-await sleep(2600);
+await sleep(2400);
 await title('');
 await caption('Add any word: the translation fills itself in');
 await click('.entry');
 await type('el éxito');
 await until("document.querySelector('.tree')");
-await sleep(1900);
+await sleep(1500);
 await caption('False friends are flagged: éxito is not “exit”');
-await sleep(3000);
+await sleep(2400);
 await caption('Click a word to look inside it');
 await click('.node', 'éxito');
 await until("document.querySelector('#panel .why-text')");
 await park(500, 330);
-await sleep(2400);
+await sleep(1400);
 await caption('Coloured syllables show the stress. Origins come from Wiktionary');
-await sleep(4200);
+await sleep(3800);
 await click('#panel button', 'Close');
 await click('button', 'Save card');
-await sleep(1200);
+await sleep(900);
+
+await caption('Discover: start with a word list, from A1 to B2');
+await click('#nav a', 'Discover');
+await until("document.querySelector('.listlink')");
+await sleep(1400);
+await click('.wordlist .btn.primary', 'Add');
+await until("document.querySelector('.wordlist').textContent.includes('More now')");
+await caption('You’ll get a few of its words each day');
+await park(900, 420);
+await sleep(3000);
+await caption('Or add your own list, from a Google Sheet or a CSV file');
+await scroll("document.querySelector('.listlink').offsetTop - 90");
+await sleep(900);
+await click('.listlink input');
+await send('Input.insertText', { text: SHEET });
+await sleep(600);
+await click('.listlink button', 'Preview');
+await until("document.querySelector('.listlink table')");
+await park(900, 330);
+await sleep(3200);
 
 await caption('Review words: cards return just before you would forget them');
 await click('#nav a', 'Review words');
 await until("document.querySelector('.card .big')");
-await sleep(2200);
+await sleep(1500);
 await press('s');
-await sleep(1700);
+await sleep(1300);
 await press(' ');
 await until("document.querySelector('.compare')");
 await park(900, 330);
 await scroll(170);
 await caption('Lookalikes are shown side by side: hambre or hombre?');
-await sleep(4200);
+await sleep(3400);
 await caption('Grade yourself, and the app picks the next date');
 await click('.grades button', 'Good');
-await sleep(1500);
+await sleep(1100);
+await caption('Or type your answer, and see exactly what was wrong');
+await press('t');
+await until("document.querySelector('.typed input')");
+await park(900, 330);
+await sleep(500);
+await run("document.querySelector('.typed input').focus()");
+await type('el telefno');
+await sleep(400);
+await press('Enter', '\r');
+await until("document.querySelector('.typed-back')");
+await scroll(120);
+await sleep(3400);
 
 await caption('Practise grammar: verbs by pattern, in real sentences');
 const chance = Math.random;
@@ -206,34 +256,43 @@ Math.random = seeded(seed); // the question found above
 await click('#nav a', 'Practise grammar');
 await until("document.querySelector('.card.still')");
 Math.random = chance;
-await sleep(2600);
+await sleep(1800);
 await run("document.querySelector('.typed input').focus()");
 await type(drill.answer);
-await sleep(500);
+await sleep(400);
 await press('Enter', '\r');
 await until("document.querySelector('table.forms')");
-await sleep(700);
+await sleep(500);
 await park(900, 330);
 await scroll(260);
 await caption('The letters that break the rule are underlined');
-await sleep(4000);
+await sleep(3400);
 
-await caption('Discover: what to learn next, starting from words you know');
-await click('#nav a', 'Discover');
-await until("document.querySelector('.sugg')");
+await caption('Texts: learn a poem, song or dialogue by heart, line by line');
+await click('#nav a', 'Texts');
+await until("document.querySelector('.list .item')");
+await sleep(900);
+await click('.list .item', 'Caminante');
+await until("document.querySelector('.passage-lines')");
+await park(900, 330);
+await sleep(3200);
+
+await caption('Make it yours: light or dark, in any colours');
+await click('#nav a', 'Settings');
+await until("document.querySelector('.settings .side')");
+await sleep(1200);
+await click('.settings .side a', 'Look');
+await until("document.querySelector('.look')");
+await sleep(900);
+await click('.look button', 'Dark');
+await sleep(1100);
+await click('.look .swatch', 'Ocean');
 await sleep(1000);
-await scroll("document.querySelector('.sugg').offsetTop - 110");
-await sleep(3600);
-await scroll(0);
-await caption('Or ask Claude, ChatGPT or Gemini for ideas that fit your interests');
-await sleep(700);
-await click('summary', 'What are you interested in?');
-await click('#interests');
-await type('football and cooking');
-await sleep(2600);
+await click('.look .swatch', 'Forest');
+await sleep(1500);
 await caption('');
 await title('Free, and runs on your own computer');
-await sleep(2800);
+await sleep(2600);
 
 filming = false;
 await camera;

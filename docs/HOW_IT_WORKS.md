@@ -646,7 +646,7 @@ Colours are variables at the top of the file. Each holds a pair, `light-dark(#fb
 | Accept another column name in a card file or a linked list | `COLUMNS` in `lib/csv.js` |
 | Change where a linked list may be downloaded from | `INSIDE` and `checkLink()` in `lib/link.js`; `fileAddress()` in `lib/wordlists.js` for sites whose links need converting |
 | Add a statistic | Compute it in `lib/stats.js`, draw it in `public/views/stats.js` |
-| Add a setting | A default and a validity rule in `lib/db.js`, a control in `public/views/settings.js`. No database upgrade step is needed: settings are stored as key/value rows |
+| Add a setting | A default and a validity rule in `lib/db.js`, a control in `public/views/settings.js`, inside the group it belongs to (`PANES`: the page shows one group at a time, chosen from the menu at its side, and each group has an address such as `#/settings/ai`). No database upgrade step is needed: settings are stored as key/value rows |
 | Add a field to cards | The column in `lib/db.js` (see below), then `lib/notes.js`, then the forms in `ui/card-form.js` (adding: shown by the Add page and by the side panel) and `ui/card-editor.js` (editing: shown by the card's page and by the side panel) |
 | Add a new page | A file in `public/views/`, an entry in `VIEWS` in `public/app.js`, a link in `index.html` |
 

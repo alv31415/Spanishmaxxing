@@ -22,7 +22,7 @@ const aboutTheLists = () => h('details', {}, h('summary', { class: 'muted small'
       + 'Some everyday words are missing, such as diccionario, bocadillo and impresora.'),
     h('p', {}, h('b', {}, 'Changes for this app. '), 'Nouns come with their article, and verbs share a card with their -se form. '
       + 'Twelve words with two meanings have a card for each (el cura, a priest; la cura, a cure). One spelling mistake and the missing question marks are fixed too. '
-      + 'Latin American words are only included if you turn them on in ', h('a', { href: '#/settings' }, 'Settings'), '.')));
+      + 'Latin American words are only included if you turn them on in ', h('a', { href: '#/settings/america' }, 'Settings'), '.')));
 
 // What happened to your card for a changed word (cardEffect in lib/wordlists.js).
 // Each as [for a change that is waiting, for one in the record].

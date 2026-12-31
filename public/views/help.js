@@ -60,7 +60,7 @@ export function helpView(ctx) {
     h('p', {}, 'Open a text to review it on its own, or to see which of its words you don’t have cards for.'),
 
     h('h2', {}, 'Tips'),
-    h('p', {}, h('b', {}, 'Stress and pronunciation. '), 'The stressed syllable is coloured, and Settings explains what each colour means. Click a word to see which letters aren’t pronounced as you’d expect, like the silent h in hola.'),
+    h('p', {}, h('b', {}, 'Stress and pronunciation. '), 'The stressed syllable is coloured, and Settings → Look explains what each colour means. Click a word to see which letters aren’t pronounced as you’d expect, like the silent h in hola.'),
     h('p', {}, h('b', {}, 'Sentences. '), 'Break down a phrase to see the grammar behind it. With AI set up, you can get a full explanation, plus two similar sentences to try.'),
     h('p', {}, h('b', {}, 'AI feedback. '), 'Use 👍 and 👎 to tell the AI what you like. It uses your feedback the next time it writes something. After a 👎 on a story or an explanation, you can ask for a new one.'),
     h('p', {}, h('b', {}, 'In context. '), 'Each card shows sentences from your other cards and texts that use the same word. With AI set up, you can ask for three more.'),

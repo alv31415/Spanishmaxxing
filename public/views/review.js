@@ -390,7 +390,7 @@ export async function reviewView(ctx) {
       if (action.do === 'flip') flip();
       else if (action.do === 'grade') grade(action.rating);
       else if (action.do === 'undo') undo();
-      else if (action.do === 'mode') toggleMode();
+      else if (action.do === 'mode') { e.preventDefault(); toggleMode(); } // the answer box gets the cursor at once, and would get the "t" too
       else if (action.do === 'tree') toggleTree();
       else if (action.do === 'syllables') toggleSyllables();
       else if (action.do === 'speak') speak(card.spanish);

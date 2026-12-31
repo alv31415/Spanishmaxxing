@@ -6,9 +6,9 @@ A personal Spanish flashcard app for English speakers: spaced repetition, stress
 
 It is the Spanish sibling of [Mandarinmaxxing](https://github.com/alv31415/Mandarinmaxxing).
 
-[![A one-minute tour: adding a word, reviewing it, practising verbs and finding new words](docs/demo.gif)](docs/demo.mp4)
+[![A short tour: adding a word, getting a word list, reviewing, practising verbs, learning a poem and changing the colours](docs/demo.gif)](docs/demo.mp4)
 
-*A one-minute tour of Spanishmaxxing. Click it for the sharper video.*
+*A short tour of Spanishmaxxing. Click it for the sharper video.*
 
 ## Install
 
@@ -118,11 +118,11 @@ The app works without AI, but with it you can also get translations, sentence ex
 
 Your keys are saved in the `.env` file in the app's folder. Don't share this file.
 
-The AI is only used when you press a button, and its answers are saved so you don't pay for them twice. To get explanations automatically, turn on **Settings → Explain words and sentences automatically**.
+The AI is only used when you press a button, and its answers are saved so you don't pay for them twice. To get explanations automatically, turn on **Explain words and sentences automatically** in **Settings → AI**.
 
 To get more relevant suggestions, add your interests under **What are you interested in?** on **Discover**.
 
-**Feedback.** Use 👍 and 👎 on anything the AI writes, and add a reason if you like ("too basic", "shorter and funnier"). It will take this into account next time. After a 👎 on a story or an explanation, you can ask for a new version, and go back to the old one if you prefer it. You can see and remove your feedback in **Settings**.
+**Feedback.** Use 👍 and 👎 on anything the AI writes, and add a reason if you like ("too basic", "shorter and funnier"). It will take this into account next time. After a 👎 on a story or an explanation, you can ask for a new version, and go back to the old one if you prefer it. You can see and remove your feedback in **Settings → AI**.
 
 ## What it does
 
@@ -181,7 +181,7 @@ Files can be up to 20 MB.
 - An AI also read through all 4,700 entries for this app. Of the 1,412 words that also appear on a British school list, 99% had a matching meaning. Nine in ten words are within one level of the Instituto Cervantes syllabus.
 - If you spot a mistake, edit the card. Some everyday words are missing, such as *diccionario* and *bocadillo*.
 - Words are ordered by how common they are in film subtitles, so the higher levels have a lot of crime and war, and a few vulgar or sexual words.
-- To include Latin American words like *el jugo* and *el celular*, turn on **Settings → Show Latin American words**.
+- To include Latin American words like *el jugo* and *el celular*, turn on **Show Latin American words** in **Settings → Latin America**.
 
 #### Add a list from a link
 
@@ -226,7 +226,7 @@ To run the tests, use `npm test`. You'll need to have started the app once, so t
 
 Your cards and progress are saved on your computer, in `data/user.db`.
 
-- **To back up,** press **Download a backup** in Settings. Don't copy `data/user.db` yourself, as it may be missing your latest changes.
+- **To back up,** press **Download a backup** in **Settings → Backup**. Don't copy `data/user.db` yourself, as it may be missing your latest changes.
 - **To restore a backup** or move to another computer, press **Upload a backup**. This replaces your current deck, but the last five decks you replaced are kept in case you change your mind.
 
 Backups don't include your API keys or colours.

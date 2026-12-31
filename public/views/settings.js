@@ -1,4 +1,7 @@
 // The Settings page. Each control saves as soon as it changes; only the API keys have a Save button.
+// The settings are in groups. A menu at the side names the groups, and the one you click is shown
+// beside it. Each group has an address of its own (#/settings/ai), so the back button and a reload
+// keep your place, and another page can link straight to a group.
 import { h, fill } from '../ui/dom.js';
 import { api } from '../ui/api.js';
 import { es, session, toast, checkBox, outsideLink, plural } from '../ui/common.js';
@@ -13,9 +16,13 @@ import { AI_OFF } from '../shared/messages.js';
 const DIRECTIONS = [['both', 'Both directions'], ['es2en', 'Spanish → English only'], ['en2es', 'English → Spanish only']];
 const RETENTION = [[0.85, '85% — fewer reviews'], [0.9, '90% — balanced'], [0.95, '95% — more reviews']];
 const STRESS_SAMPLES = { aguda: 'canción', llana: 'semana', esdrujula: 'miércoles', sobresdrujula: 'dígamelo' };
+// The groups, in the order of the menu: [the name in the address, the name you read].
+const GROUPS = [['study', 'Studying'], ['cards', 'Cards'], ['grammar', 'Grammar'], ['america', 'Latin America'], ['look', 'Look'], ['ai', 'AI'], ['backup', 'Backup']];
 
 export async function settingsView(ctx) {
   const s = session.settings; // fresh: route() reloads it on every navigation
+  // which group to show: the one in the address, or the first when there is none (or one that does not exist)
+  const group = GROUPS.some(([id]) => id === ctx.arg) ? ctx.arg : GROUPS[0][0];
 
   /** Saves one or more settings. The server validates them and replies with all settings as stored. */
   async function save(patch) {
@@ -100,7 +107,7 @@ export async function settingsView(ctx) {
           h('p', { class: 'muted small' }, `Sent whenever it writes this: ${KIND[t.kind]}`),
           h('pre', { class: 'told' }, t.text)])) : null);
   }
-  await drawOpinions();
+  if (group === 'ai') await drawOpinions(); // asked for only when it is going to be shown
 
   const options = (pairs, current) => pairs.map(([value, label]) => h('option', { value, selected: current === value }, label));
   const checkbox = (key, label) => checkBox(s[key], (e) => save({ [key]: e.target.checked }), label);
@@ -130,58 +137,80 @@ export async function settingsView(ctx) {
     save({ drills });
   }
 
+  // What each group holds. They are functions, so only the group that is shown gets built.
+  const PANES = {
+    study: () => [
+      h('label', {}, 'New cards per day (your own cards)'),
+      limitBox('newPerDay'),
+      h('label', {}, 'New cards per day (word lists)'),
+      limitBox('listNewPerDay'),
+      h('label', {}, 'New cards per day (texts)'),
+      limitBox('textNewPerDay'),
+      checkBox(s.oneNewLimit, (e) => save({ oneNewLimit: e.target.checked }).then(drawLoad), 'Use the first limit for everything'),
+      h('p', { class: 'muted small mt6' }, '10 new cards is about 5 new words, since you learn each one in both directions.'),
+      load,
+      h('label', {}, 'Directions to study'),
+      h('select', { onchange: (e) => save({ directions: e.target.value }) }, options(DIRECTIONS, s.directions)),
+      checkbox('listening', 'Listening cards (hear the Spanish and type it)'),
+      h('p', { class: 'muted small mt6' }, 'You’ll get a listening card for every word and line in your deck, a few each day. If you turn this off, your progress is kept in case you come back to them.'),
+      h('label', {}, 'How likely you should be to remember a card when it comes back'),
+      h('select', { onchange: (e) => save({ retention: Number(e.target.value) }) }, options(RETENTION, s.retention)),
+      h('div', { class: 'spacer' }),
+      checkbox('mixUps', 'Point out words that are easy to mix up'),
+      h('p', { class: 'muted small mt6' }, 'Also introduces similar words, like cansado and casado, on different days.'),
+    ],
+    cards: () => [
+      h('label', {}, 'When you open a breakdown, show'),
+      h('select', { onchange: (e) => save({ breakdownDepth: e.target.value }) },
+        options(DEPTHS.map(([depth, , longLabel]) => [depth, longLabel]), s.breakdownDepth)),
+      h('div', { class: 'spacer' }),
+      checkbox('showSyllables', 'Split words into syllables (press s during a review to switch)'),
+      checkbox('autoSpeak', 'Read the Spanish aloud when the answer is shown'),
+      h('p', { class: 'muted small mt6' }, speakButton('Hola, ¿empezamos a estudiar?', { label: 'Try the voice' })),
+    ],
+    grammar: () => [
+      h('p', { class: 'muted small' }, 'Choose what comes up in Practise grammar.'),
+      Object.entries(DRILLS).map(([key, label]) => checkBox(s.drills.includes(key), (e) => toggleDrill(key, e.target), label)),
+    ],
+    america: () => [
+      checkbox('latinAmerica', 'Show Latin American words'),
+      h('div', { class: 'info' },
+        h('p', {}, 'This app teaches the Spanish of Spain. The main differences in Latin America:'),
+        h('ul', {},
+          h('li', {}, h('b', {}, 'Talking to several people. '), 'Spain uses ', h('i', {}, 'vosotros'), ' with friends (vosotros habláis) and ', h('i', {}, 'ustedes'), ' in formal situations. '
+            + 'Latin America uses ', h('i', {}, 'ustedes'), ' for everyone (ustedes hablan). You can switch between the two above any verb table.'),
+          h('li', {}, h('b', {}, 'Some everyday words. '), 'A car is a ', h('i', {}, 'coche'), ' in Spain, a ', h('i', {}, 'carro'), ' in Mexico and Colombia, and an ', h('i', {}, 'auto'), ' in Argentina. '
+            + 'Tick the box to see these alternatives next to your words, and to include Latin American words like ', h('i', {}, 'el jugo'), ' and ', h('i', {}, 'el celular'), ' in the word lists.')),
+        h('p', {}, 'This covers about 100 common words. The verb tables don’t include ', h('i', {}, 'vos'), ', used instead of ', h('i', {}, 'tú'), ' in Argentina, Uruguay and parts of Central America.')),
+    ],
+    look: () => [
+      lookBox(),
+      h('div', { class: 'spacer' }),
+      // the page is drawn again, so that the examples below gain or lose their colours at once
+      checkBox(s.stressColors, (e) => save({ stressColors: e.target.checked }).then(ctx.reload), 'Colour the stressed syllable'),
+      h('h2', {}, 'What the stress colours mean'),
+      h('table', {}, Object.keys(STRESS_KINDS).map((kind) => h('tr', {},
+        h('td', { class: 'stress-sample' }, es(STRESS_SAMPLES[kind], { syllables: true })),
+        h('td', {}, STRESS_NAMES[kind]), h('td', { class: 'muted' }, STRESS_KINDS[kind])))),
+    ],
+    ai: () => [
+      aiBox,
+      h('div', { class: 'spacer' }),
+      checkbox('autoExplain', 'Explain words and sentences automatically'),
+      h('p', { class: 'muted small mt6' }, 'You’ll get an explanation as soon as you open a new word or sentence, but each one is a small paid request. If you leave this off, you can still ask with a button.'),
+      h('h2', {}, 'Your feedback to the AI'),
+      opinionsBox,
+    ],
+    backup: () => [backupBox()],
+  };
+
   fill(ctx.page,
     h('h1', {}, 'Settings'),
-    h('label', {}, 'New cards per day (your own cards)'),
-    limitBox('newPerDay'),
-    h('label', {}, 'New cards per day (word lists)'),
-    limitBox('listNewPerDay'),
-    h('label', {}, 'New cards per day (texts)'),
-    limitBox('textNewPerDay'),
-    checkBox(s.oneNewLimit, (e) => save({ oneNewLimit: e.target.checked }).then(drawLoad), 'Use the first limit for everything'),
-    h('p', { class: 'muted small mt6' }, '10 new cards is about 5 new words, since you learn each one in both directions.'),
-    load,
-    h('label', {}, 'Directions to study'),
-    h('select', { onchange: (e) => save({ directions: e.target.value }) }, options(DIRECTIONS, s.directions)),
-    checkbox('listening', 'Listening cards (hear the Spanish and type it)'),
-    h('p', { class: 'muted small mt6' }, 'You’ll get a listening card for every word and line in your deck, a few each day. If you turn this off, your progress is kept in case you come back to them.'),
-    h('label', {}, 'How likely you should be to remember a card when it comes back'),
-    h('select', { onchange: (e) => save({ retention: Number(e.target.value) }) }, options(RETENTION, s.retention)),
-    h('label', {}, 'When you open a breakdown, show'),
-    h('select', { onchange: (e) => save({ breakdownDepth: e.target.value }) },
-      options(DEPTHS.map(([depth, , longLabel]) => [depth, longLabel]), s.breakdownDepth)),
-    h('div', { class: 'spacer' }),
-    checkbox('stressColors', 'Colour the stressed syllable'),
-    checkbox('showSyllables', 'Split words into syllables (press s during a review to switch)'),
-    checkbox('autoSpeak', 'Read the Spanish aloud when the answer is shown'),
-    h('p', { class: 'muted small mt6' }, speakButton('Hola, ¿empezamos a estudiar?', { label: 'Try the voice' })),
-    checkbox('mixUps', 'Point out words that are easy to mix up'),
-    h('p', { class: 'muted small mt6' }, 'Also introduces similar words, like cansado and casado, on different days.'),
-    h('h2', {}, 'Spain and Latin America'),
-    checkbox('latinAmerica', 'Show Latin American words'),
-    h('div', { class: 'info' },
-      h('p', {}, 'This app teaches the Spanish of Spain. The main differences in Latin America:'),
-      h('ul', {},
-        h('li', {}, h('b', {}, 'Talking to several people. '), 'Spain uses ', h('i', {}, 'vosotros'), ' with friends (vosotros habláis) and ', h('i', {}, 'ustedes'), ' in formal situations. '
-          + 'Latin America uses ', h('i', {}, 'ustedes'), ' for everyone (ustedes hablan). You can switch between the two above any verb table.'),
-        h('li', {}, h('b', {}, 'Some everyday words. '), 'A car is a ', h('i', {}, 'coche'), ' in Spain, a ', h('i', {}, 'carro'), ' in Mexico and Colombia, and an ', h('i', {}, 'auto'), ' in Argentina. '
-          + 'Tick the box to see these alternatives next to your words, and to include Latin American words like ', h('i', {}, 'el jugo'), ' and ', h('i', {}, 'el celular'), ' in the word lists.')),
-      h('p', {}, 'This covers about 100 common words. The verb tables don’t include ', h('i', {}, 'vos'), ', used instead of ', h('i', {}, 'tú'), ' in Argentina, Uruguay and parts of Central America.')),
-    h('h2', {}, 'Practise'),
-    Object.entries(DRILLS).map(([key, label]) => checkBox(s.drills.includes(key), (e) => toggleDrill(key, e.target), label)),
-    h('h2', {}, 'Look'),
-    lookBox(),
-    h('h2', {}, 'What the stress colours mean'),
-    h('table', {}, Object.keys(STRESS_KINDS).map((kind) => h('tr', {},
-      h('td', { class: 'stress-sample' }, es(STRESS_SAMPLES[kind], { syllables: true })),
-      h('td', {}, STRESS_NAMES[kind]), h('td', { class: 'muted' }, STRESS_KINDS[kind])))),
-    h('h2', {}, 'AI (optional)'),
-    aiBox,
-    h('div', { class: 'spacer' }),
-    checkbox('autoExplain', 'Explain words and sentences automatically'),
-    h('p', { class: 'muted small mt6' }, 'You’ll get an explanation as soon as you open a new word or sentence, but each one is a small paid request. If you leave this off, you can still ask with a button.'),
-    h('h2', {}, 'Your feedback to the AI'),
-    opinionsBox,
-    h('h2', {}, 'Backup'),
-    backupBox());
+    h('div', { class: 'settings' },
+      // the menu: ordinary links, so the keyboard, the back button and "open in a new tab" all work
+      h('nav', { class: 'side', 'aria-label': 'Settings' },
+        GROUPS.map(([id, name]) => h('a', { href: '#/settings/' + id, class: id === group ? 'on' : '', 'aria-current': id === group ? 'page' : null }, name))),
+      h('div', { class: 'pane' },
+        h('h2', {}, GROUPS.find(([id]) => id === group)[1]),
+        PANES[group]())));
 }

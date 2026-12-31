@@ -74,7 +74,7 @@ export async function practiceView(ctx) {
       h('p', { class: 'muted small' }, nextDue ? `Next one ${fmtDue(nextDue)}. ` : '', `You’ve started ${counts.met} of ${counts.total} patterns. A few new ones are added each day.`),
       h('div', { class: 'row centered' },
         h('button', { class: 'btn primary', onclick: () => { free = true; load(); } }, 'Keep practising'),
-        h('a', { class: 'btn', href: '#/settings' }, 'Choose tenses'))));
+        h('a', { class: 'btn', href: '#/settings/grammar' }, 'Choose tenses'))));
   }
 
   /** The sentence with its gap, or with the answer filled in once it was given. */
