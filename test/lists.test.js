@@ -4,8 +4,7 @@
 // Run all tests with: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { crc32, deflateRawSync } from 'node:zlib';
-import { DAY, MIN, quietDay, withServer } from './helpers.js'; // first: it points the app at a throwaway data folder
+import { DAY, MIN, quietDay, withServer, zipOf } from './helpers.js'; // first: it points the app at a throwaway data folder
 
 const { openDb, setSettings } = await import('../lib/db.js');
 const { createNote, deleteNote, getNote } = await import('../lib/notes.js');
@@ -18,17 +17,6 @@ const {
 } = await import('../lib/wordlists.js');
 const db = openDb();
 
-/** A ZIP holding one file, laid out as the real one is. */
-function zipOf(name, data, { method = 8, claim = {} } = {}) {
-  const content = Buffer.from(data), packed = method === 8 ? deflateRawSync(content) : content, n = Buffer.from(name);
-  const sizes = Buffer.alloc(12);
-  sizes.writeUInt32LE(claim.crc ?? crc32(content), 0); sizes.writeUInt32LE(claim.packed ?? packed.length, 4); sizes.writeUInt32LE(content.length, 8);
-  const u16 = (...v) => { const b = Buffer.alloc(2 * v.length); v.forEach((x, i) => b.writeUInt16LE(x, 2 * i)); return b; };
-  const u32 = (v) => { const b = Buffer.alloc(4); b.writeUInt32LE(v); return b; };
-  const file = Buffer.concat([u32(0x04034b50), u16(20, 0, method, 0, 0), sizes, u16(n.length, 0), n, packed]);
-  const table = Buffer.concat([u32(0x02014b50), u16(20, 20, 0, method, 0, 0), sizes, u16(n.length, 0, 0, 0, 0), u32(0), u32(0), n]);
-  return Buffer.concat([file, table, u32(0x06054b50), u16(0, 0, 1, 1), u32(table.length), u32(file.length), u16(0)]);
-}
 const zip = (entries) => zipOf('phrases.json', JSON.stringify(entries));
 /** One entry of the source: w('gato', 'cat', { rank: 5, gender: 'm' }). A gender makes it a noun. */
 const w = (spanishText, english, { level = 'A1', rank = null, gender = null, pos = gender ? 'noun' : 'verb', spain = null } = {}) => ({

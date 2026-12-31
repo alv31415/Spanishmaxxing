@@ -225,8 +225,9 @@ export function wordLists() {
   /** Once a list is stored: straight to the check, if you asked for it and your cards suggest there is anything to ask about. */
   async function added(list, placement) {
     if (!box.isConnected) return; // you went to another page while it downloaded: the list is there, and you stay where you are
-    if (placement && list.toCheck) { toast(`${list.title} added: ${plural(list.toCheck, 'word')} to check`); location.hash = '#/check/' + list.id; return; }
-    toast(placement ? `${list.title} added. None of its words look familiar from your cards.` : `${list.title} added`);
+    const better = list.translated ? `. It replaced ${plural(list.translated, 'automatic translation')} in your cards.` : '';
+    if (placement && list.toCheck) { toast(`${list.title} added: ${plural(list.toCheck, 'word')} to check${better}`); location.hash = '#/check/' + list.id; return; }
+    toast(better ? `${list.title} added${better}` : placement ? `${list.title} added. None of its words look familiar from your cards.` : `${list.title} added`);
     await draw();
   }
   const link = listLink({ checkSwitch, added, changed: () => draw() }); // made once, so that what you typed stays while the lists are redrawn

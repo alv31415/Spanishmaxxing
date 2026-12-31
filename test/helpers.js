@@ -11,6 +11,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { crc32, deflateRawSync } from 'node:zlib';
 
 // The tests use the real dictionary (data/reference.db), not a small made-up one: what they check
 // is the app's behaviour with the data it really runs on. So the dictionary must be built first,
@@ -79,6 +80,18 @@ export async function withServer(fn) {
   const server = await start(0); // port 0: the system picks a free one
   const { port } = server.address();
   try { return await fn({ base: `http://127.0.0.1:${port}`, port }); } finally { await new Promise((done) => server.close(done)); }
+}
+
+/** A ZIP holding one file, laid out as the real one is. */
+export function zipOf(name, data, { method = 8, claim = {} } = {}) {
+  const content = Buffer.from(data), packed = method === 8 ? deflateRawSync(content) : content, n = Buffer.from(name);
+  const sizes = Buffer.alloc(12);
+  sizes.writeUInt32LE(claim.crc ?? crc32(content), 0); sizes.writeUInt32LE(claim.packed ?? packed.length, 4); sizes.writeUInt32LE(content.length, 8);
+  const u16 = (...v) => { const b = Buffer.alloc(2 * v.length); v.forEach((x, i) => b.writeUInt16LE(x, 2 * i)); return b; };
+  const u32 = (v) => { const b = Buffer.alloc(4); b.writeUInt32LE(v); return b; };
+  const file = Buffer.concat([u32(0x04034b50), u16(20, 0, method, 0, 0), sizes, u16(n.length, 0), n, packed]);
+  const table = Buffer.concat([u32(0x02014b50), u16(20, 20, 0, method, 0, 0), sizes, u16(n.length, 0, 0, 0, 0), u32(0), u32(0), n]);
+  return Buffer.concat([file, table, u32(0x06054b50), u16(0, 0, 1, 1), u32(table.length), u32(file.length), u16(0)]);
 }
 
 // ---------- a pretend AI ----------

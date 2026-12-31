@@ -194,7 +194,7 @@ Press **Preview** to see the words before you add them.
 
 - **Permission.** The app asks before it contacts a new site, because the site will see your IP address. If you remove a site from **Allowed sites**, you'll keep its lists, but they won't be checked for updates.
 - **Order.** The words arrive in the order of the file.
-- **Missing translations** come from the dictionary, and are marked for you to check.
+- **Missing translations** come from the dictionary, and are marked for you to check. If a list from A1 to B2 has the word, you'll get its translation instead.
 - **Notes and tags** in the file aren't used. Each card is tagged with the name of its list.
 - **Limits.** The link must start with `https://`, and the file can have up to 50,000 lines or 10 MB.
 

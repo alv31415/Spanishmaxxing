@@ -4,10 +4,10 @@
 // Run all tests with: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DAY, MIN, quietDay, withServer } from './helpers.js'; // first: it points the app at a throwaway data folder
+import { DAY, MIN, quietDay, withServer, zipOf } from './helpers.js'; // first: it points the app at a throwaway data folder
 import { DatabaseSync } from 'node:sqlite';
 import { openDb, backupFile, getSettings, setSettings, migrate, MIGRATIONS } from '../lib/db.js';
-import { deleteNote, createNote, getNote } from '../lib/notes.js';
+import { deleteNote, createNote, getNote, updateNote } from '../lib/notes.js';
 import { uploadBackup } from '../lib/backup.js';
 import { isPublicAddress, checkLink, download, ask, playNetwork } from '../lib/link.js';
 import {
@@ -454,6 +454,28 @@ test('a list from a link never rewords a card you already have, or one that anot
   assert.deepEqual(listUpdate(second.id, db).items.map((i) => i.card), ['edited', 'kept', 'own']);
   applyListUpdate(second.id, Date.now(), db);
   assert.deepEqual([card('la uva').english, card('el perro').english, card('la fresa').english], ['grape (first)', 'dog', 'my strawberry']);
+});
+
+test('a ready-made list replaces the dictionary’s guess on a card, and nothing else', async () => {
+  const phrases = (words) => zipOf('phrases.json', JSON.stringify(words.map(([spanishText, englishText, gender]) => ({ spanishText, englishText, englishVariants: [], cefr: 'A1', partOfSpeech: 'noun', gender, frequencyRank: 5, regionalVariants: [], forms: [] }))));
+  const A1 = [['perro', 'dog (A1)', 'm'], ['uva', 'grape (A1)', 'f'], ['queso', 'cheese (A1)', 'm'], ['gato', 'cat (A1)', 'm']];
+  const { id } = await add(HEAD + 'el perro,\nla uva,grape\nel queso,\nla mesa,\n');
+  moreNow(id, Date.now(), db);
+  const cheese = db.prepare("SELECT id FROM notes WHERE spanish = 'el queso'").get().id;
+  updateNote(cheese, { spanish: 'el queso', english: 'my cheese' }, db); // saved by you: no longer a guess
+  const table = card('la mesa');
+  const a1 = await fetchList('a1', { get: async () => ({ file: phrases(A1), etag: '"1"' }) }, db);
+  assert.equal(a1.translated, 1);
+  assert.deepEqual([card('el perro'), card('la uva').english, card('el queso').english, card('la mesa')], [{ english: 'dog (A1)', flagged: 0 }, 'grape', 'my cheese', table]);
+  // the word becomes a card only now: the ready-made translation is used from the start
+  const late = await add(HEAD + 'el gato,\n', { url: 'https://lists.example/2.csv', name: 'Late' });
+  moreNow(late.id, Date.now(), db);
+  assert.deepEqual(card('el gato'), { english: 'cat (A1)', flagged: 0 });
+  // and a ready-made list that gains the word later, in an update
+  await checkLists({ get: async () => ({ file: phrases([...A1, ['mesa', 'table (A1)', 'f']]), etag: '"2"' }), getLink: async () => ({ unchanged: true }), force: true }, db);
+  assert.deepEqual(listUpdate('a1', db).items.map((i) => [i.spanish, i.card, i.cardAfter]), [['la mesa', 'updated', 'table (A1)']]);
+  applyListUpdate('a1', Date.now(), db);
+  assert.deepEqual(card('la mesa'), { english: 'table (A1)', flagged: 0 });
 });
 
 test('what is wrong with a list’s source is said on the list, and your copy stays', async () => {
