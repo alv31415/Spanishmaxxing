@@ -1,7 +1,7 @@
 // Talking to the server. Every request the page makes goes through api().
 
 /**
- * api('GET', '/notes?q=gato')  or  api('POST', '/notes', { spanish: 'hola' })
+ * api('GET', '/notes?q=gato')  or  api('POST', '/notes', { spanish: 'hola' })  or, to send a file as it is, api('POST', '/backup', file)
  * Resolves with the JSON the server sent. If the server refuses (any 4xx/5xx status) it throws an
  * Error whose message is the server's explanation and whose .status is the HTTP status, so a
  * caller can react to one case (e.status === 409) and let the rest reach the on-screen error toast.
@@ -11,7 +11,8 @@ export async function api(method, path, body) {
   // mail, or a page of another website, cannot add it, and the server refuses to spend AI credits
   // on a request without it (onlyFromThePage in server.js).
   const options = { method, headers: { 'x-spanishmaxxing': 'page' } };
-  if (body) {
+  if (body instanceof Blob) options.body = body; // a file you chose is a Blob
+  else if (body) {
     options.headers['content-type'] = 'application/json';
     options.body = JSON.stringify(body);
   }

@@ -166,7 +166,7 @@ On **Discover**, open **What are you interested in?** to steer the suggestions (
 | **Texts** | Learn a passage by heart. Paste a poem, song or dialogue, one line per row, and save: each line becomes a card, and "what comes next" cards show you the lines before and ask for the following one. |
 | **Discover** | Ready-made [word lists](#word-lists) from A1 to B2, and what to learn next: relatives of words you have, common words, and ideas from an AI, shaped by your interests. |
 | **Stats** | Activity, minutes studied today, words you mix up, weakest patterns, where your words come from. |
-| **Settings** | New cards per day (separately for your own cards, word lists and texts), directions, listening cards, light or dark, the colours of the app (five sets, or any colours of your own, also for the stress), sound, the "Easy to mix up" box, Latin American words, which tenses to practise, and a button to download a backup. |
+| **Settings** | New cards per day (separately for your own cards, word lists and texts), directions, listening cards, light or dark, the colours of the app (five sets, or any colours of your own, also for the stress), sound, the "Easy to mix up" box, Latin American words, which tenses to practise, and backups: download one, or upload it. |
 
 ### Many cards from a file
 
@@ -231,7 +231,7 @@ The sandbox uses your real API keys, and so your real credits, unless you add `-
 
 ## Your data
 
-Everything you create lives in `data/user.db`. **To back up, press "Download a backup" in Settings**: it saves a complete copy of your deck as one file in your Downloads folder. Do not copy `data/user.db` by hand instead: the database keeps its latest changes in a second file beside it (`user.db-wal`), so the main file alone can be missing recent work. To put a backup back: stop the app, delete `user.db`, `user.db-wal` and `user.db-shm` from `data/`, put the backup there named `user.db`, and start the app again. `data/reference.db` and `data/raw/` can always be rebuilt with `npm run setup`.
+Everything you create lives in `data/user.db`. **To back up, press "Download a backup" in Settings**: it saves a complete copy of your deck as one file in your Downloads folder. Do not copy `data/user.db` by hand instead: the database keeps its latest changes in a second file beside it (`user.db-wal`), so the main file alone can be missing recent work. **To put a backup back, press "Upload a backup"** and choose the file. You see what it holds before anything changes. It replaces your deck; the deck it replaces is kept in `data/earlier/` (the last five are), and the same page brings it back. This is also how to move to another computer. The backup holds your settings, but not your AI keys or the colours chosen under Look. `data/reference.db` and `data/raw/` can always be rebuilt with `npm run setup`.
 
 See [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) for a guided tour of the code.
 

@@ -1,0 +1,129 @@
+// Uploading a backup (lib/backup.js): the deck is replaced whole, or not at all, and can be brought back.
+// Run all tests with: npm test
+import { test, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { DAY, withServer } from './helpers.js'; // first: it points the app at a throwaway data folder
+import { DatabaseSync } from 'node:sqlite';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { openDb, backupFile, setSettings, getSettings, MIGRATIONS } from '../lib/db.js';
+import { createNote, deleteNote, getNote, listNotes, updateNote } from '../lib/notes.js';
+import { createText, listTexts } from '../lib/texts.js';
+import { answer } from '../lib/scheduler.js';
+import { breakdown } from '../lib/breakdown.js';
+import { previewBackup, uploadBackup, earlierDecks, bringBack } from '../lib/backup.js';
+
+const db = openDb(), earlier = path.join(process.env.SPANISH_DATA_DIR, 'earlier');
+afterEach(() => rmSync(earlier, { recursive: true, force: true }));
+
+/** Every row of every table, to compare whole decks. */
+const everything = () => Object.fromEntries(db.prepare("SELECT name FROM main.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all()
+  .map(({ name }) => [name, db.prepare(`SELECT * FROM main."${name}"`).all().map((r) => ({ ...r }))]));
+/** A backup changed by `work`, as bytes. */
+function altered(bytes, work) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'spanish-altered-')), file = path.join(dir, 'x.db');
+  try {
+    writeFileSync(file, bytes);
+    const copy = new DatabaseSync(file, { enableForeignKeyConstraints: false });
+    work(copy); copy.close();
+    return readFileSync(file);
+  } finally { rmSync(dir, { recursive: true }); }
+}
+/** A deck with something in most tables. */
+function fill() {
+  const id = createNote({ spanish: 'la mesa', english: 'table', tags: ['casa'] });
+  createText({ title: 'Poema', lines: [{ spanish: 'Verde que te quiero verde', english: 'Green, how I want you green' }] });
+  answer(getNote(id).cards[0].id, 3, { now: Date.now() - DAY });
+  setSettings({ newPerDay: 33, listening: true });
+  return id;
+}
+
+test('a backup brings back everything: cards, schedule, history, texts and settings; and going back undoes it', () => {
+  const id = fill(), then = everything(), backup = backupFile();
+  updateNote(id, { spanish: 'la silla', english: 'chair' });
+  createNote({ spanish: 'el pan', english: 'bread' });
+  setSettings({ newPerDay: 5 });
+  const now = everything();
+  const seen = previewBackup(backup);
+  assert.deepEqual([seen.backup.cards, seen.backup.reviews, seen.now.cards], [2, 1, 3]);
+  assert.deepEqual(everything(), now, 'looking changes nothing');
+  assert.equal(existsSync(earlier), false);
+
+  const done = uploadBackup(backup);
+  assert.deepEqual([done.now.cards, done.kept], [2, true]);
+  assert.deepEqual(everything(), then);
+  assert.deepEqual([getSettings().newPerDay, listTexts().length], [33, 1]);
+  assert.equal(breakdown('la mesa').noteId, id, 'what was remembered about the deck before is forgotten');
+  assert.equal(db.prepare('PRAGMA foreign_keys').get().foreign_keys, 1);
+  deleteNote(id);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM reviews').get().n, 0, 'deleting still takes the reviews along');
+
+  const [kept] = earlierDecks();
+  assert.equal(kept.cards, 3);
+  bringBack(kept.at);
+  assert.deepEqual(everything(), now);
+  assert.equal(earlierDecks().length, 2, 'and the deck left behind is kept too');
+  assert.throws(() => bringBack(12345), { status: 404 });
+});
+
+test('a file that is not a sound backup of this app is refused, and the deck stays as it was', () => {
+  fill();
+  const good = backupFile(), before = everything();
+  const other = altered(good, (d) => d.exec('DROP VIEW offered_words; ALTER TABLE notes RENAME COLUMN spanish TO hanzi'));
+  const cases = [
+    ['not a database', Buffer.from('Spanish,English\nhola,hello'), /not a backup/], ['empty', Buffer.alloc(0), /not a backup/],
+    ['another app', other, /not a backup/],
+    ['cut short', good.subarray(0, good.length >> 1), /damaged/],
+    ['a newer version', altered(good, (d) => d.exec(`PRAGMA user_version = ${MIGRATIONS.length + 1}`)), /newer version/],
+    ['a trigger', altered(good, (d) => d.exec("CREATE TRIGGER t AFTER INSERT ON notes BEGIN DELETE FROM cards; END")), /not a backup/],
+    ['a table run by a module', altered(good, (d) => d.exec('CREATE VIRTUAL TABLE extra USING fts5(x)')), /not a backup/],
+    ['bytes instead of text', altered(good, (d) => d.exec("UPDATE notes SET english = x'00ff' WHERE id = 1")), /damaged/],
+    ['a review of a card that is not there', altered(good, (d) => d.exec('UPDATE reviews SET card_id = 9999')), /damaged/],
+    ['a history the app cannot read', altered(good, (d) => d.exec("UPDATE reviews SET prev = '{'")), /damaged/],
+  ];
+  const quiet = console.error;
+  console.error = () => {};
+  try {
+    for (const [why, bytes, reason] of cases) {
+      assert.throws(() => uploadBackup(bytes), (e) => e.status === 400 && reason.test(e.message), why);
+      assert.deepEqual(everything(), before, why);
+      assert.deepEqual(earlierDecks(), [], why);
+      assert.equal(db.prepare('PRAGMA foreign_keys').get().foreign_keys, 1, why);
+    }
+  } finally { console.error = quiet; }
+  assert.deepEqual(readdirSync(tmpdir()).filter((f) => f.startsWith('spanish-upload-')), []);
+  assert.equal(uploadBackup(good).now.cards, 2, 'and the app can still take a good one');
+});
+
+test('a backup from before word lists and other later additions is brought up to date', () => {
+  fill();
+  const old = altered(backupFile(), (d) => d.exec(`DROP VIEW offered_words; DROP TABLE list_words; DROP TABLE word_lists; DROP TABLE list_changes;
+    ALTER TABLE ai_cache DROP COLUMN model; INSERT INTO suggestions(spanish, source, created_at) VALUES('el sol', 'claude', 0); PRAGMA user_version = 0`));
+  uploadBackup(old);
+  assert.equal(db.prepare('SELECT source FROM suggestions').get().source, 'ai');
+  assert.equal(listNotes().length, 2);
+});
+
+test('the last five replaced decks are kept, and an empty one is not', async () => {
+  const id = fill(), backup = backupFile();
+  for (let i = 0; i < 7; i++) { updateNote(id, { english: `table ${i}` }); uploadBackup(backup); await new Promise((r) => setTimeout(r, 2)); }
+  assert.equal(earlierDecks().length, 5);
+  db.exec('DELETE FROM notes; DELETE FROM reviews');
+  assert.equal(uploadBackup(backup).kept, false);
+});
+
+test('over HTTP: download, look, upload and go back; another website cannot', () => withServer(async ({ base }) => {
+  fill();
+  const file = Buffer.from(await (await fetch(`${base}/api/backup`)).arrayBuffer());
+  const post = (where, body, headers = {}) => fetch(`${base}/api/backup${where}`, { method: 'POST', body, headers });
+  createNote({ spanish: 'el pan', english: 'bread' });
+  assert.equal((await post('', file, { 'sec-fetch-site': 'cross-site' })).status, 403);
+  assert.equal((await post('/preview', Buffer.from('x'))).status, 400);
+  assert.deepEqual(Object.values(await (await post('/preview', file)).json()).map((d) => d.cards), [2, 3]);
+  assert.equal((await (await post('', file)).json()).now.cards, 2);
+  const { decks } = await (await fetch(`${base}/api/backup/earlier`)).json();
+  assert.equal((await post(`/earlier/${decks[0].at}`)).status, 200);
+  assert.equal(listNotes().length, 3);
+  assert.equal((await post('/earlier/..%2f..%2fuser')).status, 404);
+}));

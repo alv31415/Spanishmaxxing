@@ -197,4 +197,11 @@ function showSandboxBadge() {
 }
 
 addEventListener('hashchange', () => route());
+// The deck was replaced by a backup in another tab (ui/backup.js): what this one shows is about cards that are gone.
+addEventListener('storage', (e) => { if (e.key === 'deckReplaced') location.reload(); });
 route();
+try { // a message left by the page before it reloaded itself
+  const message = sessionStorage.getItem('message');
+  sessionStorage.removeItem('message');
+  if (message) toast(message);
+} catch { /* storage unavailable: nothing was left */ }

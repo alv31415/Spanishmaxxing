@@ -22,7 +22,8 @@ import { SUGGEST_INSTRUCTIONS } from './lib/prompts.js';
 import { speech } from './lib/speech.js';
 import { addStarterDeck, STARTER } from './lib/starter.js';
 import { previewFile, importFile } from './lib/cardfile.js';
-import { MAX_FILE } from './public/shared/limits.js';
+import { previewBackup, uploadBackup, earlierDecks, bringBack } from './lib/backup.js';
+import { MAX_FILE, MAX_BACKUP } from './public/shared/limits.js';
 import { listTags, renameTag, deleteTag } from './lib/tags.js';
 import {
   listLists, fetchList, updateList, removeList, moreNow, feedLists, checkWords, judgeWord,
@@ -219,6 +220,11 @@ const routes = [
   ['DELETE', '/api/texts/:id', done(({ params, query }) => deleteText(id(params.id), { cards: query.get('cards') === '1' }))],
 
   ['GET', '/api/backup', () => ({ download: `spanishmaxxing-backup-${new Date().toLocaleDateString('sv')}.db`, data: backupFile() })], // sv: Sweden writes dates as 2026-01-31
+  // Putting one back (lib/backup.js): the file is sent as it is (`raw`), first to see what it holds, then to use it.
+  ['POST', '/api/backup/preview', ({ body }) => previewBackup(body), { maxBody: MAX_BACKUP, raw: true }],
+  ['POST', '/api/backup', ({ body }) => uploadBackup(body), { maxBody: MAX_BACKUP, raw: true }],
+  ['GET', '/api/backup/earlier', () => ({ decks: earlierDecks() })],
+  ['POST', '/api/backup/earlier/:at', ({ params }) => bringBack(id(params.at))],
 
   ['GET', '/api/breakdown', ({ query }) => describe(query.get('text'))],
   ['GET', '/api/word/:word', ({ params }) => wordDetail(params.word)],
@@ -294,8 +300,8 @@ const routes = [
 ];
 
 // '/api/notes/:id' becomes a pattern that captures the id: /^\/api\/notes\/(?<id>[^/]+)$/
-const compiled = routes.map(([method, pattern, handler, { maxBody } = {}]) => ({
-  method, handler, maxBody,
+const compiled = routes.map(([method, pattern, handler, { maxBody, raw } = {}]) => ({
+  method, handler, maxBody, raw,
   regex: new RegExp('^' + pattern.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '$'),
 }));
 
@@ -309,8 +315,8 @@ const MIME = {
 // terminal log meaningful when debugging.
 
 const MAX_BODY = 1e6; // bytes: how large a request may be, unless its route says otherwise
-/** The JSON body of a request. Always an object, so handlers can read body.x without checking. */
-async function readBody(req, max = MAX_BODY) {
+/** What a request carries, as bytes. */
+async function readBytes(req, max = MAX_BODY) {
   const chunks = [];
   let size = 0;
   for await (const c of req) {
@@ -318,9 +324,14 @@ async function readBody(req, max = MAX_BODY) {
     if (size > max) throw httpError(413, 'too large');
     chunks.push(c);
   }
-  if (!chunks.length) return {};
+  return Buffer.concat(chunks);
+}
+/** The JSON body of a request. Always an object, so handlers can read body.x without checking. */
+async function readBody(req, max) {
+  const bytes = await readBytes(req, max);
+  if (!bytes.length) return {};
   let data;
-  try { data = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw httpError(400, 'invalid JSON'); }
+  try { data = JSON.parse(bytes.toString('utf8')); } catch { throw httpError(400, 'invalid JSON'); }
   if (data === null || typeof data !== 'object' || Array.isArray(data)) throw httpError(400, 'the request body must be a JSON object');
   return data;
 }
@@ -369,7 +380,7 @@ async function handle(req, res) {
       for (const r of compiled) {
         const m = r.method === req.method && r.regex.exec(pathname);
         if (!m) continue;
-        const body = req.method === 'GET' ? {} : await readBody(req, r.maxBody);
+        const body = req.method === 'GET' ? {} : await (r.raw ? readBytes : readBody)(req, r.maxBody);
         const fromPage = req.headers['x-spanishmaxxing'] === 'page';
         const result = await r.handler({ params: m.groups || {}, query: url.searchParams, body, fromPage });
         if (result?.download) { // a file for the browser to save, not JSON for the page (the backup)

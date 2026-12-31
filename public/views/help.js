@@ -44,7 +44,7 @@ export function helpView(ctx) {
       row('Texts', 'Learn a passage by heart: a poem, a song, a dialogue. Each line becomes a card.'),
       row('Discover', 'Ready-made word lists to fetch, from A1 to B2, and suggestions for what to learn next.'),
       row('Stats', 'Your activity, where your words come from, and the ones you mix up.'),
-      row('Settings', 'New cards per day (for your own cards, for word lists and for texts), card directions, listening cards, light or dark and the colours of the app, sound, the “Easy to mix up” box, Latin American words, which tenses to practise, and “Download a backup”.')),
+      row('Settings', 'New cards per day (for your own cards, for word lists and for texts), card directions, listening cards, light or dark and the colours of the app, sound, the “Easy to mix up” box, Latin American words, which tenses to practise, and your backups (download one, or upload it to get your deck back).')),
 
     h('h2', {}, 'Tags'),
     h('p', {}, 'Tags are labels you make up to group cards, such as “colours” or “top 100”. '

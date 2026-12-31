@@ -58,6 +58,7 @@ Step 1 also sends how many times the card had been answered when you saw it. If 
 | `lib/notes.js`, `lib/tags.js` | Cards and tags |
 | `lib/starter.js` | The example cards offered to a new user |
 | `lib/stats.js`, `lib/suggest.js` | Statistics; suggestions |
+| `lib/backup.js` | Putting a backup back: checking the file, keeping the deck it replaces, replacing it |
 | `lib/csv.js`, `lib/cardfile.js` | Many cards from a file of your own: reading the table; comparing it with your deck and adding |
 | `lib/wordlists.js` | Ready-made word lists (A1 to B2): fetching one, turning its words into cards a few a day, "check what I already know", noticing when the source changes a list and recording what that did |
 | `lib/spanishforge.js`, `lib/zip.js` | Reading the file those lists come in: what is taken from it and what is changed; unpacking a ZIP |
@@ -129,6 +130,13 @@ sqlite> .quit
 - `data/reference.db` holds dictionary data. It is large and can be rebuilt.
 
 **Why split them.** Rebuilding or upgrading the dictionary can never damage your cards, and a backup is one small file (the "Download a backup" button in Settings, `backupFile()` in `lib/db.js`). The button exists because copying `user.db` by hand is not safe: SQLite writes changes to a side file first (`user.db-wal`, the "write-ahead log") and moves them into `user.db` only now and then, so the main file alone can be missing your latest work. `VACUUM INTO` asks SQLite to write a complete fresh copy, which is correct at any moment. `db.js` opens `user.db` and *attaches* the other file under the name `ref`, so one query can use both (`ref.words`, `ref.roots`, …).
+
+**Putting a backup back (`lib/backup.js`).** The running app has `user.db` open, and swapping a database file under a running program is how databases get damaged. So the uploaded file is stored apart, checked, and attached (as `reference.db` is); then every table is emptied and filled from it in one transaction. Until that transaction ends, nothing has changed: a crash, a full disk or a bad row leaves your deck as it was.
+
+- **The file is not trusted.** It must be a whole SQLite file with our tables, from this version of the app or an older one (`user_version`), with the right kind of value in every column. Triggers, which are commands stored in a database that run by themselves, are refused. Only the rows of our own tables are copied.
+- **An older backup** goes through the same `MIGRATIONS` as an older deck.
+- **The pages are tried before it is final.** Inside the transaction the queue, the statistics and the lists are worked out once. If one of them fails, everything is taken back.
+- **The deck it replaces is kept**, as `data/earlier/deck-<time>.db`. Going back to it is an upload like any other, so that can be undone too.
 
 ### Tables in user.db
 

@@ -4,6 +4,7 @@ import { api } from '../ui/api.js';
 import { es, session, toast, checkBox, outsideLink, plural } from '../ui/common.js';
 import { speakButton } from '../ui/speak.js';
 import { lookBox } from '../ui/look.js';
+import { backupBox } from '../ui/backup.js';
 import { DRILLS } from '../shared/verbs.js';
 import { STRESS_KINDS, STRESS_NAMES } from '../shared/spanish.js';
 import { DEPTHS } from '../shared/tree-depth.js';
@@ -188,11 +189,5 @@ export async function settingsView(ctx) {
     h('h2', {}, 'What you told the AI'),
     opinionsBox,
     h('h2', {}, 'Backup'),
-    h('p', { class: 'muted small' }, 'Saves a complete copy of your deck as one file in your Downloads folder: every card, its schedule, your review history, tags, texts, word lists and settings. '
-      + 'Keep it somewhere other than this computer. It does not contain your AI keys.'),
-    // an ordinary link: the browser saves what the server sends instead of showing it
-    h('a', { class: 'btn', href: '/api/backup', download: '' }, 'Download a backup'),
-    h('details', {}, h('summary', { class: 'muted small' }, 'How do I put a backup back?'),
-      h('p', { class: 'muted small' }, 'Stop the app. In the app’s folder, open the folder “data” and delete user.db, and also user.db-wal and user.db-shm if they are there '
-        + '(they belong to the old file). Put the backup there and rename it to user.db. Start the app again.')));
+    backupBox());
 }
