@@ -27,7 +27,7 @@ import { MAX_FILE, MAX_BACKUP } from './public/shared/limits.js';
 import { listTags, renameTag, deleteTag } from './lib/tags.js';
 import {
   listLists, fetchList, updateList, removeList, moreNow, feedLists, checkWords, judgeWord,
-  checkLists, listUpdate, applyListUpdate, ignoreListUpdate, listChanges,
+  checkLists, listUpdate, applyListUpdate, ignoreListUpdate, listChanges, previewLink, addLink, forgetSite, allowSite,
 } from './lib/wordlists.js';
 import { previewText, createText, listTexts, getText, deleteText } from './lib/texts.js';
 import { httpError } from './lib/errors.js';
@@ -271,12 +271,18 @@ const routes = [
   ['GET', '/api/lists', async () => { await listCheckDone(); topUp(); return { ...listLists(), problem: listProblem }; }],
   // How many lists have a change waiting, once the check under way has answered: asked once when the app is opened, for the dot on "Discover"
   ['GET', '/api/lists/waiting', async () => { await listCheckDone(); return { listUpdates: listUpdates() }; }],
+  // A word list from a link of your own: look first (nothing is stored), then add. And the sites you allow.
+  ['POST', '/api/lists/link/preview', ({ body }) => previewLink(body.url, { trust: body.trust })],
+  ['POST', '/api/lists/link', ({ body }) => addLink(body.url, { name: body.name, placement: body.placement === true, trust: body.trust, sure: body.sure === true })],
+  ['POST', '/api/lists/sites/forget', ({ body }) => forgetSite(body.site)],
+  ['POST', '/api/lists/sites/allow', ({ body }) => allowSite(body.site)],
   ['POST', '/api/lists/:id/fetch', ({ params, body }) => fetchList(params.id, { placement: body.placement === true })],
   ['PUT', '/api/lists/:id', ({ params, body }) => updateList(params.id, body)],
   ['DELETE', '/api/lists/:id', done(({ params }) => removeList(params.id))],
   ['POST', '/api/lists/:id/more', ({ params }) => moreNow(params.id)],
+  // (Asking now waits for a check that is already running, because only one runs at a time: it would otherwise find nothing.)
   // When the source has changed: ask it now, see what the change would do, take it in or set it aside, and the record of all of it
-  ['POST', '/api/lists/check', async () => { await listCheckDone(); await checkLists({ force: true }); return { ...listLists(), problem: listProblem }; }],
+  ['POST', '/api/lists/check', async () => { await listCheck; await checkLists({ force: true }); return { ...listLists(), problem: listProblem }; }],
   ['GET', '/api/lists/:id/update', ({ params }) => ({ update: listUpdate(params.id) })],
   ['POST', '/api/lists/:id/update', ({ params, body }) => (body.ignore === true ? ignoreListUpdate(params.id) : applyListUpdate(params.id))],
   ['GET', '/api/lists/:id/changes', ({ params }) => ({ changes: listChanges(params.id) })],
@@ -406,7 +412,7 @@ async function handle(req, res) {
     if (e.code === 'ECONNRESET' || e.message === 'aborted') { res.destroy(); return; }
     if (!e.status) console.error(e);
     try {
-      send(e.status || 500, { error: e.status ? e.message : SOMETHING_WRONG, noteId: e.noteId });
+      send(e.status || 500, { error: e.status ? e.message : SOMETHING_WRONG, noteId: e.noteId, askTrust: e.askTrust, askSure: e.askSure });
     } catch (failure) { console.error(failure); res.destroy(); } // e.g. the answer was already half sent: never let that stop the server
   }
 }

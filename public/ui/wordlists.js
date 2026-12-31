@@ -1,14 +1,15 @@
-// The "Word lists" part of the Discover page: ready-made lists (A1, A2, B1, B2) to fetch, and the
-// progress of the ones you have. What happens behind each button is in lib/wordlists.js.
+// The "Word lists" part of the Discover page: ready-made lists (A1, A2, B1, B2) to add, a list of your own
+// from a link (list-link.js), and the progress of the ones you have. What happens behind each button is in lib/wordlists.js.
 import { h, fill } from './dom.js';
 import { api } from './api.js';
 import { toast, withBusy, reviewTag, plural, checkBox, outsideLink, es } from './common.js';
+import { listLink, mayCheck } from './list-link.js';
 
 /** What the check is, in the same words wherever the switch appears. */
-export const CHECK_EXPLAINED = 'Go through the words you’ve probably met already, based on your cards, and say which ones you know. Those come back once in about three weeks, just to make sure. Everything else becomes new cards.';;
+export const CHECK_EXPLAINED = 'Go through the words you’ve probably met already, based on your cards, and say which ones you know. Those come back once in about three weeks, just to make sure. Everything else becomes new cards.';
 
 /** Where the lists come from and how far to trust them: shown with the lists, always. */
-const aboutTheLists = () => h('details', {}, h('summary', { class: 'muted small' }, 'About these lists'),
+const aboutTheLists = () => h('details', {}, h('summary', { class: 'muted small' }, 'About the A1 to B2 lists'),
   h('div', { class: 'info small' },
     h('p', {}, h('b', {}, 'Source. '), 'The words, levels and meanings are by ', outsideLink('https://github.com/SpanishForge/phrases-data', 'SpanishForge'),
       ' (', outsideLink('https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY-SA 4.0'),
@@ -27,7 +28,8 @@ const aboutTheLists = () => h('details', {}, h('summary', { class: 'muted small'
 // Each as [for a change that is waiting, for one in the record].
 const CARD_EFFECT = {
   updated: ['your card would be updated', 'your card was updated'],
-  edited: ['your card would be kept: you reworded it', 'your card was kept: you had reworded it'],
+  // you reworded it, or it came from another list
+  edited: ['your card would be kept: it’s worded differently', 'your card was kept: it was worded differently'],
   own: ['your card would be kept: you made it yourself', 'your card was kept: you made it yourself'],
   kept: ['your card would be kept as it is', 'your card was kept as it was'],
   same: ['your card already says the same', 'your card already said the same'],
@@ -86,11 +88,7 @@ export function wordLists() {
       try {
         fetchedList = await withBusy(button, 'Downloading…', () => api('POST', `/lists/${list.id}/fetch`, { placement }));
       } catch (e) { toast(e.message); return; }
-      if (!box.isConnected) return; // you went to another page while it downloaded: the list is fetched, and you stay where you are
-      // straight to the check, if your cards suggest there is anything to ask about
-      if (placement && fetchedList.toCheck) { toast(`${list.title} added: ${plural(fetchedList.toCheck, 'word')} to check`); location.hash = '#/check/' + list.id; return; }
-      toast(placement ? `${list.title} added. None of its words look familiar from your cards.` : `${list.title} added`);
-      await draw();
+      await added({ ...fetchedList, id: list.id, title: list.title }, placement);
     }
     return h('div', { class: 'wordlist' },
       h('div', {},
@@ -144,7 +142,7 @@ export function wordLists() {
     };
     const u = f.update;
     const updateBox = !u ? null : h('div', { class: 'changed' },
-      h('p', { class: 'small' }, h('b', {}, `${list.source} has updated this list: `),
+      h('p', { class: 'small' }, h('b', {}, `${list.link ? 'This list has been updated' : `${list.source} has updated this list`}: `),
         [u.changed && `${plural(u.changed, 'word')} changed`, u.added && `${u.added} added`, u.removed && `${u.removed} removed`].filter(Boolean).join(', '),
         '. Your copy hasn’t changed yet.'),
       h('div', { class: 'row' },
@@ -152,6 +150,13 @@ export function wordLists() {
         h('button', { class: 'btn small primary', onclick: (e) => decide(e.target, false) }, 'Update the list'),
         h('button', { class: 'btn small quiet', onclick: (e) => decide(e.target, true) }, 'Ignore')),
       details);
+
+    // The site of this list, or one its link now redirects to, has not been allowed: nothing is asked of it until you say so.
+    const allow = async (site, button) => {
+      if (!mayCheck(site)) return;
+      try { await api('POST', '/lists/sites/allow', { site }); } catch (e) { toast(e.message); return; }
+      await checkNow(button);
+    };
 
     // The record of every change taken in or set aside, opened on request.
     const record = h('div');
@@ -193,8 +198,10 @@ export function wordLists() {
         f.waiting ? checkSwitch(f.placement, (e) => change({ placement: e.target.checked })) : null,
         f.waiting ? checkBox(f.paused, (e) => change({ paused: e.target.checked }),
           h('span', { title: 'You won’t get new words from this list, but you’ll keep reviewing the ones you have.' }, 'Pause this list')) : null,
-        f.checkProblem ? h('p', { class: 'problem small' }, f.checkProblem) : null,
-        h('p', { class: 'muted small' }, 'By ', outsideLink(list.sourceUrl, list.source), ', ', outsideLink(list.licenceUrl, list.licence), `. Meanings and levels written by AI. Last checked for updates on ${dateTime(f.checkedAt)}.`),
+        f.checkProblem ? h('div', { class: 'problem small' }, f.checkProblem,
+          f.askSite ? [' ', h('button', { class: 'btn small', onclick: (e) => allow(f.askSite, e.target) }, `Allow ${f.askSite}`)] : null) : null,
+        h('p', { class: 'muted small address' }, list.link ? ['From ', outsideLink(list.sourceUrl, list.sourceUrl)]
+          : ['By ', outsideLink(list.sourceUrl, list.source), ', ', outsideLink(list.licenceUrl, list.licence), '. Meanings and levels written by AI'], `. Last checked for updates on ${dateTime(f.checkedAt)}.`),
         history),
       h('div', { class: 'row top end' },
         f.placement && f.toCheck ? h('a', { class: 'btn primary', href: '#/check/' + list.id }, `Start the check (${f.toCheck})`) : null,
@@ -215,18 +222,29 @@ export function wordLists() {
     await draw(d);
   };
 
+  /** Once a list is stored: straight to the check, if you asked for it and your cards suggest there is anything to ask about. */
+  async function added(list, placement) {
+    if (!box.isConnected) return; // you went to another page while it downloaded: the list is there, and you stay where you are
+    if (placement && list.toCheck) { toast(`${list.title} added: ${plural(list.toCheck, 'word')} to check`); location.hash = '#/check/' + list.id; return; }
+    toast(placement ? `${list.title} added. None of its words look familiar from your cards.` : `${list.title} added`);
+    await draw();
+  }
+  const link = listLink({ checkSwitch, added, changed: () => draw() }); // made once, so that what you typed stays while the lists are redrawn
+
   async function draw(given = null) {
     const d = given ?? await api('GET', '/lists');
     const have = d.lists.filter((l) => l.fetched);
     fill(box,
       h('p', { class: 'muted small' },
-        'The most common words at each level. Add a list and you’ll get a few of its words each day, starting with the most common.'),
+        'Add a list and you’ll get a few of its words each day. The lists from A1 to B2 have the most common words at each level, or you can add your own from a link.'),
       aboutTheLists(),
       d.problem ? h('p', { class: 'problem small' }, d.problem) : null,
       have.length ? h('div', { class: 'row mt12' },
         h('button', { class: 'btn small', title: 'This also happens when you open the app',
           onclick: (e) => checkNow(e.target) }, 'Check for updates now'), h('span', { class: 'muted small' }, checkedNow)) : null,
-      d.lists.map((l) => (l.fetched ? mine(l, d) : offer(l))));
+      d.lists.map((l) => (l.fetched ? mine(l, d) : offer(l))),
+      link.el);
+    link.sites(d.sites);
   }
 
   return { el: box, draw };

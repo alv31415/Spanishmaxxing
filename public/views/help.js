@@ -40,7 +40,7 @@ export function helpView(ctx) {
       row('Cards', 'Search, open and edit your deck.'),
       row('Add', 'Make a new card from any Spanish word or phrase, or many at once from a CSV file.'),
       row('Texts', 'Learn a passage by heart: a poem, a song, a dialogue. Each line becomes a card.'),
-      row('Discover', 'Ready-made word lists from A1 to B2, and suggestions for what to learn next.'),
+      row('Discover', 'Word lists from A1 to B2 or from a link, and suggestions for what to learn next.'),
       row('Stats', 'Your activity, where your words come from, and the ones you mix up.'),
       row('Settings', 'Daily limits, card types, appearance, sound, Latin American Spanish, AI and backups.')),
 
@@ -52,6 +52,7 @@ export function helpView(ctx) {
     h('p', {}, 'Discover has lists of common words from A1 to B2. Add one and you’ll get a few of its words each day, starting with the most common. Each card is tagged with its list, so you can review a list on its own. The lists were written by AI, and you can read about their accuracy on Discover.'),
     h('p', {}, 'You can set separate daily limits for your own cards, word lists and texts in Settings. To go faster, press “More now” to add ten more words.'),
     h('p', {}, h('b', {}, 'Check what I already know first'), ' is an optional switch on each list. ', CHECK_EXPLAINED),
+    h('p', {}, 'You can also add a list from a link to a Google Sheet or a CSV file. Its words arrive in the order of the file, and those without English get a translation from the dictionary, marked for you to check.'),
     h('p', {}, 'If a list you’re using is updated, you’ll see the changes on Discover and can choose whether to accept them.'),
 
     h('h2', {}, 'Texts'),

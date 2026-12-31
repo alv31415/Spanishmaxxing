@@ -19,3 +19,5 @@ export const aiFailed = (name) => `${name} couldn’t answer. Please try again.`
 
 export const offline = (site) => `Couldn’t reach ${site}. Check your internet connection and try again.`;
 export const LIST_UNREADABLE = 'This word list couldn’t be read. Its format may have changed, so check for an app update.';
+/** A linked list whose site you haven't said yes to: nothing is asked of that site. The page puts an “Allow” button beside it. */
+export const notAllowed = (site) => `This list isn’t checked for updates, because you haven’t allowed ${site}.`;

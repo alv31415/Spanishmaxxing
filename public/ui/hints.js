@@ -19,7 +19,7 @@ const HINTS = {
     'Practise verb forms, ser or estar, and por or para. New patterns are explained first, and “Show the rule” brings the explanation back.',
   ],
   discover: () => [
-    'Add a word list from A1 to B2, or pick from the suggestions below. An AI can also suggest words based on your cards and interests.',
+    'Add a word list from A1 to B2, or your own from a link, or pick from the suggestions below. An AI can also suggest words based on your cards and interests.',
   ],
 };
 

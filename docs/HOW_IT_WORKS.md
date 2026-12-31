@@ -59,8 +59,9 @@ Step 1 also sends how many times the card had been answered when you saw it. If 
 | `lib/starter.js` | The example cards offered to a new user |
 | `lib/stats.js`, `lib/suggest.js` | Statistics; suggestions |
 | `lib/backup.js` | Putting a backup back: checking the file, keeping the deck it replaces, replacing it |
-| `lib/csv.js`, `lib/cardfile.js` | Many cards from a file of your own: reading the table; comparing it with your deck and adding |
-| `lib/wordlists.js` | Ready-made word lists (A1 to B2): fetching one, turning its words into cards a few a day, "check what I already know", noticing when the source changes a list and recording what that did |
+| `lib/csv.js`, `lib/cardfile.js` | Many cards from a file of your own: reading the table (also used for a word list from a link); comparing it with your deck and adding |
+| `lib/wordlists.js` | Word lists, ready-made (A1 to B2) or from a link of your own: fetching one, turning its words into cards a few a day, "check what I already know", noticing when the source changes a list and recording what that did |
+| `lib/link.js` | Downloading a file from an address you typed, safely: which addresses the app will go to, redirects, the size and time limits |
 | `lib/spanishforge.js`, `lib/zip.js` | Reading the file those lists come in: what is taken from it and what is changed; unpacking a ZIP |
 | `lib/ai.js` | The AI providers, their keys, and sending them a question |
 | `lib/prompts.js` | What the AI is asked |
@@ -87,6 +88,7 @@ Step 1 also sends how many times the card had been answered when you saw it. If 
 | `public/ui/opinion.js` | The two thumbs under something the AI wrote, and "Write it again" |
 | `public/ui/card-file.js` | "Import cards from a file", on the Add page |
 | `public/ui/wordlists.js` | The "Word lists" part of the Discover page (the check has its own page, `public/views/check.js`) |
+| `public/ui/list-link.js` | "Add a list from a link" inside it: the address box, the preview, the question asked once per site |
 | `public/ui/speak.js` | Playing sound (the Mac's voice from `lib/speech.js`, else the browser's) |
 | `public/ui/card-form.js`, `card-editor.js` | Adding and editing a card, on a page or in the side panel |
 
@@ -137,6 +139,7 @@ sqlite> .quit
 - **The file is not trusted.** It must be a whole SQLite file with our tables, from this version of the app or an older one (`user_version`), with the right kind of value in every column. Triggers, which are commands stored in a database that run by themselves, are refused. Only the rows of our own tables are copied.
 - **An older backup** goes through the same `MIGRATIONS` as an older deck.
 - **The pages are tried before it is final.** Inside the transaction the queue, the statistics and the lists are worked out once. If one of them fails, everything is taken back.
+- **The sites you allowed stay yours.** The setting `linkHosts` (section "Word lists") is not taken from the file, since a backup made by somebody else could name any site.
 - **The deck it replaces is kept**, as `data/earlier/deck-<time>.db`. Going back to it is an upload like any other, so that can be undone too.
 
 ### Tables in user.db
@@ -154,7 +157,7 @@ sqlite> .quit
 | `ai_cache` | A stored answer from an AI | `key`, `response`, `model` |
 | `opinions` | What you thought of something the AI wrote | `kind`, `verdict`, `reason`, `text`, `context` |
 | `ai_examples` | An example sentence the AI wrote for a note (the dictionary's own are in `ref.examples`) | `note_id`, `spanish`, `english`, `sense` |
-| `word_lists` | A ready-made list you fetched | `id`, `tag`, `placement`, `paused`, `extra_day`, `extra_cards`, `etag`, `checked_at`, `pending` |
+| `word_lists` | A list you added, ready-made or from a link (then with its `url`) | `id`, `tag`, `placement`, `paused`, `extra_day`, `extra_cards`, `etag`, `checked_at`, `pending` |
 | `list_words` | One word of a fetched list | `list_id`, `position`, `key`, `also`, `spanish`, `english`, `american`, `met` |
 | `list_changes` | One word a list's source changed after you fetched it | `list_id`, `ts`, `applied`, `kind`, `before`, `after`, `card` |
 | `texts` | A passage you are learning by heart | `title`, `tag` |
@@ -435,6 +438,29 @@ Of the words in the Cervantes syllabus, the lists contain 75% at A1, 67% at A2, 
 
 A new file is compared with your copy word by word. If your level is the same, nothing happens. Otherwise the new version is stored whole in `word_lists.pending`, and that is all the check ever does. Discover then shows, for every word, what the list said before and after and what taking it in would do to your card (`listUpdate()`). `applyListUpdate()` takes it in, in one transaction (all of it or none of it). Only a card that was made by the list and still says exactly what the list gave it is rewritten. No card is deleted and no schedule changes. `ignoreListUpdate()` changes nothing and remembers the fingerprint, so the same version is not offered twice. Both write every word to `list_changes`.
 
+**A list from a link (`previewLink()`, `addLink()`, `lib/link.js`).** The ready-made lists come from one address written in the code. A link is typed by you, and that changes what can go wrong. The app runs on your computer, so its requests come from inside your home network: `https://192.168.1.1/` would reach your router, and `https://localhost:4757/` the app itself. Somebody who talks you into pasting a link could use the app to look at things only your computer can see (this is called server-side request forgery). So `download()` in `lib/link.js` follows six rules, listed at the top of that file:
+
+- Only `https`, with no name or password in the address.
+- The name is looked up first (DNS turns `example.com` into numbers), and refused if any of the numbers belongs to this computer or a private network (`isPublicAddress()`).
+- The connection goes to the numbers that were checked. A second lookup could give other numbers than the first (DNS rebinding), so there is none.
+- Each redirect goes through the same checks, five at most. One to another site needs your yes to that site as well.
+- The bytes are counted as they arrive, and the whole download has thirty seconds.
+- No cookies and nothing about you are sent.
+
+The lookup and the connection are parameters of `download()`, so the tests can play an internet that misbehaves.
+
+The file is then read by `readTable()`, as for a file of your own, and stored like any list (`storeList()`), with its address in `word_lists.url`. The list's id is `link-` and a fingerprint of the address, so one address cannot be added twice. This is what differs from a ready-made list:
+
+- *Permission for each site.* `askFirst()` refuses a site you have not allowed (status 409, with its name in `askTrust`) before any request is made. The page asks you and sends the request again with your yes. A yes is kept in the setting `linkHosts` only once the site has answered with a list, so a mistyped name is not. `forgetSite()` takes it back, and `checkLists()` then leaves that site's lists alone.
+- *Google Sheets.* The link you copy from the browser opens a web page. `fileAddress()` turns it into the address of the same sheet as a CSV file. Google sends that file from a second address, different for each sheet, so allowing `docs.google.com` covers those too (`siteAllowed()`).
+- *What is not a list.* `readLinkList()` refuses web pages, other kinds of file, more than `MAX_ROWS` lines, and a file without column names whose lines are mostly not Spanish words.
+- *Reading without freezing.* JavaScript does one thing at a time, and looking up thousands of missing translations takes a while. `readLinkSteps()` is a generator, a function that can pause at `yield`, and `readLinkListGently()` lets waiting requests go in between.
+- *Guesses are marked.* A word without English gets the dictionary's (`list_words.guessed`), and its card is marked to be checked. The mark goes when the list supplies a real translation.
+- *It never rewords another list's card.* If two lists have a word, its card says what the first one gave it, and an update of the second does not change that (`cardEffect()`).
+- *Its own order.* If the author only reorders the file, your copy follows without asking, since no word and no card changes.
+- *Asking for updates.* Without a fingerprint, the file's date is used (`word_lists.modified`). A server that gives neither, such as Google's, can only be asked by downloading the whole file, so that is done once a day, and when you press "Check for updates now".
+- *Not sent to the AI.* The AI is told the names of your ready-made lists, whose words it can guess. The name of your own list would tell it nothing, so it is left out, and `store()` drops any idea that is on the list.
+
 ### Many cards from a file (`lib/csv.js`, `lib/cardfile.js`)
 
 A CSV file is a table written as text: one row per line, with commas between the fields. The work is split in three, so that each part can be used without the others:
@@ -616,7 +642,8 @@ Colours are variables at the top of the file. Each holds a pair, `light-dark(#fb
 | Change the example cards for new users | `STARTER` in `lib/starter.js` |
 | Change how the words of a list are read or corrected | `lib/spanishforge.js`: `TWO_WORDS`, `ENGLISH_FIXES` and `AMERICAN` are the parts written by hand |
 | Offer another word list | An entry in `CATALOGUE` in `lib/wordlists.js`, and a function that turns its file into words, as `readLevel()` does |
-| Accept another column name in a card file | `COLUMNS` in `lib/csv.js` |
+| Accept another column name in a card file or a linked list | `COLUMNS` in `lib/csv.js` |
+| Change where a linked list may be downloaded from | `INSIDE` and `checkLink()` in `lib/link.js`; `fileAddress()` in `lib/wordlists.js` for sites whose links need converting |
 | Add a statistic | Compute it in `lib/stats.js`, draw it in `public/views/stats.js` |
 | Add a setting | A default and a validity rule in `lib/db.js`, a control in `public/views/settings.js`. No database upgrade step is needed: settings are stored as key/value rows |
 | Add a field to cards | The column in `lib/db.js` (see below), then `lib/notes.js`, then the forms in `ui/card-form.js` (adding: shown by the Add page and by the side panel) and `ui/card-editor.js` (editing: shown by the card's page and by the side panel) |
@@ -669,7 +696,7 @@ There is no shared library: each app has its own copy of these files, so that ei
 | How alike | Files |
 |---|---|
 | The same, or all but the comments | `lib/errors.js`, `public/ui/dom.js`, `public/shared/latest-only.js`, `public/shared/one-at-a-time.js`, `public/shared/keys.js`, `public/shared/align.js`, `public/shared/tidy.js`, `public/ui/tags.js`, `scripts/download.js` |
-| The same work, with small differences (names, wording, a column more or less) | `lib/fsrs.js`, `lib/ai.js`, `lib/tags.js`, `lib/opinions.js`, `public/app.js`, `public/ui/api.js`, `scripts/libraries.js`, `public/ui/opinion.js`, `public/ui/tree.js`, `public/ui/card-editor.js`, `public/shared/review-logic.js`, `public/shared/feedback.js`, `public/shared/tree-depth.js`, `public/views/cards.js`, `public/views/check.js`, `public/views/texts.js`, `public/views/text.js` |
-| The same plan, written for each app | `server.js`, `lib/db.js`, `lib/scheduler.js`, `lib/notes.js`, `lib/texts.js`, `lib/wordlists.js`, `lib/cardfile.js`, `lib/stats.js`, `lib/suggest.js`, `public/ui/common.js`, `public/ui/wordlists.js`, `public/ui/card-file.js`, `public/shared/limits.js`, `public/views/review.js`, `public/views/settings.js`, `public/views/discover.js`, `public/views/stats.js`, `scripts/launch.js`, `scripts/sandbox.js`, `install.sh` |
+| The same work, with small differences (names, wording, a column more or less) | `lib/fsrs.js`, `lib/ai.js`, `lib/link.js`, `lib/tags.js`, `lib/opinions.js`, `public/app.js`, `public/ui/api.js`, `scripts/libraries.js`, `public/ui/opinion.js`, `public/ui/tree.js`, `public/ui/card-editor.js`, `public/shared/review-logic.js`, `public/shared/feedback.js`, `public/shared/tree-depth.js`, `public/views/cards.js`, `public/views/check.js`, `public/views/texts.js`, `public/views/text.js` |
+| The same plan, written for each app | `server.js`, `lib/db.js`, `lib/scheduler.js`, `lib/notes.js`, `lib/texts.js`, `lib/wordlists.js`, `lib/cardfile.js`, `lib/stats.js`, `lib/suggest.js`, `public/ui/common.js`, `public/ui/wordlists.js`, `public/ui/list-link.js`, `public/ui/card-file.js`, `public/shared/limits.js`, `public/views/review.js`, `public/views/settings.js`, `public/views/discover.js`, `public/views/stats.js`, `scripts/launch.js`, `scripts/sandbox.js`, `install.sh` |
 
 A fix to the first group can be copied as it is, and one to the second usually applies with `cherry-pick`. In the third, look whether the same mistake is there and mend it by hand. Everything about the language itself (stress, origins, verbs and grammar here; characters and tones there) belongs to one app only. To see how two copies differ now: `git diff main:lib/tags.js mandarin/main:lib/tags.js`.

@@ -144,7 +144,7 @@ To get more relevant suggestions, add your interests under **What are you intere
 | **Cards** | Search, edit and tag your cards. |
 | **Add** | Add a word or phrase, or [import a file](#many-cards-from-a-file). |
 | **Texts** | Learn a poem, song or dialogue by heart, line by line. |
-| **Discover** | Get [word lists](#word-lists) from A1 to B2, and suggestions for what to learn next. |
+| **Discover** | Get [word lists](#word-lists) from A1 to B2 or from a link, and suggestions for what to learn next. |
 | **Stats** | See your progress, the words you mix up and where your words come from. |
 | **Settings** | Change your daily limits, card types, colours, sound and AI, and back up your cards. |
 
@@ -182,6 +182,21 @@ Files can be up to 20 MB.
 - If you spot a mistake, edit the card. Some everyday words are missing, such as *diccionario* and *bocadillo*.
 - Words are ordered by how common they are in film subtitles, so the higher levels have a lot of crime and war, and a few vulgar or sexual words.
 - To include Latin American words like *el jugo* and *el celular*, turn on **Settings → Show Latin American words**.
+
+#### Add a list from a link
+
+You can also add your own list, or one somebody shared, from a link to a Google Sheet or a CSV file. It needs a column named **Spanish** and, if possible, one named **English**.
+
+- **Google Sheets.** Share the sheet with **Anyone with the link**, then copy its link into the app.
+- **GitHub.** Open the file, press **Raw** and copy the address of that page.
+
+Press **Preview** to see the words before you add them.
+
+- **Permission.** The app asks before it contacts a new site, because the site will see your IP address. If you remove a site from **Allowed sites**, you'll keep its lists, but they won't be checked for updates.
+- **Order.** The words arrive in the order of the file.
+- **Missing translations** come from the dictionary, and are marked for you to check.
+- **Notes and tags** in the file aren't used. Each card is tagged with the name of its list.
+- **Limits.** The link must start with `https://`, and the file can have up to 50,000 lines or 10 MB.
 
 ## Try changes safely
 
@@ -225,7 +240,7 @@ Found a problem or have an idea?
 - [Open an issue](https://github.com/alv31415/Spanishmaxxing/issues/new/choose) on GitHub. Issues are public.
 - No GitHub account? Use [this form](https://forms.gle/xEZEFmLiTAadQX6r9). Only the author sees your answers.
 
-The app doesn't collect any data about you. If you've added a word list, it checks GitHub for updates when it opens.
+The app doesn't collect any data about you. If you've added a word list, it checks for updates when it opens, on GitHub or on the site your link leads to.
 
 ## Build your own
 

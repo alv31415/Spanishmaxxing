@@ -65,7 +65,7 @@ main.wide { max-width: 1040px; }
 .btn:disabled { opacity: .5; cursor: default; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .spread { justify-content: space-between; }
-input[type=text], input[type=password], input[type=search], input[type=number], textarea, select {
+input[type=text], input[type=password], input[type=search], input[type=number], input[type=url], textarea, select {
   width: 100%; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 9px 12px; outline: none; }
 input:focus, textarea:focus, select:focus { border-color: var(--accent); }
 label { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 4px; }
@@ -306,7 +306,7 @@ details summary { cursor: pointer; margin-top: 6px; }
 .reuse .linkword:hover { text-decoration: none; border-bottom-color: var(--accent); color: var(--accent); }
 .reuse .row { gap: 10px; align-items: baseline; }
 
-/* Discover: ready-made word lists */
+/* Discover: word lists */
 .wordlist { padding: 16px 4px; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; }
 .wordlist p { margin: 6px 0; }
 .wordlist details p { margin: 4px 0 8px; max-width: 62ch; }
@@ -319,6 +319,14 @@ details summary { cursor: pointer; margin-top: 6px; }
 table.changes { font-size: 14px; margin: 8px 0; }
 table.changes td { vertical-align: top; }
 table.changes tr.set-aside td { opacity: .65; }
+/* Discover: a word list from a link (ui/list-link.js) */
+.listlink { padding: 16px 4px; }
+.listlink h3 { font-size: 16px; font-weight: 600; margin: 0 0 6px; }
+.listlink p { margin: 6px 0; max-width: 62ch; }
+.listlink form input { flex: 1; min-width: 200px; width: auto; }
+.listlink #link-list-name { max-width: 320px; }
+.listlink details { margin: 8px 0; }
+.wordlist .address { overflow-wrap: anywhere; }
 /* Add: many cards from a file */
 .cardfile { margin-top: 48px; }
 .cardfile details { margin: 8px 0; }

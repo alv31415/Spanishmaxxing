@@ -1,5 +1,5 @@
-// The text of a file, whatever way its letters were stored. The page uses it for a file you choose.
-// It takes bytes and gives text and touches nothing else, so the server can use it as well.
+// The text of a file, whatever way its letters were stored. The page uses it for a file you choose,
+// and the server for a word list it downloads from a link. It takes bytes and gives text and touches nothing else.
 
 const SPANISH = /[áéíóúüñÁÉÍÓÚÜÑ¿¡]/g;
 const spanishLetters = (text) => (text.match(SPANISH) || []).length;
