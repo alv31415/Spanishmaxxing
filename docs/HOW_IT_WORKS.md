@@ -72,6 +72,7 @@ Step 1 also sends how many times the card had been answered when you saw it. If 
 
 | File | Read it to understand |
 |---|---|
+| `public/theme.js`, `public/ui/look.js` | Light or dark and the colours: remembered and applied before the page is drawn; the controls in Settings |
 | `public/index.html`, `public/app.js` | The fixed frame, and the router: which page to show for which address |
 | `public/views/*.js` | One file per page |
 | `public/ui/dom.js`, `api.js` | `h()`, which builds every element; `api()`, which makes every request |
@@ -579,13 +580,17 @@ Keys pressed inside the panel never reach the page behind it, so typing "3" in a
 
 ### Styling
 
-All styling is in `public/style.css`: the page code only names classes. The one exception is the bars on the Stats page, whose length is set from the data. Colours are variables at the top of the file, with a second set for dark mode, so restyling means editing a dozen lines.
+All styling is in `public/style.css`: the page code only names classes. There are two exceptions: the bars on the Stats page, whose length is set from the data, and colours of your own (below).
+
+Colours are variables at the top of the file. Each holds a pair, `light-dark(#fbfaf8, #171614)`, and the browser takes the first in the light look and the second in the dark one. A set of colours (Ocean, Forest, …) is one block that gives the same nine variables other values, so adding a set takes one block there and one name in `SETS` in `public/theme.js`.
+
+`theme.js` remembers what you chose in Settings, in the browser (`localStorage`), and marks `<html>` with it: `data-theme="dark"`, `data-set="ocean"`. A colour of your own is written onto `<html>` itself, which goes before anything in the stylesheet, exactly as you chose it. Only the colours you cannot choose are worked out from it, such as black or white text on a button. The stress colours are not part of any set, because they mean something, but you can choose them one by one. Those for right and wrong answers are fixed.
 
 ## 11. How to change things
 
 | I want to… | Start here |
 |---|---|
-| Change colours, sizes, spacing | `public/style.css`, variables at the top |
+| Change colours, sizes, spacing | `public/style.css`, variables at the top (to change colours only for yourself: Settings → Look) |
 | Change what a card shows | `renderCard()` in `public/views/review.js` |
 | Change a keyboard shortcut | `reviewKeyAction()` in `public/shared/review-logic.js`, and the Help page |
 | Change learning steps or intervals | `STEPS` and `schedule()` in `lib/fsrs.js` |

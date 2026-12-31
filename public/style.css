@@ -1,17 +1,39 @@
-/* Colours are defined once as variables; dark mode just swaps the values. */
-:root {
-  --bg: #fbfaf8; --surface: #ffffff; --ink: #1c1b19; --muted: #6f6b64; --faint: #a39f97;
-  --line: #e6e2da; --accent: #257de0; --accent-ink: #ffffff; --bar: #257de0; --danger: #c8322f;
-  --aguda: #d03535; --llana: #257de0; --esdrujula: #008f73; --sobresdrujula: #6a4ce2; --warn: #b07400;
-  color-scheme: light;
+/* Colours are defined once as variables. light-dark(a, b) holds a pair: a in the light look, b in the dark one.
+   Which look it is follows the computer, unless Settings says otherwise (theme.js puts that on <html>). */
+:root { color-scheme: light dark; }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+/* The sets of colours you can choose from. [data-set] is on <html>, and on each set's dot in Settings, which so shows its own set. */
+:root, [data-set="paper"] {
+  --bg: light-dark(#fbfaf8, #171614); --surface: light-dark(#ffffff, #1f1e1b); --ink: light-dark(#1c1b19, #efece6);
+  --muted: light-dark(#6f6b64, #a6a199); --faint: light-dark(#a39f97, #76726b); --line: light-dark(#e6e2da, #33312d);
+  --accent: light-dark(#257de0, #338ced); --accent-ink: light-dark(#ffffff, #0d0d0c); --bar: light-dark(#257de0, #338ced);
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #171614; --surface: #1f1e1b; --ink: #efece6; --muted: #a6a199; --faint: #76726b;
-    --line: #33312d; --accent: #338ced; --accent-ink: #0d0d0c; --bar: #338ced; --danger: #eb6263;
-    --aguda: #eb6263; --llana: #4d9df0; --esdrujula: #00a888; --sobresdrujula: #9887ef; --warn: #c49a00;
-    color-scheme: dark;
-  }
+[data-set="ocean"] {
+  --bg: light-dark(#f5f8fa, #10171d); --surface: light-dark(#ffffff, #172028); --ink: light-dark(#16212b, #e6edf2);
+  --muted: light-dark(#5d6b78, #9aa8b4); --faint: light-dark(#93a1ad, #66747f); --line: light-dark(#dbe4ea, #27333d);
+  --accent: light-dark(#0f766e, #2dd4bf); --accent-ink: light-dark(#ffffff, #0d0d0c); --bar: light-dark(#0f766e, #2dd4bf);
+}
+[data-set="forest"] {
+  --bg: light-dark(#f6f8f3, #131712); --surface: light-dark(#ffffff, #1a2019); --ink: light-dark(#1b2119, #e9eee4);
+  --muted: light-dark(#636c5e, #a1aa9b); --faint: light-dark(#9aa394, #6d7668); --line: light-dark(#dfe5d8, #2c342a);
+  --accent: light-dark(#2f7d4f, #5fcf8b); --accent-ink: light-dark(#ffffff, #0d0d0c); --bar: light-dark(#2f7d4f, #5fcf8b);
+}
+[data-set="lavender"] {
+  --bg: light-dark(#f8f6fc, #15131c); --surface: light-dark(#ffffff, #1d1a27); --ink: light-dark(#1f1b29, #ebe8f4);
+  --muted: light-dark(#69637a, #a7a1b8); --faint: light-dark(#a09aae, #716b82); --line: light-dark(#e4dff0, #302b40);
+  --accent: light-dark(#6d4fd8, #a996ff); --accent-ink: light-dark(#ffffff, #0d0d0c); --bar: light-dark(#6d4fd8, #a996ff);
+}
+[data-set="sunset"] {
+  --bg: light-dark(#fcf7f3, #1a1411); --surface: light-dark(#ffffff, #241b17); --ink: light-dark(#2a1d17, #f3e9e3);
+  --muted: light-dark(#786459, #b8a59a); --faint: light-dark(#ae9a8f, #826f64); --line: light-dark(#f0e2d8, #3d2f28);
+  --accent: light-dark(#c2410c, #ff9a62); --accent-ink: light-dark(#ffffff, #0d0d0c); --bar: light-dark(#c2410c, #ff9a62);
+}
+/* The colours that mean something: how a word is stressed, and right or wrong. The same in every set. */
+:root {
+  --aguda: light-dark(#d03535, #eb6263); --llana: light-dark(#257de0, #4d9df0); --esdrujula: light-dark(#008f73, #00a888);
+  --sobresdrujula: light-dark(#6a4ce2, #9887ef);
+  --ok: light-dark(#008f73, #00a888); --warn: light-dark(#b07400, #c49a00); --danger: light-dark(#c8322f, #eb6263);
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -73,10 +95,10 @@ kbd { font: 11px ui-monospace, monospace; border: 1px solid var(--line); border-
 .grades .btn.suggested { border-color: var(--accent); }
 .typed { margin-top: 16px; }
 .verdict { font-size: 14px; }
-.verdict.ok { color: var(--esdrujula); } .verdict.accents, .verdict.article, .verdict.sound { color: var(--warn); } .verdict.no { color: var(--danger); }
+.verdict.ok { color: var(--ok); } .verdict.accents, .verdict.article, .verdict.sound { color: var(--warn); } .verdict.no { color: var(--danger); }
 /* what you typed, marked letter by letter (shared/typed-marks.js). Never by colour alone: not everyone can tell red from green */
 .typed-back .marks { font-size: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.typed-back .ok:not(.verdict) { color: var(--esdrujula); }
+.typed-back .ok:not(.verdict) { color: var(--ok); }
 .typed-back .accent { color: var(--warn); text-decoration: underline dotted; text-underline-offset: 4px; }
 .typed-back .wrong { color: var(--danger); text-decoration: line-through; }
 .typed-back .missing { color: var(--danger); font-weight: 700; letter-spacing: 2px; }
@@ -322,3 +344,13 @@ textarea.passage { font-size: 18px; line-height: 1.6; }
 .cue .es.prev { font-size: 22px; line-height: 1.5; color: var(--muted); }
 .ask-next { font-size: 15px; color: var(--muted); margin-top: 6px; }
 .cue .es.prev.since { font-size: 17px; }
+
+/* Settings: the look (ui/look.js) */
+.swatch { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border: 1px solid var(--line); border-radius: 99px; background: var(--surface); font-size: 14px; cursor: pointer; }
+.swatch.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.swatch i { width: 22px; height: 22px; border-radius: 50%; background: linear-gradient(135deg, var(--bg) 50%, var(--accent) 50%); border: 1px solid var(--faint); }
+.owns { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 4px 16px; margin-bottom: 8px; }
+.own { display: flex; align-items: center; min-height: 40px; }
+.own label { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--ink); font-size: 15px; cursor: pointer; }
+.own input { width: 40px; height: 30px; padding: 2px; border: 1px solid var(--faint); border-radius: 8px; background: none; cursor: pointer; }
+.btn.plain { background: #ffffff; color: #1c1b19; border-color: #1c1b19; }   /* the way back: readable whatever colours you chose */

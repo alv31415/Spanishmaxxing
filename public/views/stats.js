@@ -13,7 +13,7 @@ const tile = (number, label) => h('div', { class: 'tile' }, h('b', {}, number), 
 /** A row of vertical bars, one per day, with the first and last date underneath. */
 function dayBars(rows, value, tooltip) {
   const max = Math.max(1, ...rows.map(value));
-  // The two style: attributes in this file are the only ones in the page code. They set a bar's
+  // The two style: attributes in this file are the only ones in the page code (besides colours of your own, theme.js). They set a bar's
   // size from the data, which a fixed rule in style.css cannot do.
   const bar = (r) => h('div', { 'data-tip': tooltip(r) }, h('i', { style: `height:${(value(r) / max) * 100}%` }));
   return h('div', {},

@@ -166,7 +166,7 @@ On **Discover**, open **What are you interested in?** to steer the suggestions (
 | **Texts** | Learn a passage by heart. Paste a poem, song or dialogue, one line per row, and save: each line becomes a card, and "what comes next" cards show you the lines before and ask for the following one. |
 | **Discover** | Ready-made [word lists](#word-lists) from A1 to B2, and what to learn next: relatives of words you have, common words, and ideas from an AI, shaped by your interests. |
 | **Stats** | Activity, minutes studied today, words you mix up, weakest patterns, where your words come from. |
-| **Settings** | New cards per day (separately for your own cards, word lists and texts), directions, listening cards, colours, sound, the "Easy to mix up" box, Latin American words, which tenses to practise, and a button to download a backup. |
+| **Settings** | New cards per day (separately for your own cards, word lists and texts), directions, listening cards, light or dark, the colours of the app (five sets, or any colours of your own, also for the stress), sound, the "Easy to mix up" box, Latin American words, which tenses to practise, and a button to download a backup. |
 
 ### Many cards from a file
 

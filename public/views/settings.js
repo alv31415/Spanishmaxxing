@@ -3,6 +3,7 @@ import { h, fill } from '../ui/dom.js';
 import { api } from '../ui/api.js';
 import { es, session, toast, checkBox, outsideLink, plural } from '../ui/common.js';
 import { speakButton } from '../ui/speak.js';
+import { lookBox } from '../ui/look.js';
 import { DRILLS } from '../shared/verbs.js';
 import { STRESS_KINDS, STRESS_NAMES } from '../shared/spanish.js';
 import { DEPTHS } from '../shared/tree-depth.js';
@@ -172,7 +173,9 @@ export async function settingsView(ctx) {
         + 'Argentina, Uruguay and parts of Central America also say ', h('i', {}, 'vos'), ' instead of ', h('i', {}, 'tú'), ', which the tables do not show.')),
     h('h2', {}, 'Practise'),
     Object.entries(DRILLS).map(([key, label]) => checkBox(s.drills.includes(key), (e) => toggleDrill(key, e.target), label)),
-    h('h2', {}, 'Stress colours'),
+    h('h2', {}, 'Look'),
+    lookBox(),
+    h('h2', {}, 'What the stress colours mean'),
     h('table', {}, Object.keys(STRESS_KINDS).map((kind) => h('tr', {},
       h('td', { class: 'stress-sample' }, es(STRESS_SAMPLES[kind], { syllables: true })),
       h('td', {}, STRESS_NAMES[kind]), h('td', { class: 'muted' }, STRESS_KINDS[kind])))),
