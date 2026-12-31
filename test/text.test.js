@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './helpers.js'; // first: it points the app at a throwaway data folder
 import { syllables, stress, rhyme, checkTyped, bareWord, cardKey } from '../public/shared/spanish.js';
+import { compareTyped } from '../public/shared/typed-marks.js';
 import { letterNotes, textLetterNotes } from '../public/shared/letters.js';
 import { likeness, differences } from '../public/shared/similar.js';
 import { patternOf, checkForm, regularForms } from '../public/shared/verbs.js';
@@ -72,6 +73,61 @@ test('typed answers: what is wrong is named', () => {
   assert.equal(checkTyped('tired', { spanish: 'x', english: 'to be tired' }, 'es2en'), 'no');
   assert.equal(checkTyped('speak', { spanish: 'x', english: 'to speak; to talk' }, 'es2en'), 'ok');
   assert.deepEqual([bareWord('El gato'), bareWord('gato'), bareWord('la casa roja'), cardKey('¿Qué tal?')], ['gato', 'gato', 'la casa roja', 'qué tal']);
+});
+
+// Each piece as text with a sign: [wrong]  (accent)  _ missing; right letters and punctuation stay bare.
+const SIGNS = { ok: (t) => t, accent: (t) => `(${t})`, wrong: (t) => `[${t}]`, missing: (t) => t, null: (t) => t };
+const marked = (typed, card, direction) => compareTyped(typed, card, direction).map((p) => SIGNS[p.mark](p.text)).join('');
+
+test('a typed answer is marked where it went wrong', () => {
+  const es = (typed, spanish) => marked(typed, { spanish, english: 'x' }, 'en2es');
+  for (const [typed, spanish, expected] of [
+    ['La Canción!', 'la canción', 'La Canción!'],
+    ['la cancion', 'la canción', 'la canci(o)n'],
+    ['ano', 'año', 'a(n)o'],
+    ['cómo', 'como', 'c(ó)mo'],
+    ['hombre', 'hambre', 'h[o]mbre'],
+    ['pero', 'perro', 'per_o'],
+    ['perrro', 'perro', 'perr[r]o'],
+    ['canción', 'la canción', '__ canción'],        // the article is missing…
+    ['el canción', 'la canción', '[el] canción'],   // …or wrong
+    ['la canción', 'canción', '[la] canción'],
+    ['gato', 'perro', '[gato]'],                    // another word: not marked letter by letter
+    ['el gato', 'el perro', 'el [gato]'],
+    ['¿Donde esta?', '¿Dónde está?', '¿D(o)nde est(a)?'],
+    ['Mañana levanto a las siete', 'Mañana me levanto a las siete', 'Mañana __ levanto a las siete'],
+    ['me levanto a las', 'me levanto a las siete', 'me levanto a las _____'],
+    ['no sé', 'Mañana me levanto a las siete', '[no sé]'],
+    ['???', 'perro', '[???]'],
+    ['cancio\u0301n', 'canción', 'canción'],         // an accent typed as a character of its own
+  ]) assert.equal(es(typed, spanish), expected, `${typed} for ${spanish}`);
+  assert.deepEqual(compareTyped('  ', { spanish: 'x', english: 'x' }), [], 'nothing was typed');
+  assert.deepEqual(compareTyped('a '.repeat(400), { spanish: 'x', english: 'x' }).map((p) => p.mark), [null], 'far too long to mark');
+});
+
+test('an English answer is marked against the meaning it is most like', () => {
+  const card = { spanish: 'x', english: 'to speak; to talk (informal)' };
+  const en = (typed, c = card) => marked(typed, c, 'es2en');
+  assert.deepEqual(['Talk', 'to speek', 'tolk', 'talk, sing', 'to house'].map((t) => en(t)), ['Talk', 'to spe[e]k', 't[o]lk', 'talk, [sing]', 'to [house]']);
+  assert.equal(en('tired', { spanish: 'x', english: 'to be tired' }), '__ tired');
+  assert.equal(en('dont', { spanish: 'x', english: "don't" }), 'don_t');
+  assert.equal(en('house', { spanish: 'x', english: '' }), '[house]', 'a card without a meaning');
+});
+
+test('the marks never contradict the verdict, and never change what was typed', async () => {
+  const { openDb } = await import('../lib/db.js');
+  const words = openDb().prepare('SELECT DISTINCT word FROM ref.words WHERE rank <= 1500 ORDER BY rank').all().map((r) => r.word);
+  const neighbours = words.flatMap((w, i) => [[w, words[(i + 1) % words.length]], [w.slice(1) || 'x', w], [w + 'a', w], [[...w].reverse().join(''), w], ['la ' + w, 'el ' + w], [w.normalize('NFD').replace(/\p{M}/gu, ''), w]]);
+  for (const direction of ['en2es', 'es2en']) for (const [typed, answer] of neighbours) {
+    const card = { spanish: answer, english: answer }, what = `${typed} for ${answer}, ${direction}`;
+    const verdict = checkTyped(typed, card, direction), parts = compareTyped(typed, card, direction);
+    const wrong = parts.filter((p) => p.mark === 'wrong' || p.mark === 'missing').length, accents = parts.filter((p) => p.mark === 'accent').length;
+    if (verdict === 'ok') assert.equal(wrong + accents, 0, what);
+    else if (verdict === 'accents') assert.ok(!wrong && accents, what);
+    else assert.ok(wrong + accents, what);
+    const kept = parts.filter((p) => p.mark !== 'missing').map((p) => p.text).join('');
+    assert.equal(kept.replace(/\s/g, ''), typed.normalize('NFC').replace(/\s/g, ''), what);
+  }
 });
 
 test('verbs are sorted into patterns, and spelling changes are not called irregular', async () => {

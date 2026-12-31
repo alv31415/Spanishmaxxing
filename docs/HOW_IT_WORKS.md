@@ -92,6 +92,7 @@ Step 1 also sends how many times the card had been answered when you saw it. If 
 |---|---|
 | `public/shared/text-split.js` | Cutting a pasted text into lines |
 | `public/shared/spanish.js` | Syllables, stress, rhyme, checking a typed answer, and the "same card" key |
+| `public/shared/typed-marks.js` | Where a typed answer went wrong, letter by letter |
 | `public/shared/similar.js` | When two words are easy to confuse, and which letters tell them apart |
 | `public/shared/letters.js` | Letters that are not said the way they look (the h of *hola*) |
 | `public/shared/verbs.js` | Regular endings, and sorting verbs into patterns |
@@ -258,6 +259,12 @@ Spanish spelling says exactly where a word is stressed, so no dictionary is need
 Compared with the hyphenations and pronunciations in Wiktionary, the syllables agree for over 99% of about 155,000 words, and the stress for 99.8%. The rest are almost all English loanwords such as *software*.
 
 Stress is shown on the question side of a card too. It gives nothing away, because the spelling already contains it.
+
+### Marking a typed answer (`public/shared/typed-marks.js`)
+
+`checkTyped()` in `spanish.js` gives the verdict: right, accents, article or wrong. `compareTyped()` says where the mistake is. It lines up what you typed with the answer in the cheapest way, where a wrong, extra or missing letter costs 2 and a wrong accent 1. This is the classic "edit distance", and the walk back through its table gives the marks. *pero* for *perro* comes out as per_o, and in *cancion* only the o is marked.
+
+It does this twice. Words are lined up first, so that a forgotten word leaves one gap instead of shifting everything after it; then the letters inside each pair of words. When more than half of a word is different it is another word, not a slip, and all of it is crossed out. For an English answer, what you typed is compared with whichever of the card's meanings it is most like.
 
 ### Origins (`lib/wiktionary.js`, `lib/breakdown.js`)
 
@@ -525,7 +532,7 @@ Everything a view does outside its own page goes through `ctx`. That is what sto
 
 `views/review.js` is the busiest file and shows the pattern the others follow:
 
-- **State at the top:** `card`, `flipped`, `verdict`, `mode` and a few more variables describe everything on screen.
+- **State at the top:** `card`, `flipped`, `verdict`, `typedParts`, `mode` and a few more variables describe everything on screen.
 - **Actions in the middle:** `flip()`, `grade()`, `undo()`, `toggleMode()`. Each changes the state, usually talks to the server, then calls `render()`.
 - **Drawing at the bottom:** `render()` chooses between the welcome screen, the "done" screen and a card, and builds it from the state.
 - **Your place is kept when you leave.** A view function runs afresh each time its page is opened, so its variables start empty. To let you visit another page mid-card, `render()` also copies the state into `left`, a variable outside the function, which therefore survives. When the page opens again and the server offers the same card, unanswered and unedited (`sameCardAsLeft()`), the state is put back: flipped or not, what you typed, the breakdown open. Reloading the browser tab forgets it.
@@ -616,4 +623,14 @@ git log --oneline main..mandarin/main      # what is new there
 git cherry-pick -n <commit>                # try one change here
 ```
 
-Changes to the parts both apps share (`fsrs.js`, `scheduler.js`, `tags.js`, `errors.js`, the router, `dom.js`, `api.js`) should apply almost cleanly. Changes to language code will not, and need doing by hand.
+### Files the two apps share
+
+There is no shared library: each app has its own copy of these files, so that either can be downloaded and run alone. The price is one rule: **a fix made to one of them in one app goes into the other as well.**
+
+| How alike | Files |
+|---|---|
+| The same, or all but the comments | `lib/errors.js`, `public/ui/dom.js`, `public/shared/latest-only.js`, `public/shared/one-at-a-time.js`, `public/shared/keys.js`, `public/ui/tags.js`, `scripts/download.js` |
+| The same work, with small differences (names, wording, a column more or less) | `lib/fsrs.js`, `lib/ai.js`, `lib/tags.js`, `lib/opinions.js`, `public/app.js`, `public/ui/api.js`, `scripts/libraries.js`, `public/ui/opinion.js`, `public/ui/tree.js`, `public/ui/card-editor.js`, `public/shared/review-logic.js`, `public/shared/feedback.js`, `public/shared/tree-depth.js`, `public/views/cards.js`, `public/views/check.js`, `public/views/texts.js`, `public/views/text.js` |
+| The same plan, written for each app | `server.js`, `lib/db.js`, `lib/scheduler.js`, `lib/notes.js`, `lib/texts.js`, `lib/wordlists.js`, `lib/stats.js`, `lib/suggest.js`, `public/ui/common.js`, `public/ui/wordlists.js`, `public/views/review.js`, `public/views/settings.js`, `public/views/discover.js`, `public/views/stats.js`, `scripts/launch.js`, `scripts/sandbox.js`, `install.sh` |
+
+A fix to the first group can be copied as it is, and one to the second usually applies with `cherry-pick`. In the third, look whether the same mistake is there and mend it by hand. Everything about the language itself (stress, origins, verbs and grammar here; characters and tones there) belongs to one app only. To see how two copies differ now: `git diff main:lib/tags.js mandarin/main:lib/tags.js`.

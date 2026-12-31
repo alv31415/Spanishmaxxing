@@ -74,6 +74,12 @@ kbd { font: 11px ui-monospace, monospace; border: 1px solid var(--line); border-
 .typed { margin-top: 16px; }
 .verdict { font-size: 14px; }
 .verdict.ok { color: var(--esdrujula); } .verdict.accents, .verdict.article { color: var(--warn); } .verdict.no { color: var(--danger); }
+/* what you typed, marked letter by letter (shared/typed-marks.js). Never by colour alone: not everyone can tell red from green */
+.typed-back .marks { font-size: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.typed-back .ok:not(.verdict) { color: var(--esdrujula); }
+.typed-back .accent { color: var(--warn); text-decoration: underline dotted; text-underline-offset: 4px; }
+.typed-back .wrong { color: var(--danger); text-decoration: line-through; }
+.typed-back .missing { color: var(--danger); font-weight: 700; letter-spacing: 2px; }
 .under { margin-top: 14px; min-height: 34px; }
 .done { text-align: center; padding: 72px 0; }
 .welcome { text-align: center; padding: 48px 0; }

@@ -15,6 +15,7 @@ import { exampleList } from '../ui/examples.js';
 import { grammarBox } from '../ui/grammar.js';
 import { applyRoles } from '../shared/tree-roles.js';
 import { checkTyped } from '../shared/spanish.js';
+import { compareTyped } from '../shared/typed-marks.js';
 import { reviewKeyAction, suggestedGrade, waitingNote, deckChangeAction, sameCardAsLeft, faceOf } from '../shared/review-logic.js';
 import { latestOnly } from '../shared/latest-only.js';
 import { oneAtATime } from '../shared/one-at-a-time.js';
@@ -39,6 +40,7 @@ export async function reviewView(ctx) {
   let elsewhere = 0;     // while reviewing one tag: cards that could be studied now outside it
   let flipped = false;   // is the answer side showing?
   let verdict = null;    // result of checking a typed answer: 'ok' | 'accents' | 'article' | 'no' | null
+  let typedParts = [];   // what was typed, cut into pieces marked right or wrong, to show beside the answer
   let draft = '';        // what is in the answer box, not yet checked
   let mixup = null;      // the word you gave instead, when a wrong typed answer was really another word
   let tree = null;       // the breakdown, once "Break down" was pressed
@@ -58,7 +60,7 @@ export async function reviewView(ctx) {
     if (!ctx.isCurrent()) return; // an answer that arrives after you left must not overwrite what the newer page noted
     left = !card ? null : {
       cardId: card.id, reps: card.reps, face: faceOf(card),
-      flipped, verdict, draft, mixup, treeState, treeOpen: Boolean(tree),
+      flipped, verdict, typedParts, draft, mixup, treeState, treeOpen: Boolean(tree),
       spent: Date.now() - started, // time on the card so far; the time spent elsewhere is not counted
     };
   }
@@ -97,6 +99,7 @@ export async function reviewView(ctx) {
     card = r.card;
     flipped = false;
     verdict = null;
+    typedParts = [];
     draft = '';
     mixup = null;
     tree = null;
@@ -107,7 +110,7 @@ export async function reviewView(ctx) {
     prepare(card?.spanish); // so that the sound is ready when the answer is shown
     let reopen = false;
     if (resume && sameCardAsLeft(left, card)) {
-      ({ flipped, verdict, draft, mixup, treeState, treeOpen: reopen } = left);
+      ({ flipped, verdict, typedParts, draft, mixup, treeState, treeOpen: reopen } = left);
       started = Date.now() - left.spent;
     }
     render();
@@ -147,6 +150,7 @@ export async function reviewView(ctx) {
 
   function checkAnswer(typed) {
     verdict = checkTyped(typed, card, card.direction);
+    typedParts = compareTyped(typed, card, card.direction);
     flip();
     if (verdict !== 'no' && verdict !== 'accents') return;
     // Wrong, but perhaps a real word you took it for: the server knows, and remembers the pair.
@@ -345,7 +349,11 @@ export async function reviewView(ctx) {
         answer,
         !flipped && !typing ? h('div', { class: 'hint' }, 'Recall it, then press space') : null),
       typing ? h('div', { class: 'typed' }, input) : null,
-      flipped && verdict ? h('p', { class: `verdict center mt12 ${verdict}` }, verdictText) : null,
+      // What you typed, right under the answer so that the two can be compared, with every letter marked.
+      flipped && verdict ? h('div', { class: 'typed-back center mt12' },
+        h('div', { class: 'marks', title: 'What you typed. Crossed out: not in the answer. Dotted line: check the accent. _ : a letter is missing.' },
+          typedParts.map((part) => h('span', { class: part.mark || '' }, part.text))),
+        h('div', { class: `verdict ${verdict}` }, verdictText)) : null,
       flipped ? equivalentsBox(card.equivalents) : null,
       confusable.length ? compareBox(card.spanish, confusable, { english: card.english }) : null,
       flipped ? h('div', { class: 'grades' }, [1, 2, 3, 4].map(gradeButton)) : null,
