@@ -90,3 +90,35 @@ test('a transaction inside a transaction joins it: all of it is saved, or none',
   tx(db, two);
   assert.deepEqual([cards(), db.isTransaction], [4, false]);
 });
+
+test('a deck made before the review queue had its indexes gets them when the app next opens it', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join, resolve } = await import('node:path');
+  const dir = mkdtempSync(join(tmpdir(), 'sm-old-deck-'));
+  const NAMES = ['cards_new', 'cards_new_next', 'notes_source', 'note_tags_order'];
+  // each run is a program of its own, as each start of the app is
+  const run = (code) => {
+    const r = spawnSync(process.execPath, ['--input-type=module', '-e', code], {
+      cwd: resolve(import.meta.dirname, '..'), encoding: 'utf8',
+      env: { ...process.env, SPANISH_DATA_DIR: dir, SPANISH_ENV_FILE: join(dir, '.env') },
+    });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout;
+  };
+  try {
+    // the first leaves a deck without the indexes, as an older version of the app would have
+    const left = run(`const { openDb } = await import('./lib/db.js'); const { createNote } = await import('./lib/notes.js');
+      createNote({ spanish: 'la mesa', english: 'table', tags: ['casa'] });
+      for (const name of ${JSON.stringify(NAMES)}) openDb().exec('DROP INDEX ' + name);
+      console.log(openDb().prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name IN ('${NAMES.join("','")}')").get().n);`);
+    assert.equal(left.trim(), '0');
+    const out = JSON.parse(run(`const { openDb } = await import('./lib/db.js'); const { counts, nextCard } = await import('./lib/scheduler.js');
+      const db = openDb(), tag = db.prepare('SELECT id FROM tags').get().id;
+      console.log(JSON.stringify({ indexes: db.prepare("SELECT name FROM sqlite_master WHERE type = 'index'").all().map((r) => r.name),
+        new: counts().new, card: nextCard()?.spanish, tagged: nextCard(Date.now(), db, tag)?.spanish }));`));
+    for (const name of NAMES) assert.ok(out.indexes.includes(name), name);
+    assert.deepEqual([out.new, out.card, out.tagged], [1, 'la mesa', 'la mesa'], 'and the queue, which reads through them, works');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

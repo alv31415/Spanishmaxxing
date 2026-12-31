@@ -3,7 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DAY, MIN, withNotes, quietDay } from './helpers.js'; // first: it points the app at a throwaway data folder
-import { nextCard, answer, counts, undo } from '../lib/scheduler.js';
+import { nextCard, answer, counts, undo, readyNewNotes, newStreams } from '../lib/scheduler.js';
+import { openDb, getSettings, setSettings } from '../lib/db.js';
 import { stats } from '../lib/stats.js';
 
 test('one showing of a card can be answered only once', async () => {
@@ -250,4 +251,67 @@ test('the number of new cards leaves out a phrase whose other card is due now: a
       });
     }
   } finally { setSettings({ mixUps: true, directions: 'both', newPerDay: before }); }
+});
+
+test('new cards come phrase by phrase in the order they were made, whichever limit they fall under; a full limit is passed over', async () => {
+  const before = getSettings();
+  setSettings({ newPerDay: 1, listNewPerDay: 2, oneNewLimit: false, directions: 'both' });
+  try {
+    await withNotes([['mesa', 'table'], ['lluvia', 'rain'], ['zapato', 'shoe'], ['queso', 'cheese']], ({ ids, db, cardOf }) => {
+      const [own1, list1, own2, list2] = ids;
+      db.prepare("UPDATE notes SET source = 'list' WHERE id IN (?, ?)").run(list1, list2);
+      let now = quietDay();
+      const shown = [];
+      for (;;) {
+        const numbers = counts(now, db), card = nextCard(now, db, null, numbers);
+        if (!card) break;
+        shown.push([card.note_id, card.direction, numbers.new]);
+        answer(card.id, 4, { now }); // "easy": it leaves the queue for today
+        now += 60000;
+      }
+      // zapato waits, because your own limit is 1, and queso, a list word, is reached past it. Each phrase
+      // starts with Spanish → English, though the index the cards are read from holds en2es first.
+      assert.deepEqual(shown, [[own1, 'es2en', 3], [list1, 'es2en', 2], [list2, 'es2en', 1]]);
+      const done = counts(now, db);
+      assert.deepEqual([done.new, done.limitReached, done.newTotal, done.newHeld], [0, true, 5, 3]);
+      assert.equal(cardOf(own2, 'es2en').state, 0);
+    });
+  } finally { setSettings(before); }
+});
+
+test('the numbers that explain why new cards wait can be left out while there is something to show', async () => {
+  await withNotes([['mesa', 'table'], ['lluvia', 'rain']], ({ ids, db, cardOf }) => {
+    const now = quietDay();
+    const all = counts(now, db), lazy = counts(now, db, null, { why: 'whenDone' });
+    assert.deepEqual([all.new, all.newTotal, all.newHeld, all.newHeldAlike], [2, 4, 0, 0]);
+    const { newTotal, newHeld, newHeldAlike, ...rest } = all;
+    assert.deepEqual(lazy, rest, 'only those three are missing');
+    assert.deepEqual(counts(now, db, null, { why: 'never' }), rest);
+    assert.deepEqual(nextCard(now, db, null, lazy), nextCard(now, db), 'the same card either way');
+    ids.forEach((id) => answer(cardOf(id, 'es2en').id, 4, { now }));
+    const after = counts(now + 1000, db); // nothing left to show: the "done" screen needs them, and gets them
+    assert.deepEqual([after.new, after.newTotal, after.newHeld], [0, 2, 2]);
+    assert.deepEqual(counts(now + 1000, db, null, { why: 'whenDone' }), after);
+    assert.equal('newTotal' in counts(now + 1000, db, null, { why: 'never' }), false);
+  });
+});
+
+test('the new cards are read in the order of an index: no query for them has to fetch and sort the whole pile first', () => {
+  const db = openDb();
+  for (const tag of [null, 1]) for (const { pool, sql, params } of newStreams({ dir: 'both', tag })) {
+    // EXPLAIN QUERY PLAN makes SQLite say how it would answer a query, without running it
+    const plan = db.prepare('EXPLAIN QUERY PLAN ' + sql).all(params).map((step) => step.detail);
+    assert.ok(!plan.some((step) => /TEMP B-TREE/.test(step)), `${pool}, tag ${tag}: ${plan.join(' | ')}`); // "TEMP B-TREE" is its name for sorting
+  }
+});
+
+test('counting the phrases in line can stop early, and gives the same number up to there', async () => {
+  await withNotes([['mesa', 'table'], ['lluvia', 'rain'], ['zapato', 'shoe']], ({ ids, db, cardOf }) => {
+    const now = quietDay();
+    db.prepare("UPDATE notes SET source = 'list' WHERE id = ?").run(ids[2]);
+    const ready = (options) => readyNewNotes(now, db, options);
+    assert.deepEqual([ready(), ready({ atMost: 2 }), ready({ atMost: 0 }), ready({ listOnly: true })], [3, 2, 0, 1]);
+    answer(cardOf(ids[0], 'es2en').id, 3, { now });
+    assert.equal(ready(), 2, 'a phrase met today is no longer in line');
+  });
 });

@@ -31,7 +31,7 @@ export function suggestedGrade(verdict) {
 
 /**
  * The sentence on the "done" screen explaining why new cards are not being shown:
- * the daily limit is used up, or they are held for a day (see NOT_HELD in lib/scheduler.js). '' when neither applies.
+ * the daily limit is used up, or they are held for a day (see newCards() in lib/scheduler.js). '' when neither applies.
  * @param counts  the object returned by counts() in lib/scheduler.js
  */
 export function waitingNote(counts) {

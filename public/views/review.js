@@ -295,7 +295,8 @@ export async function reviewView(ctx) {
     const cue = card.cue;
     const linesBefore = () => h('div', { class: 'cue' },
       cue ? h('div', { class: 'muted small' }, `${cue.title} · line ${cue.line} of ${cue.of}`) : null,
-      cue?.since ? [es(cue.since, { cls: 'prev since' }), h('div', { class: 'muted small', title: 'Some lines are left out here' }, '⋯')] : null, // after a refrain: which verse it followed
+      cue?.since ? es(cue.since, { cls: 'prev since' }) : null, // after a refrain: which verse it followed
+      cue?.skipped ? h('div', { class: 'muted small', title: `${plural(cue.skipped, 'line')} left out here` }, '⋯') : null,
       cue?.before.map((line) => es(line, { cls: 'prev' })),
       h('div', { class: 'ask-next' }, cue && !cue.before.length ? 'How does it begin?' : 'What comes next?'));
     const answer = !flipped ? null : [

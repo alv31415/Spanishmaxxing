@@ -90,11 +90,13 @@ const listCheckDone = () => (listCheck ? Promise.race([listCheck, new Promise((r
 const listUpdates = () => db.prepare("SELECT COUNT(*) n FROM word_lists WHERE pending != ''").get().n;
 
 const reviewNumbers = (now, tag) => {
-  const inScope = counts(now, db, tag);
+  // 'whenDone': three of the numbers explain why new cards are waiting. Only the "done" screen shows them, and
+  // they take longer the larger the deck is, so they are worked out only when there is nothing to show.
+  const inScope = counts(now, db, tag, { why: 'whenDone' });
   // When reviewing one tag: how many cards could be studied right now outside it. The page says so
   // when the tag has nothing left, because the tag choice is remembered from one day to the next.
   const showable = (c) => c.learning + c.review + c.new;
-  const elsewhere = tag ? Math.max(0, showable(counts(now, db)) - showable(inScope)) : 0;
+  const elsewhere = tag ? Math.max(0, showable(counts(now, db, null, { why: 'never' })) - showable(inScope)) : 0;
   return { counts: inScope, nextDue: nextDue(db, tag), listProblem, elsewhere };
 };
 
@@ -121,7 +123,7 @@ const ABOUT = {
 // fromPage: the request was made by one of the app's own pages (see onlyFromThePage above)
 const routes = [
   ['GET', '/api/state', () => (checkListsQuietly(), topUp(), {
-    counts: counts(),
+    counts: counts(Date.now(), db, null, { why: 'never' }),
     nextDue: nextDue(),
     settings: getSettings(),
     ...aiState(),

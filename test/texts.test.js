@@ -95,7 +95,7 @@ test('saving a text makes a card per line in order, tags them, and links them wi
   assert.deepEqual([listTexts()[0].lines, listTexts()[0].linked], [4, 0]);
 
   // the question of a "next" card: where it sits and the (at most two) lines before it
-  assert.deepEqual(cueFor(text.lines[0].note_id), { textId: id, title: text.title, line: 1, of: 4, since: '', before: [] });
+  assert.deepEqual(cueFor(text.lines[0].note_id), { textId: id, title: text.title, line: 1, of: 4, since: '', skipped: 0, before: [] });
   assert.deepEqual(cueFor(text.lines[3].note_id).before, [LINES[1].spanish, 'Caminante, no hay camino']);
   deleteNote(text.lines[1].note_id); // a line whose card is deleted leaves the text; the others close up
   assert.deepEqual([cueFor(text.lines[3].note_id).line, cueFor(text.lines[3].note_id).of], [3, 3]);
@@ -114,7 +114,16 @@ test('after a refrain, the question says which verse it followed', () => {
   const cues = getText(id).lines.map((l) => cueFor(l.note_id));
   assert.deepEqual([cues[3].before, cues[3].since], [['La la la', 'Vuelve la luna'], 'Uno se va']);
   assert.deepEqual([cues[6].before, cues[6].since], [['La la la', 'Vuelve la luna'], 'Dos se van']);
-  assert.equal(cues[1].since, ''); // only needed when the same lines come up elsewhere
+  assert.deepEqual([cues[1].since, cues[1].skipped], ['', 0]); // only needed when the same lines come up elsewhere
+  assert.deepEqual([cues[3].skipped, cues[6].skipped], [0, 0], 'the verse comes right before the two lines shown: nothing is left out');
+});
+
+test('after a refrain of three lines or more, the question says how many lines are left out', () => {
+  const cuesOf = (title, song) => getText(createText({ title, lines: song.map((spanish) => ({ spanish })) }).id).lines.map((l) => cueFor(l.note_id));
+  const three = cuesOf('De tres', ['Uno se fue', 'Ay ay ay', 'Canta la rana', 'Sale el sol', 'Dos se fueron', 'Ay ay ay', 'Canta la rana', 'Sale el sol', 'Tres se fueron']);
+  assert.deepEqual([three[8].since, three[8].skipped, three[8].before], ['Dos se fueron', 1, ['Canta la rana', 'Sale el sol']]); // "Ay ay ay" is not shown
+  const four = cuesOf('De cuatro', ['Llega enero', 'Ole ole', 'Baila la niña', 'Toca el viento', 'Cae la tarde', 'Llega febrero', 'Ole ole', 'Baila la niña', 'Toca el viento', 'Cae la tarde', 'Llega marzo']);
+  assert.deepEqual([four[5].since, four[5].skipped], ['Llega enero', 2]);
 });
 
 test('without an AI, a line is translated word by word, each word read among its neighbours', async () => {
