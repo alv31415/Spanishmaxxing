@@ -76,6 +76,115 @@ Dímelo ahora mismo|decir|dar
   }
 });
 
+// The measurement behind the rules in readingsAt() (lib/examples.js). These 81 sentences were written before the
+// rules had been tried on them, so they show how well the rules do on sentences they were not made for.
+// Each is counted as one of three:
+//   right    it is an example of its card, and not of the other card
+//   unused   it is an example of neither: a pity, but harmless
+//   wrong    it is shown as an example of the other card, which would mislead
+// If you change a rule and this test fails, read which sentences moved. Fewer unused ones is progress: take
+// them off the list below. A wrong one is a step back: look at the rule again, do not add it here.
+const MEASURED = `Mi tía cose muy bien|coser|
+El regalo es para mamá|el regalo|regalar
+Te regalo mi bici|regalar|el regalo
+Mi hermano estudia inglés|estudiar|el estudio
+Vivo en un estudio pequeño|el estudio|estudiar
+Hoy estudio en casa|estudiar|el estudio
+El beso fue corto|el beso|besar
+Ella besa a su hijo|besar|el beso
+Cuando beso a mi hija, ríe|besar|el beso
+Tengo una duda|la duda|dudar
+Nunca duda de nada|dudar|la duda
+Quiero un cambio|el cambio|cambiar
+La vuelta fue lenta|la vuelta|volver
+Han vuelto pronto|volver|la vuelta
+Esta entrada es cara|la entrada|
+Compré las entradas ayer|la entrada|entrar
+La alarma suena|sonar|soñar
+Suena el teléfono|sonar|
+Usa mi teléfono|usar|el uso
+El uso del móvil|el uso|usar
+Uso gafas|usar|el uso
+Ella usa gafas|usar|el uso
+Mi jefe grita mucho|gritar|el grito
+Oí un grito fuerte|el grito|gritar
+El grupo toca hoy|tocar|
+Me toca a mí|tocar|la toca
+Es una mentira|la mentira|mentir
+Mi vecino miente siempre|mentir|la mentira
+La nota es buena|la nota|notar
+No noto nada|notar|la nota
+Saca buenas notas|la nota|notar
+¿Notas la diferencia?|notar|la nota
+La línea recta|la línea|
+Peino a mi hija|peinar|el peine
+Un peine de madera|el peine|peinar
+Su cargo es importante|el cargo|cargar
+Cargo la maleta|cargar|el cargo
+Ella carga con todo|cargar|la carga
+La carga es pesada|la carga|cargar
+Pesa mucho|pesar|la pesa
+Es una pena|la pena|penar
+Mi casa está cerca|cerca|cercar
+Vive cerca de aquí|cerca|cercar
+Está claro|claro|
+La sopa está fría|frío|freír
+Hace frío|frío|freír
+Yo frío el huevo|freír|frío
+Tiene un oído malo|el oído|oír
+He oído un ruido|oír|el oído
+El partido empezó tarde|el partido|partir
+Han partido el pan|partir|el partido
+La comida está lista|la comida|comer
+Hemos comido bien|comer|la comida
+Una bebida fría|la bebida|beber
+La salida está allí|la salida|salir
+Han salido ya|salir|la salida
+La película fue muy mala|ser|ir
+Fui yo|ser|ir
+Fue a comprar pan|ir|ser
+Me fui a casa|irse|ser
+Fuisteis al concierto|ir|ser
+No sé nada de él|saber|ser
+Nos vemos mañana|verse|
+Vamos a ver|ver|
+¿Vienes o no?|venir|
+El vino tinto me gusta|el vino|venir
+Ella vino sola|venir|el vino
+Cuando vino, llovía|venir|el vino
+Vino de Francia ayer|venir|el vino
+Dos vasos de vino|el vino|venir
+Come despacio|comer|
+Es blanco como la nieve|como|comer
+Yo no como pescado|comer|como
+¿Para qué sirve?|para|parar
+Ella nunca para|parar|para
+El bus para aquí|parar|para
+Hay un gato entre los coches|entre|entrar
+Que entre el siguiente|entrar|entre
+Hablamos sobre ti|sobre|sobrar
+Recibí un sobre ayer|el sobre|sobrar
+No hay nada aquí|nada|nadar`;
+const UNUSED = ['Saca buenas notas', 'Fui yo', '¿Para qué sirve?', 'Que entre el siguiente'];
+
+test('81 sentences with ambiguous words: 77 right, 4 unused, 0 wrong', () => {
+  const found = { right: 0, unused: [], wrong: [] };
+  const isExampleOf = (sentence, card) => {
+    const id = add(card), is = shown(id).includes(sentence);
+    deleteNote(id);
+    return is;
+  };
+  // sentence | the card it is an example of | a card with the same spelling that it is no example of
+  for (const line of MEASURED.split('\n')) {
+    const [sentence, yes, no] = line.split('|'), long = add(sentence);
+    if (no && isExampleOf(sentence, no)) found.wrong.push(sentence);
+    else if (isExampleOf(sentence, yes)) found.right++;
+    else found.unused.push(sentence);
+    deleteNote(long);
+  }
+  assert.deepEqual(found, { right: 77, unused: UNUSED, wrong: [] });
+});
+
 test('the AI\'s sentences: those without the word are dropped, the rest are saved and come first; asking again replaces them', async () => {
   const id = add('llevar'); add('Llevo gafas'); add('el paraguas'); add('Hoy no quiero salir de casa');
   let asked;
