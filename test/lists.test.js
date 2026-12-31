@@ -257,6 +257,15 @@ test('what you have met is judged afresh when the check is switched on, and unst
   assert.deepEqual(checkWords('a1').words.map((x) => x.spanish), ['la uva']);
 });
 
+test('with listening cards on, a list word has three cards: in the estimate and for a word you knew', async () => {
+  await start({ listNewPerDay: 2 }, { placement: true });
+  const now = quietDay(), days = () => Math.round((state('a1', now).finish - now) / DAY), before = days();
+  setSettings({ listening: true });
+  assert.equal(days(), before * 1.5);
+  const { noteId } = judgeWord('a1', 'de', true, now, db, { rest: true });
+  assert.deepEqual(getNote(noteId).cards.map((c) => [c.direction, Math.round((c.due - now) / DAY)]), [['es2en', 21], ['en2es', 24], ['listen', 27]]);
+});
+
 test('a word you knew comes back in about three weeks, one you did not is a new card, and deleting the card undoes it', async () => {
   await start({ listNewPerDay: 2 }, { placement: true });
   const now = quietDay();
@@ -413,6 +422,16 @@ test('taking a change in: the list, the cards that follow it, and a record of ev
   assert.equal(forge.asked.at(-1), '"v2"');
   removeList('a1');
   assert.equal(listChanges('a1').length, 6, 'the record outlives the list');
+});
+
+test('invisible characters in the source are not stored, so its later corrections still reach the card', async () => {
+  const forge = source([w('pe\u00ADrro', 'd\u200Bog', { rank: 1, gender: 'm' })], '"v1"'), now = Date.now();
+  await fetchList('a1', { get: forge.get });
+  assert.deepEqual({ ...db.prepare('SELECT spanish, english FROM list_words').get() }, { spanish: 'el perro', english: 'dog' });
+  feedLists(now);
+  forge.set([w('perro', 'dog; hound', { rank: 1, gender: 'm' })], '"v2"');
+  await checkLists({ get: forge.get, now: now + HOUR });
+  assert.deepEqual(listUpdate('a1').items.map((i) => [i.kind, i.card]), [['changed', 'updated']]); // not 'edited': nobody touched the card
 });
 
 test('a change can be set aside: it is on the record, and offered again with the next change', async () => {

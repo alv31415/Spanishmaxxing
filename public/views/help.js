@@ -28,7 +28,12 @@ export function helpView(ctx) {
       row(kbd('b'), 'Show or hide how the words are built (once the answer is showing).'),
       row(kbd('s'), 'Split words into syllables, or join them again.'),
       row(kbd('p'), 'Play the Spanish again, once the answer is showing (shift-click the 🔊 button to hear it slowly).'),
+      row(kbd('↑'), 'On a listening card, while you type: hear it again (with shift: slowly).'),
       row(kbd('t'), 'Switch between flipping cards and typing the answer.')),
+
+    h('h2', {}, 'Listening cards'),
+    h('p', {}, 'Switched off to start with. Tick “Also study listening cards” in Settings and every word gets one more card: you hear the Spanish and type what you heard, whether typing mode is on or not. '
+      + 'If what you typed sounds the same but is another spelling (vaca, baca), the check says so and suggests Hard, not Again. If you hear nothing, press the 🔊 button: a browser plays no sound on a page you have not clicked or typed on yet.'),
 
     h('h2', {}, 'Pages'),
     h('table', {},
@@ -39,7 +44,7 @@ export function helpView(ctx) {
       row('Texts', 'Learn a passage by heart: a poem, a song, a dialogue. Each line becomes a card.'),
       row('Discover', 'Ready-made word lists to fetch, from A1 to B2, and suggestions for what to learn next.'),
       row('Stats', 'Your activity, where your words come from, and the ones you mix up.'),
-      row('Settings', 'New cards per day (for your own cards, for word lists and for texts), card directions, colours, sound, the “Easy to mix up” box, Latin American words, which tenses to practise, and “Download a backup”.')),
+      row('Settings', 'New cards per day (for your own cards, for word lists and for texts), card directions, listening cards, colours, sound, the “Easy to mix up” box, Latin American words, which tenses to practise, and “Download a backup”.')),
 
     h('h2', {}, 'Tags'),
     h('p', {}, 'Tags are labels you make up to group cards, such as “colours” or “top 100”. '

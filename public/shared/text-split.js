@@ -1,6 +1,6 @@
 // Cutting a block of Spanish text into lines to memorise. Pure functions, so the page can show
 // the split as you type and the tests can check it without a browser.
-import { hasWord } from './spanish.js';
+import { hasWord, tidySpanish } from './spanish.js';
 
 // A sentence can end at one of these, plus any closing quote or bracket that follows it. Three
 // things that look like an end are not one:
@@ -30,7 +30,7 @@ export function oneSentencePerLine(text) {
   }).map((line) => line.trim()).filter(Boolean).join('\n');
 }
 
-/** The lines of a text that can become cards: trimmed, and only those with a word in them ("***" is not one). */
+/** The lines of a text that can become cards: tidied, and only those with a word in them ("***" is not one). */
 export function linesOf(text) {
-  return String(text ?? '').split('\n').map((line) => line.trim().replace(/\s+/g, ' ')).filter(hasWord);
+  return String(text ?? '').split('\n').map(tidySpanish).filter(hasWord);
 }

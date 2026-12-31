@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import { withNotes } from './helpers.js'; // first: it points the app at a throwaway data folder
 import { createNote, getNote, updateNote, listNotes, deleteNote } from '../lib/notes.js';
 import { openDb, setSettings, getSettings } from '../lib/db.js';
+import { previewFile } from '../lib/cardfile.js';
+import { checkTyped } from '../public/shared/spanish.js';
 
 test('the example deck is added once, and shows every kind of stress it promises', async () => {
   const { addStarterDeck, STARTER } = await import('../lib/starter.js');
@@ -63,4 +65,33 @@ test("The AI's ideas skip what you have, and adding one settles it", async () =>
     assert.deepEqual(storedSuggestions(), []);
     deleteNote(id);
   });
+});
+
+test('invisible characters copied from a web page do not get into a card, its key, its tags or an answer', async () => {
+  const db = openDb();
+  for (const c of ['\u200B', '\u00AD', '\u2060', '\uFEFF', '\u200E', '\u0007']) { // zero-width space, soft hyphen, word joiner, byte order mark, left-to-right mark, a control character
+    const id = createNote({ spanish: `el ga${c}to${c}`, english: `c${c}at`, tags: [`ani${c}mals`] });
+    const note = getNote(id);
+    assert.deepEqual([note.spanish, note.card_key, note.english, note.tags], ['el gato', 'el gato', 'cat', ['animals']]);
+    assert.throws(() => createNote({ spanish: `el g${c}ato` }), (e) => e.status === 409);
+    assert.deepEqual(previewFile(`Span${c}ish,English\nel g${c}ato,cat\npe${c}rro,dog`, db).sample.map((r) => [r.spanish, r.status]), [['el gato', 'have'], ['perro', 'new']]);
+    assert.equal(checkTyped(`el ga${c}to`, note), 'ok');
+    assert.equal(listNotes(`ga${c}to`).length, 1);
+    // a card saved this way before the app took them out is put right the next time it is saved
+    db.prepare('UPDATE notes SET spanish = ?, card_key = ? WHERE id = ?').run(`el ga${c}to`, 'el ga to', id);
+    assert.equal(updateNote(id, { english: 'cat' }).card_key, 'el gato');
+    db.exec('DELETE FROM notes');
+  }
+  // the joiner inside an emoji is one of these characters, and is kept where an emoji may be; a note keeps its lines
+  const emoji = '👩\u200D🚀', space = getNote(createNote({ spanish: `la astro\u200Dnauta`, english: `astronaut ${emoji}`, notes: `so\u00ADft\n${emoji}` }));
+  assert.deepEqual([space.spanish, space.english, space.notes], ['la astronauta', `astronaut ${emoji}`, `soft\n${emoji}`]);
+  assert.equal(previewFile(`Spanish,English\nel cohete,rocket ${emoji}`, db).sample[0].english, `rocket ${emoji}`);
+  assert.equal(previewFile(`Spanish,English\nel pe\u200Dz,fish`, db).sample[0].spanish, 'el pez');
+  // a text: its preview, its title and its lines
+  const { previewText, createText, getText } = await import('../lib/texts.js');
+  assert.equal((await previewText({ text: 'Ver\u00ADde que te quiero' })).lines[0].spanish, 'Verde que te quiero');
+  const text = getText(createText({ title: 'Po\u200Bema', lines: [{ spanish: 'Ver\u00ADde que te quiero', english: 'gre\u200Ben' }] }).id);
+  assert.deepEqual([text.title, text.lines[0].spanish, text.lines[0].english], ['Poema', 'Verde que te quiero', 'green']);
+  const accent = getNote(createNote({ spanish: 'man\u0303ana', english: 'tomorrow' })); // ñ written as n + ~
+  assert.equal(accent.spanish, 'ma\u00F1ana');
 });

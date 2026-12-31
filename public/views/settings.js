@@ -139,10 +139,14 @@ export async function settingsView(ctx) {
     limitBox('textNewPerDay'),
     checkBox(s.oneNewLimit, (e) => save({ oneNewLimit: e.target.checked }).then(drawLoad), 'Use one limit for everything: word-list and text cards count inside the first number'),
     h('p', { class: 'muted small mt6' }, 'Kept separate, a word list or a long poem does not slow your own cards down, nor the other way round. With one limit, the oldest cards come first. '
-      + 'A word has two cards, Spanish → English and English → Spanish, and meets one of them a day, so 10 cards a day is about 5 new words a day. A line of a text has a third, “what comes next”, so 6 a day is about 2 new lines a day. “More now” on a word list adds to the day’s limit.'),
+      + 'A word has two cards, Spanish → English and English → Spanish, and meets one of them a day, so 10 cards a day is about 5 new words a day. A line of a text has a third, “what comes next”, so 6 a day is about 2 new lines a day. Listening cards (below) add one more to each. “More now” on a word list adds to the day’s limit.'),
     load,
     h('label', {}, 'Directions to study'),
     h('select', { onchange: (e) => save({ directions: e.target.value }) }, options(DIRECTIONS, s.directions)),
+    checkbox('listening', 'Also study listening cards: hear the Spanish, then type what you heard'),
+    h('p', { class: 'muted small mt6' }, 'On, every word and line you have, and each one you add, gets one more card. These count in the daily limits above and come oldest word first, '
+      + 'so if you have many cards, new words arrive more slowly until the old ones have had theirs. Switched off, the ones you have not studied are removed; the others keep their place for when you switch it on again. '
+      + 'They need a Spanish voice: ', speakButton('Hola, ¿empezamos a estudiar?', { label: 'Try it' })),
     h('label', {}, 'Target recall when a card comes due'),
     h('select', { onchange: (e) => save({ retention: Number(e.target.value) }) }, options(RETENTION, s.retention)),
     h('label', {}, 'A breakdown first opens showing (you can open more, or less, on the breakdown itself)'),

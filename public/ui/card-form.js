@@ -5,7 +5,7 @@ import { h, fill } from './dom.js';
 import { api } from './api.js';
 import { session, toast, formValues, saveOnEnter, escapeTo, deckChanged, askAi } from './common.js';
 import { tagEditor } from './tags.js';
-import { hasWord } from '../shared/spanish.js';
+import { hasWord, tidySpanish } from '../shared/spanish.js';
 import { compareBox } from './compare.js';
 import { equivalentsBox } from './equivalents.js';
 import { latestOnly } from '../shared/latest-only.js';
@@ -48,7 +48,7 @@ export async function cardForm({ text = '', onBreakdown = () => {}, onSaved = nu
       equivalentsBox(r.equivalents),
       r.lookalikes.length ? compareBox(typedText(), r.lookalikes, { title: 'Easy to mix up with a card you have' }) : null);
   }
-  const typedText = () => fields.spanish.value.trim();
+  const typedText = () => tidySpanish(fields.spanish.value);
 
   const beginLookup = latestOnly(); // if you keep typing, only the newest lookup may update the form
   // True from the moment the Spanish changes until its lookup has answered. During that time the
@@ -56,7 +56,7 @@ export async function cardForm({ text = '', onBreakdown = () => {}, onSaved = nu
   let awaitingLookup = false;
 
   async function lookUp() {
-    const typed = fields.spanish.value.trim();
+    const typed = tidySpanish(fields.spanish.value);
     const stillLatest = beginLookup();
     if (!hasWord(typed)) {
       onBreakdown(null);
@@ -79,7 +79,7 @@ export async function cardForm({ text = '', onBreakdown = () => {}, onSaved = nu
   }
 
   async function draft() {
-    const spanish = fields.spanish.value.trim();
+    const spanish = tidySpanish(fields.spanish.value);
     if (!spanish) return;
     await askAi(draftButton, async () => {
       const r = await api('POST', '/draft', { spanish });

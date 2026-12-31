@@ -149,6 +149,7 @@ On **Discover**, open **What are you interested in?** to steer the suggestions (
 - **Word origins.** Click any word in a breakdown to see where it comes from and which words share its origin: *miércoles* is the day of Mercury, and leads to the other days. Origins come from Wiktionary, with a link to the entry.
 - **Pages stay as you left them.** Look at another page in the middle of a card, or open a card from a search, and come back: the card, the search, the tag and the scroll position are still there.
 - **Typing mode shows your mistake.** What you typed stands under the answer, with the wrong letters, the missing ones and the accents marked.
+- **Listening cards.** Hear the word, type what you heard. Off to start with; one box in Settings gives every card you have a listening card. An answer that sounds right but is spelled differently (*vaca*, *baca*) is told apart from a wrong one.
 - **Lookalikes.** *hambre* and *hombre*, *cansado* and *casando*, *semana* and *mañana*: when a card resembles one you have already studied, the two are shown together with the answer. In typing mode, a wrong answer that is really another word is remembered as a mix-up. Two lookalikes are never met for the first time on the same day. Settings can switch the box and this rule off.
 - **In context.** A word learned alone is recognised alone. So a card's page, and the answer side in a review, show sentences that use the word, in any form: *duermo* and *dormí* count for *dormir*. They are longer cards of your own and lines of your texts, found by themselves. With an AI set up, a button asks for three short sentences showing the word's different uses (*llevar gafas*, *llevar una caja*, *llevo dos años aquí*), built mostly from words you have; they are saved with the card. A card that is a sentence itself (more than four words) shows the longer cards and lines that hold the whole sentence, if there are any, and has no button.
 - **How a sentence works.** Under the breakdown of a phrase, the app explains why it is built that way: why *me gusta el café* is “coffee pleases me”, or why *cuando llegues* needs the subjunctive. It knows about 35 common patterns offline; with an AI set up, a button gets an explanation of that very sentence, with the job of every word.
@@ -158,14 +159,14 @@ On **Discover**, open **What are you interested in?** to steer the suggestions (
 
 | Page | What it is for |
 |---|---|
-| **Review words** | Study the cards that are due. `Space` flips, `1`–`4` grade, `u` undoes, `t` switches typing mode, `s` syllables, `b` breakdown, `p` plays the sound. |
+| **Review words** | Study the cards that are due. `Space` flips, `1`–`4` grade, `u` undoes, `t` switches typing mode, `s` syllables, `b` breakdown, `p` plays the sound (`↑` while typing on a listening card). |
 | **Practise grammar** | Verbs by pattern, *ser/estar*, *por/para*. Works without any cards. |
 | **Cards** | Search (accents not needed), open, edit, delete and tag your cards. |
 | **Add** | Type a word or phrase; see its breakdown, its article, false friends and lookalikes; save it. Or [add many at once from a file](#many-cards-from-a-file). |
 | **Texts** | Learn a passage by heart. Paste a poem, song or dialogue, one line per row, and save: each line becomes a card, and "what comes next" cards show you the lines before and ask for the following one. |
 | **Discover** | Ready-made [word lists](#word-lists) from A1 to B2, and what to learn next: relatives of words you have, common words, and ideas from an AI, shaped by your interests. |
 | **Stats** | Activity, minutes studied today, words you mix up, weakest patterns, where your words come from. |
-| **Settings** | New cards per day (separately for your own cards, word lists and texts), directions, colours, sound, the "Easy to mix up" box, Latin American words, which tenses to practise, and a button to download a backup. |
+| **Settings** | New cards per day (separately for your own cards, word lists and texts), directions, listening cards, colours, sound, the "Easy to mix up" box, Latin American words, which tenses to practise, and a button to download a backup. |
 
 ### Many cards from a file
 

@@ -6,10 +6,11 @@
  * What a key press means on the Review page.
  * @param press  { key, repeat, typing }  repeat: the key is being held down (the browser re-sends it);
  *                                        typing: the press happened inside a text box
- * @param state  { flipped, suggested }   suggested: the grade the typing check proposes, or 0
+ * @param state  { flipped, suggested, listen }   suggested: the grade the typing check proposes, or 0;
+ *                                        listen: this is a listening card
  * @returns null (ignore) or { do: 'flip' | 'grade' | 'undo' | 'mode' | 'tree' | 'speak' | 'syllables', rating? }
  */
-export function reviewKeyAction({ key, repeat = false, typing = false }, { flipped, suggested = 0 }) {
+export function reviewKeyAction({ key, repeat = false, typing = false }, { flipped, suggested = 0, listen = false }) {
   // A held key must never act twice: holding space would flip the card and then grade it unseen.
   if (repeat || typing) return null;
   const confirm = key === ' ' || key === 'Enter';
@@ -17,16 +18,16 @@ export function reviewKeyAction({ key, repeat = false, typing = false }, { flipp
   if (flipped && ['1', '2', '3', '4'].includes(key)) return { do: 'grade', rating: Number(key) };
   if (confirm && flipped) return { do: 'grade', rating: suggested || 3 };
   if (key === 'u') return { do: 'undo' };
-  if (key === 't') return { do: 'mode' };
+  if (key === 't') return listen ? null : { do: 'mode' }; // a listening card is always typed
   if (key === 's') return { do: 'syllables' };
   if (key === 'b' && flipped) return { do: 'tree' };
-  if (key === 'p' && flipped) return { do: 'speak' }; // p for play; before flipping it would give the answer away
+  if (key === 'p' && (flipped || listen)) return { do: 'speak' }; // p for play; before flipping it would give the answer away, unless the sound is the question
   return null;
 }
 
-/** The grade to highlight after a typed answer was checked: right -> Good, accent or article wrong -> Hard, wrong -> Again. */
+/** The grade to highlight after a typed answer was checked: right -> Good, accent or article wrong, or another spelling of the same sound -> Hard, wrong -> Again. */
 export function suggestedGrade(verdict) {
-  return { ok: 3, accents: 2, article: 2, no: 1 }[verdict] || 0;
+  return { ok: 3, accents: 2, article: 2, sound: 2, no: 1 }[verdict] || 0;
 }
 
 /**

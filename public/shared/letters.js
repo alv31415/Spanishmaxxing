@@ -44,7 +44,22 @@ export function letterNotes(word) {
     .sort((a, b) => a.at - b.at).map(({ letters, how }) => ({ letters, how }));
 }
 
-/** The same for a whole text, each rule once, with the words it applies to: [{ letters, how, words }] */
+/**
+ * Do two texts sound the same in the Spanish of Spain, however they are written (vaca / baca, hecho / echo,
+ * a ver / haber)? A listening card cannot tell such a pair apart, so the check of what you typed asks this.
+ * Each word is respelled with one letter per sound, and the results are compared. (ll and y are not quite the
+ * same sound everywhere in Spain, but they are for most speakers, and for the voice of the app.)
+ */
+export function sameSound(a, b) {
+  const sound = (text) => (String(text ?? '').normalize('NFC').toLowerCase().match(WORD) || []).map((word) => word
+    .replace(/(?<!c)h/g, '')               // silent, except in ch
+    .replace(/v/g, 'b').replace(/ll/g, 'y')
+    .replace(/c(?=[eiéí])/g, 'z').replace(/qu(?=[eiéí])/g, 'k').replace(/c(?!h)/g, 'k')
+    .replace(/g(?=[eiéí])/g, 'j').replace(/gu(?=[eiéí])/g, 'g').replace(/ü/g, 'u')).join(''); // joined: no gap is heard between words
+  return sound(a) !== '' && sound(a) === sound(b);
+}
+
+/** The letter notes of a whole text, each rule once, with the words it applies to: [{ letters, how, words }] */
 export function textLetterNotes(text) {
   const found = new Map();
   for (const word of new Set((String(text ?? '').normalize('NFC').toLowerCase().match(WORD) || []))) {

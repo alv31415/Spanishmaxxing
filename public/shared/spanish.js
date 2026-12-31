@@ -1,12 +1,18 @@
 // Spanish text helpers: syllables, stress, "is this the same card?", and checking a typed answer.
 // The page and the server both use this file (a browser can only load files inside public/, so
 // shared code lives here). Nothing in it touches the page or the database: text in, answers out.
+import { tidyWord, visible } from './tidy.js';
 
 /** A run of letters, i.e. a word. Accents and ñ count as letters. */
 export const WORD = /\p{L}+/gu;
 export const hasWord = (s) => /\p{L}/u.test(String(s ?? ''));
+/**
+ * Spanish as it is stored and compared: one line without invisible characters (tidy.js), and é as one
+ * character, because some programs write it as e followed by an accent.
+ */
+export const tidySpanish = (s) => tidyWord(s).normalize('NFC');
 /** The words of a text in lower case: "¿Qué tal?" -> ["qué", "tal"] */
-export const wordsOf = (s) => (String(s ?? '').normalize('NFC').toLowerCase().match(WORD) || []);
+export const wordsOf = (s) => (tidySpanish(s).toLowerCase().match(WORD) || []);
 
 /**
  * What makes a card "the same card": its words, ignoring capitals and punctuation. Accents count,
@@ -15,7 +21,7 @@ export const wordsOf = (s) => (String(s ?? '').normalize('NFC').toLowerCase().ma
 export const cardKey = (s) => wordsOf(s).join(' ');
 
 /** Letters only, no accents: "Mañana" -> "manana". For searching, and for spotting accent mistakes. */
-export const plain = (s) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+export const plain = (s) => visible(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 const ARTICLES = new Set(['el', 'la', 'los', 'las', 'un', 'una', 'unos', 'unas']);
 export const isArticle = (w) => ARTICLES.has(String(w ?? '').toLowerCase());
@@ -155,7 +161,7 @@ export function rhyme(word) {
 
 // ---------- checking a typed answer ----------
 /** The separate answers an English side allows: "to tire; to wear out (someone)" -> ["tire", "wear out"] */
-export const englishAnswers = (s) => String(s ?? '').toLowerCase().replace(/\([^)]*\)/g, ' ').split(/[;,/]/)
+export const englishAnswers = (s) => tidyWord(s).toLowerCase().replace(/\([^)]*\)/g, ' ').split(/[;,/]/)
   .map((x) => x.replace(/[^\p{L}\p{N}' ]/gu, ' ').replace(/\s+/g, ' ').trim().replace(/^(to|the|an?) (?=\S)/, '')).filter(Boolean);
 
 /**

@@ -298,7 +298,7 @@ test('the numbers that explain why new cards wait can be left out while there is
 
 test('the new cards are read in the order of an index: no query for them has to fetch and sort the whole pile first', () => {
   const db = openDb();
-  for (const tag of [null, 1]) for (const { pool, sql, params } of newStreams({ dir: 'both', tag })) {
+  for (const tag of [null, 1]) for (const { pool, sql, params } of newStreams({ dir: 'both', listen: 1, tag })) {
     // EXPLAIN QUERY PLAN makes SQLite say how it would answer a query, without running it
     const plan = db.prepare('EXPLAIN QUERY PLAN ' + sql).all(params).map((step) => step.detail);
     assert.ok(!plan.some((step) => /TEMP B-TREE/.test(step)), `${pool}, tag ${tag}: ${plan.join(' | ')}`); // "TEMP B-TREE" is its name for sorting

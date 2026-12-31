@@ -15,6 +15,7 @@ import { exampleList } from '../ui/examples.js';
 import { grammarBox } from '../ui/grammar.js';
 import { applyRoles } from '../shared/tree-roles.js';
 import { checkTyped } from '../shared/spanish.js';
+import { sameSound } from '../shared/letters.js';
 import { compareTyped } from '../shared/typed-marks.js';
 import { reviewKeyAction, suggestedGrade, waitingNote, deckChangeAction, sameCardAsLeft, faceOf } from '../shared/review-logic.js';
 import { latestOnly } from '../shared/latest-only.js';
@@ -39,7 +40,7 @@ export async function reviewView(ctx) {
   let listProblem = null; // why today's words from your word lists could not be added, if they could not
   let elsewhere = 0;     // while reviewing one tag: cards that could be studied now outside it
   let flipped = false;   // is the answer side showing?
-  let verdict = null;    // result of checking a typed answer: 'ok' | 'accents' | 'article' | 'no' | null
+  let verdict = null;    // result of checking a typed answer: 'ok' | 'accents' | 'article' | 'sound' | 'no' | null
   let typedParts = [];   // what was typed, cut into pieces marked right or wrong, to show beside the answer
   let draft = '';        // what is in the answer box, not yet checked
   let mixup = null;      // the word you gave instead, when a wrong typed answer was really another word
@@ -107,13 +108,14 @@ export async function reviewView(ctx) {
     roles = null;
     treeState = newTreeState(session.settings.breakdownDepth);
     started = Date.now();
-    prepare(card?.spanish); // so that the sound is ready when the answer is shown
+    prepare(card?.spanish); // so that the sound is ready when it is wanted
     let reopen = false;
     if (resume && sameCardAsLeft(left, card)) {
       ({ flipped, verdict, typedParts, draft, mixup, treeState, treeOpen: reopen } = left);
       started = Date.now() - left.spent;
     }
     render();
+    if (card?.direction === 'listen' && !flipped && ctx.isCurrent()) speak(card.spanish); // the sound is the question (not if you have left the page meanwhile)
     if (reopen) await toggleTree();
   }
 
@@ -134,7 +136,8 @@ export async function reviewView(ctx) {
     await saving.run(async () => {
       // `reps` tells the server which version of the card we saw. It answers 409 if the card was
       // answered since (a double press, another tab); then there is nothing to save, just move on.
-      const answer = { cardId: card.id, rating, mode, durationMs: Date.now() - started, reps: card.reps };
+      const answered = card.direction === 'listen' ? 'type' : mode; // a listening card is always typed
+      const answer = { cardId: card.id, rating, mode: answered, durationMs: Date.now() - started, reps: card.reps };
       try { await api('POST', '/review/answer', answer); } catch (e) { if (e.status !== 409) throw e; }
       await load();
     });
@@ -150,9 +153,11 @@ export async function reviewView(ctx) {
 
   function checkAnswer(typed) {
     verdict = checkTyped(typed, card, card.direction);
+    // by ear, vaca and baca are the same word: a spelling to learn, not something you misheard
+    if (verdict === 'no' && card.direction === 'listen' && sameSound(typed, card.spanish)) verdict = 'sound';
     typedParts = compareTyped(typed, card, card.direction);
     flip();
-    if (verdict !== 'no' && verdict !== 'accents') return;
+    if (!['no', 'accents', 'sound'].includes(verdict)) return;
     // Wrong, but perhaps a real word you took it for: the server knows, and remembers the pair.
     const shown = card;
     api('POST', '/review/mixup', { noteId: shown.note_id, typed, direction: shown.direction }).then((r) => {
@@ -293,13 +298,19 @@ export async function reviewView(ctx) {
   }
 
   function renderCard() {
-    const es2en = card.direction === 'es2en', next = card.direction === 'next';
-    const typing = mode === 'type' && !flipped;
+    const es2en = card.direction === 'es2en', next = card.direction === 'next', listen = card.direction === 'listen';
+    // Writing down what you heard is what a listening card is for, so it has the box in either mode.
+    // Enter on an empty box shows the answer, as on every typed card.
+    const typing = (mode === 'type' || listen) && !flipped;
     const suggested = suggestedGrade(verdict);
 
     // Stress shows on the question side too: spelling already gives it away, so it is help, not a hint.
     const spanish = () => es(card.spanish, { cls: 'big' + (card.spanish.length > 14 ? ' long' : '') });
     const english = () => h('div', { class: 'en' + (card.english.length > 60 ? ' long' : '') }, card.english);
+    // A listening card: the sound is the question. The button stays when the answer shows, to compare the two.
+    const heard = () => h('div', { class: 'listen' },
+      speakButton(card.spanish, { label: 'Play', shortcut: flipped ? 'p' : '↑', cls: 'loud' }) || h('p', { class: 'problem small' }, 'This browser cannot play sound.'),
+      flipped ? null : h('div', { class: 'hint' }, 'Type what you hear. Press ↑ to hear it again, or shift + ↑ slowly. Enter on an empty box shows the answer.'));
     // A "what comes next" card of a text: the lines before it are the question, and the line is the answer.
     const cue = card.cue;
     const linesBefore = () => h('div', { class: 'cue' },
@@ -311,8 +322,8 @@ export async function reviewView(ctx) {
     const answer = !flipped ? null : [
       h('hr'),
       es2en ? english() : spanish(),
-      next ? english() : null, // the one kind of card whose question shows no meaning
-      speakButton(card.spanish, { shortcut: 'p' }),
+      next || listen ? english() : null, // the two kinds of card whose question shows no meaning
+      listen ? null : speakButton(card.spanish, { shortcut: 'p' }), // a listening card has its own already
       card.notes && h('div', { class: 'muted small' }, card.notes),
       card.needs_check ? h('div', { class: 'chip flag' }, 'translation was auto-filled — check it') : null,
     ];
@@ -323,16 +334,17 @@ export async function reviewView(ctx) {
     const input = !typing ? null : h('input', {
       type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, autofocus: true,
       value: draft, oninput: (e) => { draft = e.target.value; keepPlace(); },
-      placeholder: next ? 'Type the line, then Enter' : es2en ? 'Type the English, then Enter' : 'Type the Spanish, then Enter',
+      placeholder: listen ? 'Type what you hear, then Enter' : next ? 'Type the line, then Enter' : es2en ? 'Type the English, then Enter' : 'Type the Spanish, then Enter',
       onkeydown: (e) => {
         e.stopPropagation(); // keys typed here are text, not shortcuts
+        if (listen && e.key === 'ArrowUp') { e.preventDefault(); if (!e.repeat) speak(card.spanish, { slow: e.shiftKey }); return; } // hear it again without leaving the box
         if (!isSubmitEnter(e)) return;
         e.preventDefault();
         checkAnswer(e.target.value);
       },
     });
 
-    const verdictText = { ok: 'Correct.', accents: 'Right letters, but check the accents.', article: 'Right word, but check el or la.', no: 'Not quite.' }[verdict];
+    const verdictText = { ok: 'Correct.', accents: 'Right letters, but check the accents.', article: 'Right word, but check el or la.', sound: 'It sounds the same, but it is written differently.', no: 'Not quite.' }[verdict];
     const gradeButton = (g) => h('button', { class: 'btn' + (g === suggested ? ' suggested' : ''), onclick: () => grade(g) },
       h('b', {}, GRADE_NAMES[g], kbd(g)),
       h('span', {}, card.intervals[g])); // when the card would come back, e.g. "10m" or "4d"
@@ -345,7 +357,7 @@ export async function reviewView(ctx) {
         h('span', {}, directionLabel(card.direction)),
         scopePicker()),
       h('div', { class: 'card', onclick: () => { if (!flipped && !typing) flip(); } },
-        next ? linesBefore() : es2en ? spanish() : english(),
+        listen ? heard() : next ? linesBefore() : es2en ? spanish() : english(),
         answer,
         !flipped && !typing ? h('div', { class: 'hint' }, 'Recall it, then press space') : null),
       typing ? h('div', { class: 'typed' }, input) : null,
@@ -359,7 +371,7 @@ export async function reviewView(ctx) {
       flipped ? h('div', { class: 'grades' }, [1, 2, 3, 4].map(gradeButton)) : null,
       h('div', { class: 'row spread under' },
         h('div', { class: 'row' },
-          h('button', { class: 'btn quiet', onclick: toggleMode }, `Typing mode: ${mode === 'type' ? 'on' : 'off'}`, kbd('t')),
+          listen ? null : h('button', { class: 'btn quiet', onclick: toggleMode }, `Typing mode: ${mode === 'type' ? 'on' : 'off'}`, kbd('t')),
           h('button', { class: 'btn quiet', onclick: undo }, 'Undo', kbd('u')),
           h('button', { class: 'btn quiet', onclick: toggleSyllables }, `Syllables: ${session.settings.showSyllables ? 'on' : 'off'}`, kbd('s'))),
         flipped ? h('div', { class: 'row' },
@@ -372,7 +384,7 @@ export async function reviewView(ctx) {
     ctx.onKey((e) => {
       const inTextBox = ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName); // a menu takes letters and arrows too
       if ((e.key === ' ' || e.key === 'Enter') && !inTextBox) e.preventDefault(); // stop space from scrolling the page
-      const action = reviewKeyAction({ key: e.key, repeat: e.repeat, typing: inTextBox }, { flipped, suggested });
+      const action = reviewKeyAction({ key: e.key, repeat: e.repeat, typing: inTextBox }, { flipped, suggested, listen });
       if (!action) return;
       if (action.do === 'flip') flip();
       else if (action.do === 'grade') grade(action.rating);
