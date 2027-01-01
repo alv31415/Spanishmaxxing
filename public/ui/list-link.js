@@ -6,7 +6,7 @@
 import { h, fill } from './dom.js';
 import { api } from './api.js';
 import { toast, plural, withBusy, es } from './common.js';
-import { AUTO_TRANSLATED, IN_YOUR_CARDS, columnsRead, firstLineDoubt } from '../shared/messages.js';
+import { AUTO_TRANSLATED, IN_YOUR_CARDS, columnsRead, extraFields, firstLineDoubt } from '../shared/messages.js';
 import { latestOnly } from '../shared/latest-only.js';
 
 const small = (text) => h('div', { class: 'muted' }, text);
@@ -104,6 +104,7 @@ export function listLink({ checkSwitch, added, changed }) {
       h('p', {}, h('b', {}, `${plural(n.words, 'word')} from ${seen.site}. `),
         h('span', { class: 'muted' }, columnsRead(seen.headerless, read))),
       doubt ? h('p', { class: 'small' }, doubt) : null,
+      seen.extra?.count ? h('p', { class: 'small' }, extraFields(seen.extra)) : null,
       n.have ? h('p', { class: 'small' }, `${n.have} of them ${n.have === 1 ? 'is' : 'are'} already in your cards, which won’t change.`) : null,
       n.guessed ? h('details', {},
         h('summary', { class: 'small' }, `${plural(n.guessed, 'word')} without English, so the card will use the dictionary’s translation and be marked for you to check`),

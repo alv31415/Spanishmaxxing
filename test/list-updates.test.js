@@ -13,6 +13,7 @@ import { playNetwork } from '../lib/link.js';
 import { addLink, fetchList, removeList, feedLists, moreNow } from '../lib/wordlists.js';
 import { checkLists, listUpdate, applyListUpdate, ignoreListUpdate, listChanges } from '../lib/list-updates.js';
 import { allowSite } from '../lib/list-sources.js';
+import { LIST_MOVED } from '../public/shared/messages.js';
 
 const db = openDb();
 const FILE = LINK_FILE; // the sample file of a list from a link (list-helpers.js)
@@ -225,6 +226,10 @@ test('what is wrong with a list’s source is said on the list, and your copy st
   removeList(id, db);
   await add();
   assert.equal(state(id).checkProblem, null);
+  // a ready-made list that has moved says so on the list, also when the check ran by itself
+  await fetchList('a1', { get: source(ENTRIES, '"1"').get });
+  await checkLists({ get: async () => { throw Object.assign(new Error(LIST_MOVED), { status: 502, answered: true }); }, now: now + DAY }, db);
+  assert.equal(state('a1').checkProblem, `Couldn’t check for updates. ${LIST_MOVED}`);
 });
 
 test('a source that fails is left alone for a while, not asked at every click', async () => {

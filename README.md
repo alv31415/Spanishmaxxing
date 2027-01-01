@@ -139,7 +139,7 @@ To get more relevant suggestions, add your interests under **What are you intere
 
 | Page | What it's for |
 |---|---|
-| **Review words** | Study the cards that are due. |
+| **Review words** | Study the cards that are due. A review is there from 04:00 on the day it's due. |
 | **Practise grammar** | Practise verbs, *ser* or *estar*, and *por* or *para*. |
 | **Cards** | Search, edit and tag your cards. |
 | **Add** | Add a word or phrase, or [import a file](#many-cards-from-a-file). |
@@ -160,7 +160,7 @@ echar,"to throw, to pour",echar de menos: to miss,verbs
 ```
 
 - **Columns.** Only **Spanish** is required. **English**, **Notes** and **Tags** (separated by `;`) are optional and can be in any order. If there are no column names, the app assumes Spanish, English, notes.
-- **Preview.** You'll see which cards will be added, and why any will be skipped, before you confirm.
+- **Preview.** You'll see which cards will be added, and why any will be skipped, before you confirm. It also points out lines with more fields than the file has columns. That usually means a meaning has a comma in it and needs double quotes around it, as in the third line above.
 - **Missing translations** come from the dictionary, and are marked for you to check.
 - **Articles aren't added for you,** so write *el gato* if that's what you want on the card.
 
@@ -171,7 +171,7 @@ Files can be up to 20 MB.
 **Discover** has four lists, A1, A2, B1 and B2, with about 4,650 words and phrases by [SpanishForge](https://github.com/SpanishForge/phrases-data).
 
 - **A few words a day.** You'll get new words from a list each day, starting with the most common: about 5 a day, which you can change in Settings. Press **More now** to add ten more.
-- **Tags.** Each card is tagged with its list, so you can review a list on its own.
+- **Tags.** Each card is tagged with its list, so you can review a list on its own. The tag belongs to the list: if you already use a tag called A1 for other cards, rename it before adding that list.
 - **Skip what you know.** With **Check what I already know first**, the app shows you words you've probably met. The ones you know are set aside, and come back once in about three weeks to make sure.
 - **Updates.** If a list is updated, you'll see what changed on **Discover** and can choose whether to accept it. Cards you made or edited never change.
 - **Removing a list** keeps the cards you already have.

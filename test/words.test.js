@@ -2,7 +2,7 @@
 // Run all tests with: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DAY, withNotes, quietDay } from './helpers.js'; // first: it points the app at a throwaway data folder
+import { DAY, withNotes, quietDay, inZone } from './helpers.js'; // first: it points the app at a throwaway data folder
 import { lookupWord, withArticle, autoEnglish } from '../lib/dictionary.js';
 import { partsOf, sameOrigin, familyOf, wordDetail, storyFacts } from '../lib/breakdown.js';
 import { lookalikes, recordMixup } from '../lib/similar.js';
@@ -13,6 +13,8 @@ import { nextDrill, answerDrill } from '../lib/practice.js';
 import { CHOICE_SENTENCES } from '../lib/practice-sentences.js';
 import { cleanEtymology, kin, parseEntry } from '../lib/wiktionary.js';
 import { openDb, setSettings } from '../lib/db.js';
+import { MIN } from './helpers.js';
+import { dayStart, shiftDay } from '../lib/scheduler.js';
 import { wordsOf } from '../public/shared/spanish.js';
 
 test('the dictionary finds forms, articles and the right reading', () => {
@@ -255,3 +257,30 @@ test('"Easy to mix up" switched off: no lookalikes anywhere, but mix-ups are sti
     assert.equal(lookalikes('cansado', { noteId: ids[0] })[0].times, 1, 'switched on again, it was not forgotten');
   });
 });
+
+test('practice: a pattern in review is due from 04:00 on its day, as a card is', () => {
+  const db = openDb(), HOUR = 60 * MIN, noon = quietDay(), four = dayStart(noon), tomorrowAtFour = shiftDay(four, 1);
+  const { key } = nextDrill({ now: noon }).drill;
+  answerDrill(key, 4, { now: noon });
+  const set = (state, due) => db.prepare('UPDATE drills SET state = ?, due = ? WHERE key = ?').run(state, due, key);
+  const dueNow = () => nextDrill({ now: noon }).counts.due;
+  set(2, tomorrowAtFour + 17 * HOUR); // nine tomorrow evening: it opens with tomorrow, at four in the morning
+  assert.deepEqual([dueNow(), nextDrill({ now: noon }).nextDue], [0, tomorrowAtFour]);
+  set(2, noon + 9 * HOUR);  // nine tonight
+  assert.equal(dueNow(), 1);
+  assert.equal(nextDrill({ now: four - MIN }).counts.due, 0, 'a minute before four it is still yesterday');
+  set(3, noon + 9 * HOUR);  // forgotten and being learnt again: that one keeps its hour
+  assert.equal(dueNow(), 0);
+});
+
+test('practice: a pattern answered today is not due again today, even on the day the clocks go back', () => inZone('Europe/London', () => {
+  // the study day that starts on 24 October 2026 has 25 hours in London (see the same test for cards in scheduler.test.js)
+  const db = openDb(), now = new Date(2026, 9, 24, 4, 10).getTime(), tomorrow = shiftDay(dayStart(now), 1);
+  const { key } = nextDrill({ now }).drill;
+  answerDrill(key, 4, { now });
+  db.prepare('UPDATE drills SET state = 2, due = ?, stability = 0.5, difficulty = 5, last_review = ? WHERE key = ?').run(now, now - DAY, key);
+  assert.equal(nextDrill({ now }).counts.due, 1);
+  const next = answerDrill(key, 2, { now }); // "hard": the next interval is one day
+  assert.deepEqual([next.state, next.due, nextDrill({ now: now + MIN }).counts.due], [2, tomorrow, 0]);
+  db.prepare('DELETE FROM drills').run();
+}));

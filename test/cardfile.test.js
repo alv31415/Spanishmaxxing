@@ -10,6 +10,8 @@ import { parseCsv, readTable } from '../lib/csv.js';
 import { previewFile, importFile } from '../lib/cardfile.js';
 import { textOf } from '../public/shared/text-of.js';
 import { ASK_ABOVE, MAX_FILE } from '../public/shared/limits.js';
+import { extraFields } from '../public/shared/messages.js';
+import { readLinkList } from '../lib/list-sources.js';
 
 const db = openDb();
 const deckSize = () => db.prepare('SELECT COUNT(*) n FROM notes').get().n;
@@ -58,6 +60,28 @@ test('the separator is the one that cuts the lines alike, not the one there is m
   assert.deepEqual(brief('echar,to throw; to pour; to fire\ngato,cat\n'), [['echar', 'to throw; to pour; to fire'], ['gato', 'cat']], 'the other way round');
   assert.deepEqual(brief('sí, claro;yes, of course\ngato;cat\n'), [['sí, claro', 'yes, of course'], ['gato', 'cat']]);
   assert.deepEqual(brief('sí, claro\tyes, sure\n'), [['sí, claro', 'yes, sure']], 'a tab is never part of a meaning');
+});
+
+test('a row with more fields than the file has columns is pointed out, by its line', () => {
+  const extra = (text) => readTable(text).extra;
+  // a comma inside a meaning, without quotes around it: "to pour" is a third field, and the file has two columns
+  assert.deepEqual(extra('Spanish,English\nechar,to throw, to pour\nel pan,bread\n"echar de menos","to miss, to long for"\n'), { count: 1, rows: [2], separator: ',' });
+  assert.equal(extra('Spanish,English\nel pan,bread,,\n').count, 0, 'empty fields at the end are not fields too many');
+  assert.equal(extra('Spanish,Number,English\nel pan,1,bread\n').count, 0, 'a column the app does not read is still a column');
+  // without column names: most rows say how many fields a row has
+  assert.deepEqual(extra('el pan,bread\nechar,to throw, to pour\nla uva,grape\n'), { count: 1, rows: [2], separator: ',' });
+  // many of them: all are counted, the first five are named
+  const many = extra('Spanish;English\n' + Array.from({ length: 8 }, (_, i) => `palabra ${'abcdefgh'[i]};one;two`).join('\n'));
+  assert.deepEqual(many, { count: 8, rows: [2, 3, 4, 5, 6], separator: ';' });
+  // both previews pass it on, and the page says it in a sentence
+  assert.deepEqual(previewFile('Spanish,English\nechar,to throw, to pour\n', db).extra.rows, [2]);
+  assert.deepEqual(readLinkList('Spanish,English\nel pan,bread\nechar,to throw, to pour\n').extra.rows, [3]);
+  assert.equal(extraFields({ count: 1, rows: [2], separator: ',' }),
+    'Line 2 has more fields than the file has columns, so part of it may be missing or in the wrong place. If a field has a comma in it, put double quotes around that field.');
+  assert.match(extraFields({ count: 3, rows: [2, 5, 9], separator: '\t' }), /^Lines 2, 5 and 9 have more fields than the file has columns, so part of them .* has a tab in it/);
+  assert.match(extraFields(many), /^8 lines have more fields than the file has columns \(the first are lines 2, 3, 4, 5 and 6\), so part of them .* has a semicolon in it/);
+  assert.equal(extraFields({ count: 0, rows: [], separator: ',' }), '');
+  assert.match(extraFields({ count: 1, rows: [4], separator: ',' }, 'row'), /^Row 4 has more fields/, 'for a preview that numbers its rows and not its lines');
 });
 
 test('a file that is not a list of cards is refused with a reason', () => {

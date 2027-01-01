@@ -14,14 +14,21 @@ export const tidySpanish = (s) => tidyWord(s).normalize('NFC');
 /** The words of a text in lower case: "¿Qué tal?" -> ["qué", "tal"] */
 export const wordsOf = (s) => (tidySpanish(s).toLowerCase().match(WORD) || []);
 
-/** A word as a card's key counts it: a run of letters and digits. WORD above is letters only, for what is about the language itself (syllables, the dictionary). */
-export const KEY_WORD = /[\p{L}\p{N}]+/gu;
+/**
+ * A word as a card's key counts it: a run of letters and digits. WORD above is letters only, for what is about
+ * the language itself (syllables, the dictionary).
+ * A plus or a hash belongs to the word when it comes straight after a letter of our alphabet or a digit: C, C++
+ * and C# are three different things, and so are A and A+. Anywhere else they are punctuation, as before:
+ * "#hola" is "hola", and "2 + 2" is "2 2". `(?<=…)` looks back at the character before without taking it.
+ */
+export const KEY_WORD = /[\p{L}\p{N}]+(?:(?<=[\p{Script=Latin}\p{N}])[+#]+)?/gu;
 /** The words of a text as a card's key counts them, in lower case: "Tengo 3 gatos." -> ["tengo", "3", "gatos"] */
 const keyWords = (s) => (tidySpanish(s).toLowerCase().match(KEY_WORD) || []);
 /**
  * What makes a card "the same card": its words and numbers, ignoring capitals and punctuation. Accents count,
- * because si (if) and sí (yes) are different words. So do articles: el cura (priest), la cura (cure). And so
- * do digits: "tengo 3 gatos" is not "tengo 5 gatos". Text without any letter has no key ('').
+ * because si (if) and sí (yes) are different words. So do articles: el cura (priest), la cura (cure). So
+ * do digits: "tengo 3 gatos" is not "tengo 5 gatos". And so do a plus or a hash at the end of a word: "C++" is
+ * not "C" (see KEY_WORD). Text without any letter has no key ('').
  */
 export const cardKey = (s) => (hasWord(s) ? keyWords(s).join(' ') : '');
 

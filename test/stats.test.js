@@ -75,6 +75,12 @@ test('the Stats page counts what this deck holds, number by number', () => {
   assert.ok(hundred.total >= 50 && hundred.total <= 100, `the 100 commonest spellings are fewer words: ${hundred.total}`);
   assert.ok(hundred.known >= 1 && hundred.known <= 4, `"el" and "la" are among them, "perro" is not: ${hundred.known}`);
   assert.ok(fiveThousand.known >= hundred.known + 3 && fiveThousand.known <= 12, `mesa, silla, perro and gato are among the 5000: ${fiveThousand.known}`);
+  // "Due" beside a tag counts a review for the whole of its day, as Review does, and a card being learnt from its minute
+  const dueIn = (name) => stats(now).tags.find((x) => x.name === name).due;
+  set(perro, 2, now + 3 * 3600000);
+  assert.equal(dueIn('animales'), 1, 'a review due at three this afternoon is due today');
+  set(perro, 1, now + 3 * 3600000);
+  assert.equal(dueIn('animales'), 0, 'a card being learnt is not due until then');
   // A word in two forms is one word: after "la mesa", the card "las mesas" brings one new word and not two. The
   // dictionary lists "las" by itself, and "mesas" under "mesa", which the deck has already. (Last, so that the
   // numbers above stay those of the four cards.)

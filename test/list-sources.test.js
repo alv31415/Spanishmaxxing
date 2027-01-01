@@ -29,6 +29,25 @@ test('a ZIP is read, and a damaged or hostile one is refused', () => {
   ]) assert.throws(() => fileFromZip(bad, name, max), Error, why);
 });
 
+test('a ready-made list that is no longer at its address says so, and is not taken for having no internet', async () => {
+  const { download } = await import('../lib/list-sources.js');
+  const internet = globalThis.fetch; // the real one, put back at the end: in between, the test answers in its place
+  const answers = (status, body = null, headers = {}) => { globalThis.fetch = async () => new Response(body, { status, headers }); };
+  const fails = (pattern, answered) => assert.rejects(() => download('https://lists.example/file.zip'), (e) => { assert.equal(e.status, 502); assert.match(e.message, pattern); assert.equal(e.answered, answered); return true; });
+  try {
+    for (const status of [404, 410]) { answers(status); await fails(/^This word list has moved\. Check for an app update\.$/, true); }
+    answers(503);
+    await fails(/^SpanishForge didn’t send the list \(error 503\)\. Please try again later\.$/, true);
+    globalThis.fetch = async () => { throw new TypeError('fetch failed'); }; // what fetch does without a connection
+    await fails(/^Couldn’t reach SpanishForge\. Check your internet connection/, undefined);
+    answers(200, 'the file', { etag: '"v1"' });
+    const got = await download('https://lists.example/file.zip');
+    assert.deepEqual([got.file.toString(), got.etag], ['the file', '"v1"']);
+    answers(304);
+    assert.deepEqual(await download('https://lists.example/file.zip', '"v1"'), { unchanged: true });
+  } finally { globalThis.fetch = internet; }
+});
+
 test('reading a level: articles, order, meanings, and entries that are not words are skipped', () => {
   const junk = [null, 5, {}, w('', 'x'), w('<b>hola</b>', 'x'), w('sol', ''), { ...w('luna', 'moon'), cefr: 'C9' }, { ...w('mar', 'sea'), englishText: { a: 1 } }];
   const words = readLevel(zip([...junk, ...ENTRIES, w('agua', 'water', { gender: 'f', rank: 90 }), w('gafas', 'glasses', { gender: 'f', rank: 91 }),

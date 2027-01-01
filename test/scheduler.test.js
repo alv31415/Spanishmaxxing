@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import { DAY, MIN, withNotes, quietDay } from './helpers.js'; // first: it points the app at a throwaway data folder
-import { nextCard, answer, counts, undo, readyNewNotes, newStreams } from '../lib/scheduler.js';
+import { DAY, MIN, withNotes, quietDay, inZone } from './helpers.js'; // first: it points the app at a throwaway data folder
+import { nextCard, nextDue, answer, counts, undo, readyNewNotes, newStreams, dayStart, shiftDay, opensAt } from '../lib/scheduler.js';
 import { openDb, getSettings, setSettings } from '../lib/db.js';
 import { stats } from '../lib/stats.js';
 
@@ -231,9 +231,11 @@ test('the number of new cards leaves out a phrase whose other card is due now: a
         assert.deepEqual([after.new, after.newHeld], [1, 1], 'the number has not moved: it was right before the review was answered');
         assert.equal(nextCard(now + 1000).note_id, ids[1]);
 
-        // a card due only later today holds nothing yet: the new card can be shown before it
+        // a review due later today is due all day, so it holds the new card just the same; one due tomorrow holds nothing yet
         db.prepare('DELETE FROM reviews').run();
         due(now + 3 * 60 * MIN);
+        assert.equal(counts(now).new, 1);
+        due(now + DAY);
         assert.equal(counts(now).new, 2);
 
         // a due card of a direction you switched off will not be shown, so it holds nothing either
@@ -247,7 +249,7 @@ test('the number of new cards leaves out a phrase whose other card is due now: a
         db.prepare('DELETE FROM notes WHERE id = ?').run(ids[1]);
         setSettings({ newPerDay: 0 });
         assert.equal(counts(now).limitReached, false);
-        due(now + 3 * 60 * MIN);
+        due(now + DAY);
         assert.equal(counts(now).limitReached, true);
         setSettings({ newPerDay: before });
       });
@@ -372,6 +374,12 @@ test('due cards come in order: learning steps first, the earliest first; then re
     const order = [];
     for (let card; (card = nextCard(now)); later(card.id)) order.push(card.id);
     assert.deepEqual(order, [d, c, b, a]);
+    // Two reviews due at nine tonight: neither is late yet, and the one remembered for a day still comes before
+    // the one remembered for a hundred. (Counted to this minute, their lateness is below zero and the order flips.)
+    set(a, 2, now + 9 * 60 * MIN, 100);
+    set(b, 2, now + 9 * 60 * MIN, 1);
+    assert.equal(nextCard(now).id, b);
+    later(a); later(b);
     // Nothing is due. A forgotten card whose step ends in ten minutes is shown now, so that you need not sit and wait
     // for it; one further off than twenty minutes is not. The count says the same as the queue, both times.
     set(d, 3, now + 10 * MIN);
@@ -399,3 +407,55 @@ test('study days stay whole days when the clocks change, whatever time zone this
   assert.deepEqual(hours('America/New_York', '2026-3-7', '2026-10-31', '2026-6-1'), [[4, 23, 4, true], [4, 25, 4, true], [4, 24, 4, true]]);
   assert.deepEqual(hours('Asia/Shanghai', '2026-3-28'), [[4, 24, 4, true]]);
 });
+
+test('a review is due for the whole of its day, from 04:00; a card being learnt only when its step ends', async () => {
+  const before = getSettings().newPerDay;
+  setSettings({ newPerDay: 0 }); // no new cards, so that only what is due is offered
+  try {
+    await withNotes([['el gato', 'the cat']], ({ ids, db, cardOf }) => {
+      // the day's own arithmetic, not sums of hours: on a day when the clocks change, noon is not eight hours after four
+      const HOUR = 60 * MIN, noon = quietDay(), four = dayStart(noon), tomorrowAtFour = shiftDay(four, 1);
+      const id = cardOf(ids[0], 'es2en').id;
+      const set = (state, due) => db.prepare('UPDATE cards SET state = ?, due = ?, stability = 5, difficulty = 5, reps = 1, last_review = ? WHERE id = ?').run(state, due, noon - 5 * DAY, id);
+      const at = (now) => [counts(now).review + counts(now).learning, nextCard(now)?.id ?? null];
+
+      // a review due at nine tonight: there from four this morning, and not a minute before
+      set(2, noon + 9 * HOUR);
+      assert.deepEqual([at(four - MIN), at(four), at(noon)], [[0, null], [1, id], [1, id]]);
+      assert.equal(cardOf(ids[0], 'es2en').due, noon + 9 * HOUR, 'the date saved with the card is not touched');
+      // the study day ends at four in the morning: due at three tonight is still today, due at four is tomorrow
+      set(2, tomorrowAtFour - HOUR);
+      assert.deepEqual(at(noon), [1, id]);
+      set(2, tomorrowAtFour);
+      assert.deepEqual(at(noon), [0, null]);
+      // "Next card in …" counts to the moment it opens, not to the hour saved with it
+      set(2, tomorrowAtFour + 17 * HOUR);
+      assert.deepEqual([at(noon), nextDue(db)], [[0, null], tomorrowAtFour]);
+      assert.equal(opensAt(2, tomorrowAtFour + 17 * HOUR), tomorrowAtFour);
+
+      // a card being learnt, or learnt again after being forgotten, keeps its minutes
+      for (const state of [1, 3]) {
+        set(state, noon + 9 * HOUR);
+        assert.deepEqual([at(noon), nextDue(db), at(noon + 9 * HOUR)], [[0, null], noon + 9 * HOUR, [1, id]], `state ${state}`);
+      }
+    });
+  } finally { setSettings({ newPerDay: before }); }
+});
+
+test('a review answered today is not due again today, even on the day the clocks go back', () => inZone('Europe/London', () => withNotes([['el reloj', 'the clock']], ({ ids, db, cardOf }) => {
+  // In London the clocks go back on 25 October 2026, so the study day that starts on the 24th has 25 hours, and
+  // "one day after 04:10" is 03:10 on the 25th: still the same study day. The card must wait for the next one.
+  const id = cardOf(ids[0], 'es2en').id;
+  const weak = (now) => db.prepare('UPDATE cards SET state = 2, due = ?, stability = 0.5, difficulty = 5, reps = 3, lapses = 0, last_review = ? WHERE id = ?').run(now, now - DAY, id);
+  const long = new Date(2026, 9, 24, 4, 10).getTime(), tomorrow = shiftDay(dayStart(long), 1);
+  assert.equal(tomorrow - dayStart(long), 25 * 60 * MIN, 'the day has 25 hours');
+  weak(long);
+  assert.equal(counts(long).review, 1);
+  const next = answer(id, 2, { now: long }); // "hard": the next interval is one day
+  assert.deepEqual([next.state, next.due, cardOf(ids[0], 'es2en').due], [2, tomorrow, tomorrow], 'moved on to the start of tomorrow');
+  assert.deepEqual([counts(long + MIN).review, counts(tomorrow).review], [0, 1]);
+  // on any other day the date is the one the memory maths gives, to the millisecond
+  const plain = new Date(2026, 5, 1, 4, 10).getTime();
+  weak(plain);
+  assert.equal(answer(id, 2, { now: plain }).due, plain + DAY);
+})));

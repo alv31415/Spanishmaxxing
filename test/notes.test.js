@@ -2,9 +2,10 @@
 // Run all tests with: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withNotes } from './helpers.js'; // first: it points the app at a throwaway data folder
+import { MIN, withNotes, quietDay } from './helpers.js'; // first: it points the app at a throwaway data folder
 import { createNote, getNote, updateNote, listNotes, deleteNote } from '../lib/notes.js';
 import { openDb, setSettings, getSettings } from '../lib/db.js';
+import { dayStart } from '../lib/scheduler.js';
 import { previewFile } from '../lib/cardfile.js';
 import { checkTyped } from '../public/shared/spanish.js';
 
@@ -114,4 +115,53 @@ test('invisible characters copied from a web page do not get into a card, its ke
   assert.deepEqual([text.title, text.lines[0].spanish, text.lines[0].english], ['Poema', 'Verde que te quiero', 'green']);
   const accent = getNote(createNote({ spanish: 'man\u0303ana', english: 'tomorrow' })); // ñ written as n + ~
   assert.equal(accent.spanish, 'ma\u00F1ana');
+});
+
+test('where a card is in its life goes by the directions you study, and a review counts from 04:00 on its day', async () => {
+  const before = getSettings().directions;
+  try {
+    await withNotes([['el gato', 'the cat']], ({ ids, db, cardOf }) => {
+      const HOUR = 60 * MIN, noon = quietDay(), four = dayStart(noon);
+      // Spanish → English is in review, due at nine in the evening; English → Spanish was never studied
+      db.prepare('UPDATE cards SET state = 2, due = ?, stability = 5, difficulty = 5, reps = 1 WHERE id = ?').run(noon + 9 * HOUR, cardOf(ids[0], 'es2en').id);
+      const life = () => { const [n] = listNotes('el gato'); return [n.min_state, n.max_state, n.next_due]; };
+      setSettings({ directions: 'both' });
+      assert.deepEqual(life(), [0, 2, four], 'one of the two studied: "started"');
+      setSettings({ directions: 'es2en' });
+      assert.deepEqual(life(), [2, 2, four], 'the only card you study is in review: before, this said "started" for ever');
+      setSettings({ directions: 'en2es' });
+      assert.deepEqual(life(), [0, 0, null], 'the only card you study is new');
+      // the card's own page says when each card opens
+      const [read, say] = getNote(ids[0]).cards;
+      assert.deepEqual([read.direction, read.due, read.opens], ['es2en', noon + 9 * HOUR, four]);
+      assert.equal(say.opens, say.due, 'a card that is not in review opens at the time saved with it');
+      // a card you are still learning, or learning again, is there at the minute its step ends, not from four in the morning
+      setSettings({ directions: 'both' });
+      db.prepare('UPDATE cards SET due = ? WHERE id = ?').run(noon + 5 * 24 * HOUR, read.id); // the review: days away
+      for (const state of [1, 3]) {
+        db.prepare('UPDATE cards SET state = ?, due = ? WHERE id = ?').run(state, noon + 30 * MIN, say.id);
+        assert.equal(life()[2], noon + 30 * MIN);
+      }
+    });
+  } finally { setSettings({ directions: before }); }
+});
+
+test('a plus or a hash at the end of a word is part of a card; anywhere else it is punctuation', async () => {
+  const { cardKey, bareWord } = await import('../public/shared/spanish.js');
+  assert.deepEqual(['C', 'C++', 'C#', 'el C++', 'A+', 'Tengo 3+ gatos.', '#hola', 'dos + dos', 'C ++', 'yo+tú', 'F#m', '+34', 'нет+'].map(cardKey),
+    ['c', 'c++', 'c#', 'el c++', 'a+', 'tengo 3+ gatos', 'hola', 'dos dos', 'c', 'yo+ tú', 'f# m', '', 'нет']);
+  assert.equal(bareWord('el C++'), 'c++');
+  await withNotes([['C', 'the letter C']], async ({ ids }) => {
+    // before, each of these was refused as "You already have this card."
+    const more = [createNote({ spanish: 'C++', english: 'a programming language' }), createNote({ spanish: 'C#', english: 'another one' })];
+    try {
+      assert.equal(new Set([...ids, ...more]).size, 3);
+      for (const twin of ['¡C++!', 'c++.', '(C#)', 'c']) assert.throws(() => createNote({ spanish: twin }), (e) => e.status === 409, twin);
+      // and a typed answer: the plus signs are part of it
+      const { compareTyped } = await import('../public/shared/typed-marks.js');
+      const language = { spanish: 'C++', english: 'a programming language' };
+      assert.deepEqual(['c++', 'C++.', 'c', 'c#'].map((typed) => checkTyped(typed, language)), ['ok', 'ok', 'no', 'no']);
+      assert.ok(compareTyped('c', language).some((p) => p.mark !== 'ok'), 'before, "c" was marked right');
+    } finally { more.forEach((id) => deleteNote(id)); }
+  });
 });
