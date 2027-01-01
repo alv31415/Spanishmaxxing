@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { createServer } from 'node:http';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { DatabaseSync } from 'node:sqlite';
@@ -50,6 +51,25 @@ test('`npm start` while the app is open says so in one line, not with a page of 
     assert.equal(said.length, 1, run.stderr);
     assert.match(said[0], new RegExp(`^Port ${port} is already in use.*http://localhost:${port}`));
   } finally { server.close(); }
+});
+
+test('the sandbox wipes nothing while another one is open', async () => {
+  const holder = createServer((req, res) => res.end('busy'));
+  await new Promise((ready) => holder.listen(0, '127.0.0.1', ready));
+  const port = String(holder.address().port);
+  const box = mkdtempSync(path.join(tmpdir(), 'spanish-sandbox-')), deck = path.join(box, 'user.db');
+  writeFileSync(deck, 'the deck of a sandbox that is still open');
+  const run = (...options) => spawnSync(process.execPath, [fileURLToPath(new URL('../scripts/sandbox.js', import.meta.url)), ...options],
+    { env: { ...process.env, PORT: port, SPANISH_SANDBOX_DIR: box, SPANISH_NO_BROWSER: '1' }, encoding: 'utf8', timeout: 20000 });
+  try {
+    for (const options of [['--reset'], ['--copy'], []]) {
+      const { status, stderr } = run(...options);
+      assert.equal(status, 1);
+      assert.match(stderr, new RegExp(`^Port ${port} is already in use`));
+      assert.equal(stderr.includes('Nothing was wiped or copied.'), options.length > 0);
+      assert.equal(readFileSync(deck, 'utf8'), 'the deck of a sandbox that is still open');
+    }
+  } finally { holder.close(); rmSync(box, { recursive: true, force: true }); }
 });
 
 test('the launcher takes only this app for itself, not another program on the port', async () => {

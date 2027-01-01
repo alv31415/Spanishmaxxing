@@ -1,6 +1,6 @@
 # Spanishmaxxing
 
-[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/the-shop/mitnc/blob/main/LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/the-shop/mitnc/blob/main/versions/MITNC-1.0/LICENSE)
 
 A personal Spanish flashcard app for English speakers: spaced repetition, stress colours, word origins, help with words that look alike, and conjugation practice. It runs entirely on your own computer.
 

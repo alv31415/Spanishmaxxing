@@ -600,6 +600,21 @@ test('a backup brings its linked lists, but not the sites it allows, and a hosti
   }
 });
 
+test('a check that is under way when a backup replaces the deck ends there, whatever the source answers', async () => {
+  const { id } = await add();
+  const backup = backupFile();
+  const before = { ...db.prepare('SELECT checked_at, pending FROM word_lists WHERE id = ?').get(id) };
+  const answers = [() => ({ unchanged: true }), () => ({ text: 'Spanish,English\nla mesa,table\n', etag: '"new"' }), () => { throw Object.assign(new Error('gone'), { answered: true }); }];
+  for (const answer of answers) {
+    setSettings({ linkHosts: ['lists.example'] });
+    let asked = 0;
+    const found = await checkLists({ force: true, now: Date.now() + DAY, getLink: async () => { asked++; uploadBackup(backup); return answer(); } });
+    assert.deepEqual([asked, found], [1, 0]);
+    assert.deepEqual({ ...db.prepare('SELECT checked_at, pending FROM word_lists WHERE id = ?').get(id) }, before);
+    assert.equal(state(id).checkProblem, null, 'nothing is said about the list that came with the backup');
+  }
+});
+
 // ---------- through the server ----------
 const poster = (base) => async (path, body = {}) => {
   const res = await fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });

@@ -71,15 +71,17 @@ export async function statsView(ctx) {
     return `${dayLabel(r.day)}: ${plural(r.reviews, 'review')}${recalled}`;
   };
 
+  const named = (n, one, many) => tile(n, n === 1 || n === '<1' ? one : many); // "1 review today", "2 reviews today"
+
   fill(ctx.page,
     h('h1', {}, 'Stats'),
     h('div', { class: 'tiles' },
-      tile(t.notes, 'phrases'),
-      tile(t.words, 'different words'),
-      tile(t.reviewsToday, 'reviews today'),
+      named(t.notes, 'phrase', 'phrases'),
+      named(t.words, 'different word', 'different words'),
+      named(t.reviewsToday, 'review today', 'reviews today'),
       // rounded to whole minutes, so a few quick answers would show as 0: "<1" says there was something
-      tile(t.minutesToday || (t.reviewsToday ? '<1' : 0), 'minutes today'),
-      tile(t.reviews, 'reviews in total'),
+      named(t.minutesToday || (t.reviewsToday ? '<1' : 0), 'minute today', 'minutes today'),
+      named(t.reviews, 'review in total', 'reviews in total'),
       tile(t.retention == null ? '—' : percent(t.retention), 'recall on mature cards'),
       tile(t.streak, 'day streak')),
     h('p', { class: 'muted small mt12' },
