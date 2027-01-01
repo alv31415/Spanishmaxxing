@@ -41,7 +41,8 @@ const { addLink } = await import('../lib/wordlists.js');
 const { playNetwork } = await import('../lib/link.js');
 
 addStarterDeck();
-setSettings({ autoSpeak: false, latinAmerica: true });
+// listNewPerDay: so few that some of the pretend list below is still waiting, and the second pass of its check (?rest=1) has words to ask about.
+setSettings({ autoSpeak: false, latinAmerica: true, listNewPerDay: 2 });
 const note = (spanish) => openDb().prepare('SELECT id FROM notes WHERE spanish = ?').get(spanish).id;
 const card = (spanish) => openDb().prepare("SELECT id FROM cards WHERE note_id = ? AND direction = 'es2en'").get(note(spanish)).id;
 answer(card('Estoy aprendiendo español'), 4, { now: Date.now() - 45 * DAY }); // the longest overdue, so Review shows it first
@@ -54,7 +55,7 @@ const text = createText({ title: 'Caminante, no hay camino', lines: [
 ] });
 // lib/link.js is given a pretend internet that answers every address with this list. "aprender" and "estar"
 // are in the deck in another form, so the check of the list has something to ask about.
-const WORDS = 'Spanish,English\naprender,to learn\nestar,to be\nel camarero,waiter\nla cuenta,bill\n';
+const WORDS = 'Spanish,English\naprender,to learn\nestar,to be\nel camarero,waiter\nla cuenta,bill\nla servilleta,napkin\nla propina,tip\n';
 playNetwork({ resolve: async () => [{ address: '93.184.216.34', family: 4 }], request: async () => ({ status: 200, headers: {}, body: Buffer.from(WORDS) }) });
 const list = await addLink('https://lists.example/words.csv', { name: 'My list', placement: true, trust: true });
 const server = await start(0); // 0: any free port, so it can run while the app is open

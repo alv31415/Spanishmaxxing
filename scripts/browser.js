@@ -44,7 +44,8 @@ export function throwaway(name) {
  *   send(method, params)   one command of the debugging connection; resolves with its result
  *   on(event, handler)     calls handler(params) whenever Chrome reports that event
  *   run(expression)        works out some JavaScript inside the page and returns its value
- *   until(expression)      waits until that JavaScript is true; gives up after about 5 seconds
+ *   until(expression, tries)  waits until that JavaScript is true, looking 20 times a second; gives up after
+ *                          `tries` looks (100, about 5 seconds, unless you say otherwise: a download needs longer)
  *   press(key)             presses and releases a key
  */
 export async function openBrowser({ chrome = findChrome(), dir, width, height, scale = 1 }) {
@@ -74,8 +75,8 @@ export async function openBrowser({ chrome = findChrome(), dir, width, height, s
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
     return r.result.value;
   }
-  async function until(expression) {
-    for (let i = 0; i < 100; i++) { if (await run(`Boolean(${expression})`)) return; await sleep(50); }
+  async function until(expression, tries = 100) {
+    for (let i = 0; i < tries; i++) { if (await run(`Boolean(${expression})`)) return; await sleep(50); }
     throw new Error('Waited too long for: ' + expression);
   }
   async function press(key, text = key) {

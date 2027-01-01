@@ -272,7 +272,7 @@ await open('Discover');
 await until("document.querySelector('.listlink')");
 await sleep(1400);
 await click('.wordlist .btn.primary', 'Add');
-await until("document.querySelector('.wordlist').textContent.includes('More now')");
+await until("document.querySelector('.wordlist').textContent.includes('More now')", 600); // up to 30 seconds: the list is really downloaded
 await caption('You’ll get a few of its words each day');
 await park(900, 420);
 await sleep(3000);
