@@ -33,6 +33,22 @@ function altered(bytes, work) {
     return readFileSync(file);
   } finally { rmSync(dir, { recursive: true }); }
 }
+/**
+ * A backup in which an index no longer agrees with its table. An index is a sorted copy of one column with a
+ * pointer to each row, here the time of every answer. Its entries sit at the end of its page, so changing the last
+ * byte of the page changes one entry, and the index then says something else than the table does.
+ * Every row can still be read, so only SQLite's own check of the whole file (integrity_check) notices.
+ */
+function withIndexDamaged(bytes) {
+  let at;
+  altered(bytes, (copy) => {
+    const size = copy.prepare('PRAGMA page_size').get().page_size;
+    at = copy.prepare("SELECT rootpage FROM sqlite_master WHERE name = 'reviews_ts'").get().rootpage * size - 1;
+  });
+  const damaged = Buffer.from(bytes);
+  damaged[at] ^= 0x06;
+  return damaged;
+}
 /** A deck with something in most tables. */
 function fill() {
   const id = createNote({ spanish: 'la mesa', english: 'table', tags: ['casa'] });
@@ -92,6 +108,10 @@ test('a file that is not a sound backup of this app is refused, and the deck sta
     ['a history with such a state', altered(good, (d) => d.exec("UPDATE reviews SET prev = json_set(prev, '$.state', 7)")), /damaged/],
     ['a grammar pattern with such a state', altered(good, (d) => d.exec("INSERT INTO drills(key, state, first_at) VALUES('choice:por-para', 7, 1)")), /damaged/],
     ['a history the app cannot read', altered(good, (d) => d.exec("UPDATE reviews SET prev = '{'")), /damaged/],
+    ['an index that disagrees with its table', withIndexDamaged(good), /damaged/],
+    ['a table without one of its columns', altered(good, (d) => d.exec('ALTER TABLE cards DROP COLUMN lapses')), /damaged/],
+    // nothing is wrong with this one as a file: only a page of the app chokes on it, which is why the pages are tried before it is final
+    ['a list with a change the app cannot read', altered(good, (d) => d.exec("INSERT INTO word_lists(id, title, tag, added_at, url, pending) VALUES('link-x', 'X', 'x', 1, 'https://lists.example/x.csv', '{')")), /damaged/],
   ];
   const quiet = console.error;
   console.error = () => {};
@@ -105,6 +125,14 @@ test('a file that is not a sound backup of this app is refused, and the deck sta
   } finally { console.error = quiet; }
   assert.deepEqual(readdirSync(tmpdir()).filter((f) => f.startsWith('spanish-upload-')), []);
   assert.equal(uploadBackup(good).now.cards, 2, 'and the app can still take a good one');
+});
+
+test('a view in a backup is thrown away, so nothing a view makes up reaches the deck', () => {
+  const id = fill(), good = backupFile();
+  // the table of mix-ups is gone, and a view of the same name pretends to be it
+  const bytes = altered(good, (d) => d.exec(`DROP TABLE mixups; CREATE VIEW mixups AS SELECT ${id} AS note_id, 'from a view' AS word, 5 AS count, 1 AS last_at`));
+  assert.equal(uploadBackup(bytes).now.cards, 2);
+  assert.deepEqual(db.prepare('SELECT * FROM mixups').all(), []);
 });
 
 test('when the file cannot even be attached, the links between the tables are checked again afterwards', () => {
@@ -173,3 +201,13 @@ test('over HTTP: download, look, upload and go back; another website cannot', ()
   assert.equal(listNotes().length, 3);
   assert.equal((await post('/earlier/..%2f..%2fuser')).status, 404);
 }));
+
+test('a backup never brings the sites it allows, also when you have allowed none yourself', async () => {
+  fill();
+  setSettings({ linkHosts: ['theirs.example'] });
+  const theirs = backupFile();
+  setSettings({ linkHosts: [] });
+  uploadBackup(theirs);
+  assert.deepEqual(getSettings().linkHosts, []);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM settings WHERE key = 'linkHosts'").get().n, 0, 'the row itself is gone, not only ignored');
+});

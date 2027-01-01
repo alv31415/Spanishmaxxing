@@ -4,12 +4,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, rmdirSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, rmdirSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import path from 'node:path';
 import { fakeKey, REPLY, withFakeAi, withKeys, withNotes, withServer } from './helpers.js'; // first: it points the app at a throwaway data folder
 import { aiState, askJson, setApiKey, undoRewrite } from '../lib/ai.js';
 import { draftCard, explainSentence, parseSuggestions, SUGGEST_INSTRUCTIONS, suggestRequest, suggestWords, tellStory } from '../lib/prompts.js';
 import { aiSuggestions, pasteSuggestions, storedSuggestions, suggestionPrompt } from '../lib/suggest.js';
-import { getSettings, openDb, setSettings } from '../lib/db.js';
+import { backupFile, getSettings, openDb, setSettings } from '../lib/db.js';
+import { uploadBackup } from '../lib/backup.js';
 
 const CARD = { english: 'cat', literal: '', note: '' };
 
@@ -157,6 +160,10 @@ test('a saved answer: only a usable one is kept, and it is found again after a c
       assert.equal(rows()[0].model, 'claude-other');
       undoRewrite(undo);
       assert.equal(rows()[0].model, 'claude-opus-5-5');
+      // a backup replaces the deck, and with it the saved answers: there is then nothing to go back to
+      const again = await explainSentence(hello, { fresh: true });
+      uploadBackup(backupFile());
+      assert.equal(undoRewrite(again.undo), false);
     });
     // the same thing asked for twice at once is sent, and paid for, once
     await withFakeAi(reply(CARD), async (sent) => {
@@ -306,3 +313,16 @@ test('every request, and the prompt to copy, says once that cards are material a
   });
   assert.equal(times(suggestPromptText({ deck: [], exclude: [] })), 1);
 }));
+
+test('the keys in .env are read when the app starts, and win over one set in the shell', () => {
+  const dir = mkdtempSync(path.join(process.env.SPANISH_DATA_DIR, 'env-')), envFile = path.join(dir, '.env');
+  writeFileSync(envFile, `# my keys\nANTHROPIC_API_KEY=${fakeKey('wxyz')}\nOPENAI_API_KEY=your-key-here\n`);
+  const run = spawnSync(process.execPath, ['--input-type=module', '-e', "const { aiState } = await import('./lib/ai.js'); console.log(JSON.stringify(aiState()));"], {
+    cwd: path.resolve(import.meta.dirname, '..'), encoding: 'utf8',
+    env: { ...process.env, SPANISH_DATA_DIR: dir, SPANISH_ENV_FILE: envFile, SPANISH_NO_AI: '0', ANTHROPIC_API_KEY: fakeKey('from-the-shell'), OPENAI_API_KEY: '', GEMINI_API_KEY: '' },
+  });
+  assert.equal(run.status, 0, run.stderr);
+  const state = JSON.parse(run.stdout), hint = (id) => state.providers.find((p) => p.id === id).keyHint;
+  assert.equal(state.ai, true);
+  assert.deepEqual([hint('anthropic'), hint('openai'), hint('google')], ['…wxyz', null, null], 'the file’s key, and not the placeholder an example file holds');
+});
