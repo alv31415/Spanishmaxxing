@@ -29,7 +29,7 @@ export function opinionBar({ kind, text, context = '', question = 'Did this help
   let busy = false;    // true while the AI is writing it again
   let undecided = Boolean(undo); // a new version on screen that you have not said you keep
 
-  const saving = oneAtATime(); // Enter pressed twice saves once
+  const saving = oneAtATime(); // Enter and the Save button pressed together save once
   async function save(verdict, reason) {
     const saved = await saving.run(() => api('POST', '/opinions', { kind, verdict, reason, text, context }).catch((e) => { toast(e.message); }));
     if (!saved) return; // it failed, or this press was the second one and did nothing
