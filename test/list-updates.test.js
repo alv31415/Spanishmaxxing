@@ -10,7 +10,7 @@ import { createNote, getNote, updateNote } from '../lib/notes.js';
 import { answer } from '../lib/scheduler.js';
 import { uploadBackup } from '../lib/backup.js';
 import { playNetwork } from '../lib/link.js';
-import { fetchList, removeList, feedLists, moreNow } from '../lib/wordlists.js';
+import { addLink, fetchList, removeList, feedLists, moreNow } from '../lib/wordlists.js';
 import { checkLists, listUpdate, applyListUpdate, ignoreListUpdate, listChanges } from '../lib/list-updates.js';
 import { allowSite } from '../lib/list-sources.js';
 
@@ -115,6 +115,26 @@ test('a change can be set aside: it is on the record, and offered again with the
   forge.set(change({ manzana: 'pomme', perro: 'hound' }), '"v3"');
   await checkLists({ get: forge.get, force: true });
   assert.equal(state().update.changed, 2);
+});
+
+test('an update you ignored stays ignored when its source says nothing about versions, until the words change again', async () => {
+  let text = 'Spanish,English\ngato,cat\nperro,dog\n';
+  const getLink = async () => ({ text, etag: '', modified: '' }), check = () => checkLists({ getLink, force: true });
+  const { id } = await addLink('https://example.com/animals.csv', { name: 'Animals', trust: ['example.com'], getLink });
+  text = 'Spanish,English\ngato,tomcat\nperro,dog\n';
+  assert.equal(await check(), 1);
+  ignoreListUpdate(id);
+  text = 'Spanish,English\nperro,dog\ngato,tomcat\n'; // the same words in another order are still what you ignored
+  assert.deepEqual([await check(), listUpdate(id), listChanges(id).length], [0, null, 1]);
+  text += 'pez,fish\n';
+  assert.equal(await check(), 1);
+  assert.deepEqual(listUpdate(id).items.map((i) => i.key).sort(), ['gato', 'pez'], 'what you ignored comes back with the new change');
+  text = 'Spanish,English\nperro,dog\ngato,tomcat\n'; // the author takes the fish out again
+  await check();
+  assert.equal(listUpdate(id), null);
+  text = 'Spanish,English\ngato,cat\nperro,dog\n'; await check(); // back to your copy: what you ignored is over …
+  text = 'Spanish,English\ngato,tomcat\nperro,dog\n';
+  assert.equal(await check(), 1, '… so the same change made afresh is offered');
 });
 
 // ---------- a list from a link ----------

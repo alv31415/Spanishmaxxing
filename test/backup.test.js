@@ -47,6 +47,7 @@ test('a backup brings back everything: cards, schedule, history, texts and setti
   updateNote(id, { spanish: 'la silla', english: 'chair' });
   createNote({ spanish: 'el pan', english: 'bread' });
   setSettings({ newPerDay: 5 });
+  assert.equal(breakdown('la mesa').noteId, null); // asked now, so that the app remembers this deck's words (lib/breakdown.js)
   const now = everything();
   const seen = previewBackup(backup);
   assert.deepEqual([seen.backup.cards, seen.backup.reviews, seen.now.cards], [2, 1, 3]);
@@ -83,6 +84,13 @@ test('a file that is not a sound backup of this app is refused, and the deck sta
     ['a table run by a module', altered(good, (d) => d.exec('CREATE VIRTUAL TABLE extra USING fts5(x)')), /isn’t a Spanishmaxxing backup/],
     ['bytes instead of text', altered(good, (d) => d.exec("UPDATE notes SET english = x'00ff' WHERE id = 1")), /damaged/],
     ['a review of a card that is not there', altered(good, (d) => d.exec('UPDATE reviews SET card_id = 9999')), /damaged/],
+    ['a state there is not', altered(good, (d) => d.exec('UPDATE cards SET state = 7')), /damaged/],
+    ['a stability below zero', altered(good, (d) => d.exec('UPDATE cards SET stability = -5')), /damaged/],
+    ['a date no calendar has', altered(good, (d) => d.exec('UPDATE cards SET due = 9e15')), /damaged/],
+    ['a kind of card there is not', altered(good, (d) => d.exec("UPDATE cards SET direction = 'up' WHERE id = 1")), /damaged/],
+    ['a grade there is not', altered(good, (d) => d.exec('UPDATE reviews SET rating = 9')), /damaged/],
+    ['a history with such a state', altered(good, (d) => d.exec("UPDATE reviews SET prev = json_set(prev, '$.state', 7)")), /damaged/],
+    ['a grammar pattern with such a state', altered(good, (d) => d.exec("INSERT INTO drills(key, state, first_at) VALUES('choice:por-para', 7, 1)")), /damaged/],
     ['a history the app cannot read', altered(good, (d) => d.exec("UPDATE reviews SET prev = '{'")), /damaged/],
   ];
   const quiet = console.error;
@@ -97,6 +105,17 @@ test('a file that is not a sound backup of this app is refused, and the deck sta
   } finally { console.error = quiet; }
   assert.deepEqual(readdirSync(tmpdir()).filter((f) => f.startsWith('spanish-upload-')), []);
   assert.equal(uploadBackup(good).now.cards, 2, 'and the app can still take a good one');
+});
+
+test('when the file cannot even be attached, the links between the tables are checked again afterwards', () => {
+  fill();
+  const good = backupFile(), before = everything(), quiet = console.error;
+  db.exec("ATTACH DATABASE ':memory:' AS upload"); // the name is taken, so attaching the file under it fails
+  console.error = () => {};
+  try { assert.throws(() => uploadBackup(good), { status: 400 }); } finally { console.error = quiet; db.exec('DETACH DATABASE upload'); }
+  assert.equal(db.prepare('PRAGMA foreign_keys').get().foreign_keys, 1);
+  assert.deepEqual([everything(), earlierDecks()], [before, []]);
+  assert.equal(uploadBackup(good).now.cards, 2);
 });
 
 test('a backup from before word lists and other later additions is brought up to date', () => {

@@ -6,7 +6,7 @@
 import { h, fill } from './dom.js';
 import { api } from './api.js';
 import { toast, plural, withBusy, es } from './common.js';
-import { AUTO_TRANSLATED, IN_YOUR_CARDS } from '../shared/messages.js';
+import { AUTO_TRANSLATED, FIRST_LINE_USED, IN_YOUR_CARDS } from '../shared/messages.js';
 
 const small = (text) => h('div', { class: 'muted' }, text);
 const table = (titles, rows) => h('div', { class: 'scroll-x' }, h('table', { class: 'changes' }, h('tr', {}, titles.map((t) => h('th', {}, t))), rows));
@@ -101,6 +101,7 @@ export function listLink({ checkSwitch, added, changed }) {
     fill(result,
       h('p', {}, h('b', {}, `${plural(n.words, 'word')} from ${seen.site}. `),
         h('span', { class: 'muted' }, seen.headerless ? 'No column names found, so the columns were read in this order: ' : 'Columns read: ', read.join(', '), '.')),
+      !seen.headerless && !seen.columns.english && !/^spanish$/i.test(seen.columns.spanish) ? h('p', { class: 'small' }, FIRST_LINE_USED) : null,
       n.have ? h('p', { class: 'small' }, `${n.have} of them ${n.have === 1 ? 'is' : 'are'} already in your cards, which won’t change.`) : null,
       n.guessed ? h('details', {},
         h('summary', { class: 'small' }, `${plural(n.guessed, 'word')} without English, so the card will use the dictionary’s translation and be marked for you to check`),

@@ -38,6 +38,23 @@ test('the columns are found by name in either language, or by position', () => {
   assert.deepEqual(readTable('Spanish\ncancio\u0301n\n').rows[0].spanish, 'canción', 'an accent stored apart is joined to its letter');
 });
 
+test('a first line that is a card about words is not taken for column names', () => {
+  // these words are names a column may have, but a Spanish one beside its own translation is a card
+  assert.deepEqual(brief('palabra,word\ngato,cat\n'), [['palabra', 'word'], ['gato', 'cat']]);
+  assert.deepEqual(brief('español,Spanish\ngato,cat\n'), [['español', 'Spanish'], ['gato', 'cat']]);
+  assert.deepEqual(brief('inglés,English\ngato,cat\n'), [['inglés', 'English'], ['gato', 'cat']]);
+  assert.deepEqual(brief('Palabra,Spanish,English\nx,gato,cat\n'), [['gato', 'cat']], 'with a column for the other language they are names after all');
+  assert.deepEqual(readTable('frase,sentence\ngato,cat\n').columns.spanish, 'frase', 'one known name: it could be either, so the preview says what was done');
+});
+
+test('the separator is the one that cuts the lines alike, not the one there is most of', () => {
+  assert.deepEqual(brief('echar;to throw, to pour, to fire\ngato;cat\n'), [['echar', 'to throw, to pour, to fire'], ['gato', 'cat']]);
+  assert.deepEqual(brief('echar;to throw, to pour\nhola;hello, hi\n'), [['echar', 'to throw, to pour'], ['hola', 'hello, hi']], 'both on every line: the first one in the line');
+  assert.deepEqual(brief('echar,to throw; to pour; to fire\ngato,cat\n'), [['echar', 'to throw; to pour; to fire'], ['gato', 'cat']], 'the other way round');
+  assert.deepEqual(brief('sí, claro;yes, of course\ngato;cat\n'), [['sí, claro', 'yes, of course'], ['gato', 'cat']]);
+  assert.deepEqual(brief('sí, claro\tyes, sure\n'), [['sí, claro', 'yes, sure']], 'a tab is never part of a meaning');
+});
+
 test('a file that is not a list of cards is refused with a reason', () => {
   const refused = (text, pattern, code = 400) => assert.throws(() => previewFile(text, db), (e) => e.status === code && pattern.test(e.message));
   refused('', /empty/);

@@ -6,7 +6,7 @@ import { toast, plural, withBusy, deckChanged, session } from './common.js';
 import { tagEditor } from './tags.js';
 import { textOf } from '../shared/text-of.js';
 import { ASK_ABOVE, MAX_FILE } from '../shared/limits.js';
-import { AUTO_TRANSLATED, IN_YOUR_CARDS } from '../shared/messages.js';
+import { AUTO_TRANSLATED, FIRST_LINE_USED, IN_YOUR_CARDS } from '../shared/messages.js';
 
 const megabytes = (bytes) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
 const small = (...text) => h('div', { class: 'muted' }, text);
@@ -76,6 +76,7 @@ export function cardFile(allTags = []) {
     fill(result,
       h('p', {}, h('b', {}, file.name), ` · ${plural(n.rows, 'row')}. `,
         h('span', { class: 'muted' }, seen.headerless ? 'No column names found, so the columns were read in this order: ' : 'Columns read: ', read.join(', '), '.')),
+      !seen.headerless && !seen.columns.english && !/^spanish$/i.test(seen.columns.spanish) ? h('p', { class: 'small' }, FIRST_LINE_USED) : null,
       h('p', {}, h('b', {}, n.new ? `${plural(n.new, 'new card')} would be added.` : 'This file holds no new cards.'),
         n.have ? ` ${n.have} you already have.` : '', n.twice ? ` ${n.twice} repeated in the file.` : '', n.bad ? ` ${plural(n.bad, 'row')} cannot be a card.` : ''),
       n.guessed ? h('p', { class: 'small' }, `${plural(n.guessed, 'card')} ${n.guessed === 1 ? 'has no English, so it’ll' : 'have no English, so they’ll'} use the dictionary’s translation. ${n.guessed === 1 ? 'It’ll' : 'They’ll'} be marked for you to check.`) : null,
