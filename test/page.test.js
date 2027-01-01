@@ -168,3 +168,30 @@ test("Escape while the keyboard offers accents is the keyboard's, not the app's"
   assert.equal(composing({ key: 'Escape', isComposing: false, keyCode: 229 }), true, 'Safari only gives the code 229');
   assert.equal(composing({ key: 'Escape', isComposing: false, keyCode: 27 }), false, 'an ordinary Escape');
 });
+
+test('a draft by the AI goes into the form; when the AI failed, the dictionary only fills an empty box', async () => {
+  const { draftedBoxes } = await import('../public/shared/draft.js');
+  const ai = { source: 'ai', english: 'apple juice', literal: 'juice of apple', note: 'zumo in Spain' }, dictionary = { source: 'dictionary', english: 'juice · apple', literal: '', note: '', aiError: 'offline' };
+  assert.deepEqual(draftedBoxes({ english: 'my words', notes: '' }, ai), { english: 'apple juice (lit. juice of apple)', notes: 'zumo in Spain' });
+  assert.equal(draftedBoxes({ english: '', notes: 'my note' }, ai).notes, 'my note');
+  assert.deepEqual(draftedBoxes({ english: 'my words', notes: 'my note' }, dictionary), { english: 'my words', notes: 'my note' });
+  assert.deepEqual(draftedBoxes({ english: '  ', notes: '' }, dictionary), { english: 'juice · apple', notes: '' });
+});
+
+test('the translations of a text outlive a change of the text, each with its own line', async () => {
+  const { keptTranslations } = await import('../public/shared/kept-translations.js');
+  const kept = keptTranslations(), texts = (...keys) => kept.forLines(keys).map((t) => t?.text ?? null);
+  assert.deepEqual(texts('verde'), [null]);
+  kept.remember([{ key: 'verde', text: 'green', mine: true }, { key: 'viento', text: 'wind', mine: false }, { key: 'ramas', text: '', mine: false }]);
+  assert.deepEqual(kept.forLines(['nueva', 'viento', 'verde', 'ramas']), [null, { text: 'wind', mine: false }, { text: 'green', mine: true }, null], 'in any order, and with lines added');
+  kept.remember([{ key: 'nueva', text: 'new', mine: true }]); // the next preview held other lines
+  assert.deepEqual(texts('verde', 'nueva'), ['green', 'new'], 'a line that comes back still has its own');
+  kept.remember([{ key: 'verde', text: '', mine: false }]);
+  assert.deepEqual(texts('verde'), [null], 'emptied by you: nothing to bring back');
+  // a refrain: each time it occurs can be translated differently, and a new one takes the last
+  kept.remember([{ key: 'ay', text: 'oh', mine: true }, { key: 'ay', text: 'alas', mine: true }]);
+  assert.deepEqual(texts('ay', 'x', 'ay', 'ay'), ['oh', null, 'alas', 'alas']);
+  // what else a line carries comes back with it
+  kept.remember([{ key: 'hola', text: 'hello', mine: false, from: 'the AI' }]);
+  assert.deepEqual(kept.forLines(['hola']), [{ text: 'hello', mine: false, from: 'the AI' }]);
+});

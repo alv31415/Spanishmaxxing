@@ -221,6 +221,7 @@ To check how the pages look, use `npm run check-pages`. It opens every page in l
 - **macOS won't open `start.command`.** See [Run the app](#run-the-app).
 - **`node: command not found`.** Open the app with `start.command` instead.
 - **An error mentions `node:sqlite`.** Your Node.js is too old. Install version 24 or newer, or run `bash install.sh` and use `start.command`.
+- **The app says it can't open your deck.** See [If the app can't open your deck](#if-the-app-cant-open-your-deck).
 - **Port 4757 is already in use.** The app is probably already open at <http://localhost:4757>. If not, use another port: `PORT=4800 npm start`.
 - **No sound, or you don't like the voice.** On a Mac, download the voice Mónica (ideally "Enhanced") in System Settings → Accessibility → Spoken Content. On other computers, the app uses your browser's Spanish voice, if it has one.
 
@@ -230,10 +231,25 @@ Your cards and progress are saved on your computer, in `data/user.db`.
 
 - **To back up,** press **Download a backup** in **Settings → Backup**. Don't copy `data/user.db` yourself, as it may be missing your latest changes.
 - **To restore a backup** or move to another computer, press **Upload a backup**. This replaces your current deck, but the last five decks you replaced are kept in case you change your mind.
+- **To go back to a deck you replaced,** choose it under **Previous decks** in **Settings → Backup**.
+- **To go back to your deck from before an update,** press **Upload a backup** and choose a file from `data/before-upgrade`. The app saves a copy there when an update changes how your deck is stored, and keeps the last five. The highest number in the name is the newest.
 
 Backups don't include your API keys or colours.
 
 See [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) for a guided tour of the code.
+
+### If the app can't open your deck
+
+The reason is in the window you started the app from.
+
+- **Your deck was last used with a newer version of the app.** [Update the app](#install) and open it again.
+- **Your deck is being used by another program.** Close that program, for example one you opened the deck file with, and open the app again.
+- **Your deck couldn't be upgraded.** Your deck hasn't changed. Make sure your disk isn't full and open the app again. If that doesn't help, [report it](#feedback) with the text from that window.
+- **Your deck can't be read.** Start again from a copy:
+  1. Close the app.
+  2. Move `user.db` from the `data` folder to another place, along with `user.db-wal` and `user.db-shm` if they're there. Don't delete them.
+  3. Open the app. Your deck will be empty.
+  4. In **Settings → Backup**, go back to one of your **Previous decks**, or press **Upload a backup** and choose the newest copy you have: a backup you downloaded, or a file from `data/before-upgrade`.
 
 ## Feedback
 

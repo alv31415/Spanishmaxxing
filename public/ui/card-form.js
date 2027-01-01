@@ -11,6 +11,7 @@ import { equivalentsBox } from './equivalents.js';
 import { latestOnly } from '../shared/latest-only.js';
 import { oneAtATime } from '../shared/one-at-a-time.js';
 import { HAVE_CARD } from '../shared/messages.js';
+import { draftedBoxes } from '../shared/draft.js';
 
 /**
  * Builds the form.
@@ -85,12 +86,14 @@ export async function cardForm({ text = '', onBreakdown = () => {}, onSaved = nu
     await askAi(draftButton, async () => {
       const r = await api('POST', '/draft', { spanish });
       if (typedText() !== spanish) return; // the Spanish was changed meanwhile: this draft is for other text
-      fields.english.value = r.english + (r.literal ? ` (lit. ${r.literal})` : '');
-      if (r.note && !fields.notes.value) fields.notes.value = r.note;
-      edited = true; // keep the draft even if the dictionary lookup returns later
-      status.textContent = r.source === 'ai'
-        ? `Drafted by ${session.aiName} — edit freely.`
-        : `${r.aiError} Used the dictionary.`;
+      const boxes = draftedBoxes(formValues(fields), r);
+      const yours = edited && boxes.english === fields.english.value; // the AI failed, and your own wording was left alone
+      fields.english.value = boxes.english;
+      fields.notes.value = boxes.notes;
+      if (r.source === 'ai') {
+        edited = true; // keep the draft even if the dictionary lookup returns later
+        status.textContent = `Drafted by ${session.aiName} — edit freely.`;
+      } else status.textContent = yours ? r.aiError : `${r.aiError} Used the dictionary.`;
     }).catch((e) => toast(e.message));
   }
 
