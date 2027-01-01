@@ -4,7 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 const SCRIPT = readFileSync(new URL('../public/theme.js', import.meta.url), 'utf8');
 const CSS = readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
@@ -66,4 +67,13 @@ test('every set and every colour that can be chosen exists in the stylesheet', (
   const { theme } = open();
   for (const [id] of theme.SETS) assert.ok(CSS.includes(`[data-set="${id}"]`), id);
   for (const [name] of [...theme.COLOURS, ...theme.STRESS]) assert.ok(CSS.includes(`--${name}: light-dark(`), name);
+});
+
+test('every colour or size the pages use by name is defined in the stylesheet', () => {
+  // A misspelt name, such as var(--text), is no error to a browser: it falls back to some other value, and the page looks nearly right.
+  const defined = new Set([...CSS.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]));
+  const folder = fileURLToPath(new URL('../public/', import.meta.url));
+  for (const file of globSync('**/*.{css,js,html}', { cwd: folder })) {
+    for (const [, name] of readFileSync(folder + file, 'utf8').matchAll(/var\((--[\w-]+)\s*[,)]/g)) assert.ok(defined.has(name), `${file} uses ${name}`);
+  }
 });

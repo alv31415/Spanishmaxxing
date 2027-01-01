@@ -9,6 +9,7 @@
     "start": "node server.js",
     "setup": "node scripts/setup.js",
     "sandbox": "node scripts/sandbox.js",
+    "check-pages": "node scripts/check-pages.js",
     "test": "node --test \"test/*.test.js\""
   },
   "engines": {

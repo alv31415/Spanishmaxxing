@@ -8,27 +8,23 @@
 // The word list A1 is really downloaded, so it needs the internet; the list from a link is a pretend one (below).
 // It needs two programs the app itself does not: ffmpeg, and Chrome or Playwright's headless Chromium
 // (set CHROME=/path/to/it if it is not found).
-import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, globSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { findChrome, openBrowser, sleep, throwaway } from './browser.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.resolve(process.argv[2] || path.join(ROOT, 'docs', 'demo.mp4'));
 const WIDTH = 960, HEIGHT = 600, SCALE = 2; // the page is laid out at 960x600 and filmed at twice that
 const DAY = 86_400_000;
 
-const chrome = [process.env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  ...globSync(path.join(homedir(), 'Library/Caches/ms-playwright/chromium_headless_shell-*/*/chrome-headless-shell'))].find((p) => p && existsSync(p));
-if (!chrome) { console.error('No Chrome found. Set CHROME=/path/to/chrome.'); process.exit(1); }
+const chrome = findChrome();
 if (spawnSync('ffmpeg', ['-version']).status !== 0) { console.error('ffmpeg is needed to make the video.'); process.exit(1); }
 
-const tmp = mkdtempSync(path.join(tmpdir(), 'spanish-demo-'));
+const tmp = throwaway('spanish-demo-');
 const frames = path.join(tmp, 'frames');
 mkdirSync(frames);
-let browser;
-process.on('exit', () => { browser?.kill(); rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
 
 // ---------- the app, with an example deck ----------
 Object.assign(process.env, {
@@ -79,35 +75,8 @@ const { drill } = nextDrill({ random: seeded(seed) });
 console.log(`Practice question: ${drill.sentence.before}[${drill.answer}]${drill.sentence.after} — ${drill.sentence.english}`);
 await start();
 
-// ---------- the browser, driven through its debugging connection ----------
-browser = spawn(chrome, ['--headless', '--remote-debugging-port=0', `--user-data-dir=${path.join(tmp, 'chrome')}`, `--window-size=${WIDTH},${HEIGHT}`, `--force-device-scale-factor=${SCALE}`, '--hide-scrollbars', '--no-first-run', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
-const port = await new Promise((resolve, reject) => {
-  let text = '';
-  browser.stderr.on('data', (d) => { text += d; const m = /DevTools listening on ws:\/\/[^:]+:(\d+)/.exec(text); if (m) resolve(m[1]); });
-  browser.on('exit', () => reject(new Error('Chrome stopped: ' + text)));
-});
-const target = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === 'page');
-const socket = new WebSocket(target.webSocketDebuggerUrl);
-await new Promise((resolve) => { socket.onopen = resolve; });
-let lastId = 0;
-const waiting = new Map();
-socket.onmessage = ({ data }) => {
-  const m = JSON.parse(data), w = waiting.get(m.id);
-  if (!w) return;
-  waiting.delete(m.id);
-  if (m.error) w.reject(new Error(m.error.message)); else w.resolve(m.result);
-};
-const send = (method, params = {}) => new Promise((resolve, reject) => { waiting.set(++lastId, { resolve, reject }); socket.send(JSON.stringify({ id: lastId, method, params })); });
-const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
-async function run(expression) {
-  const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
-  if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
-  return r.result.value;
-}
-async function until(expression) {
-  for (let i = 0; i < 100; i++) { if (await run(`Boolean(${expression})`)) return; await sleep(50); }
-  throw new Error('Waited too long for: ' + expression);
-}
+// ---------- the browser (browser.js) ----------
+const { send, run, until, press } = await openBrowser({ chrome, dir: path.join(tmp, 'chrome'), width: WIDTH, height: HEIGHT, scale: SCALE });
 
 // ---------- things drawn on top of the app: captions, the pointer, title cards ----------
 function overlay() {
@@ -155,10 +124,6 @@ async function click(selector, text = '') {
 /** Moves the pointer out of the way of what is being shown. */
 const park = (x, y) => run(`document.querySelector('#dv-dot').style.transform = 'translate(${x}px, ${y}px)'`);
 async function type(text) { for (const c of text) { await send('Input.insertText', { text: c }); await sleep(95); } }
-async function press(key, text = key) {
-  await send('Input.dispatchKeyEvent', { type: 'keyDown', key, text });
-  await send('Input.dispatchKeyEvent', { type: 'keyUp', key });
-}
 const scroll = (top) => run(`window.scrollTo({ top: ${top}, behavior: 'smooth' })`);
 
 // ---------- filming: a screenshot as often as possible, each shown until the next ----------
