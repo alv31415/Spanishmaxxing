@@ -2,7 +2,7 @@
 // says where it went wrong, letter by letter, so the page can show it beside the answer.
 // Text in, pieces out: nothing here touches the page.
 import { align } from './align.js';
-import { WORD, plain, checkTyped, englishAnswers } from './spanish.js';
+import { KEY_WORD, plain, checkTyped, englishAnswers } from './spanish.js';
 
 const LONGEST = 500; // letters. The work grows with (typed × answer), and nobody types a longer answer than this.
 const LONGEST_JOINED = 40; // letters. A longer "word" is not searched for forgotten spaces, which is much more work than marking it.
@@ -127,7 +127,7 @@ export function compareTyped(typed, card, direction = 'en2es') {
   if (verdict === 'ok') return [{ text: typed, mark: 'ok' }];
   if (direction !== 'es2en') {
     const answer = card.spanish.normalize('NFC');
-    return typed.length > LONGEST || answer.length > LONGEST ? [{ text: typed, mark: null }] : markText(typed, answer, WORD);
+    return typed.length > LONGEST || answer.length > LONGEST ? [{ text: typed, mark: null }] : markText(typed, answer, KEY_WORD); // numbers are part of the answer, as they are part of the card
   }
   if (typed.length > LONGEST || card.english.length > LONGEST) return [{ text: typed, mark: null }];
 

@@ -26,6 +26,26 @@ test('capitals and punctuation do not make a new card; accents and articles do',
   });
 });
 
+test('numbers are part of a card; capitals and punctuation around them are not', async () => {
+  const { cardKey, bareWord } = await import('../public/shared/spanish.js');
+  assert.deepEqual(['Tengo 3 gatos.', 'tengo 5 gatos', 'tengo gatos', 'el 3D', 'El 4d!', 'Me llamo Tom', '123', ''].map(cardKey),
+    ['tengo 3 gatos', 'tengo 5 gatos', 'tengo gatos', 'el 3d', 'el 4d', 'me llamo tom', '', '']);
+  assert.equal(bareWord('el 3D'), '3d', 'the word without its article is the same word as in the key');
+  await withNotes([['tengo 3 gatos', 'I have 3 cats'], ['el 3D', '3D']], async ({ ids }) => {
+    // before, each of these was refused as "You already have this card."
+    const five = createNote({ spanish: 'tengo 5 gatos', english: 'I have 5 cats' }), none = createNote({ spanish: 'tengo gatos', english: 'I have cats' }), four = createNote({ spanish: 'el 4D', english: '4D' });
+    assert.equal(new Set([...ids, five, none, four]).size, 5);
+    // the same card written another way is still the same card
+    for (const twin of ['¡Tengo 3 gatos!', 'TENGO 3 GATOS', 'el 3d.']) assert.throws(() => createNote({ spanish: twin }), (e) => e.status === 409, twin);
+    // and a typed answer: the number is part of it, in the verdict and in the marks
+    const { compareTyped } = await import('../public/shared/typed-marks.js');
+    const cats = { spanish: 'Tengo 3 gatos.', english: 'I have 3 cats' };
+    assert.deepEqual(['tengo 3 gatos', 'tengo 5 gatos', 'tengo gatos'].map((typed) => checkTyped(typed, cats)), ['ok', 'no', 'no']);
+    assert.deepEqual(compareTyped('tengo 5 gatos', cats).filter((p) => p.mark === 'wrong').map((p) => p.text), ['5'], 'before, every piece of this was marked right');
+    assert.ok(compareTyped('tengo gatos', cats).some((p) => p.mark === 'missing'));
+  });
+});
+
 test('wrong kinds of values are refused and nothing is stored', async () => {
   const { dismissSuggestion } = await import('../lib/suggest.js');
   const db = openDb(), bad = (fn, label) => assert.throws(fn, (e) => e.status === 400, label);

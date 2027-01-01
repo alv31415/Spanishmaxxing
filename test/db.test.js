@@ -39,6 +39,32 @@ test('upgrade steps run once, in order, and a new database needs none', async ()
   } finally { MIGRATIONS.pop(); }
 });
 
+test('a deck from before digits counted gets its keys worked out again, and nothing else changes', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { migrate, MIGRATIONS } = await import('../lib/db.js');
+  // as step 5 left it: every key is the letters only
+  const old = new DatabaseSync(':memory:');
+  old.exec(`
+    CREATE TABLE notes (id INTEGER PRIMARY KEY, spanish TEXT NOT NULL, card_key TEXT NOT NULL UNIQUE);
+    INSERT INTO notes(spanish, card_key) VALUES('Tengo 3 gatos.', 'tengo gatos'), ('el 3D', 'el d'), ('¡Hola!', 'hola'), ('el gato', 'el gato');
+    CREATE TABLE list_words (list_id TEXT NOT NULL, position INTEGER NOT NULL, key TEXT NOT NULL, also TEXT NOT NULL DEFAULT '', spanish TEXT NOT NULL, PRIMARY KEY (list_id, key));
+    INSERT INTO list_words VALUES('mine', 0, 'el d', 'd', 'el 3D'), ('mine', 1, 'el gato', 'gato', 'el gato');
+    CREATE TABLE mixups (note_id INTEGER NOT NULL, word TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 1, last_at INTEGER NOT NULL, PRIMARY KEY (note_id, word));
+    INSERT INTO mixups(note_id, word, last_at) VALUES(4, 'd', 0), (4, 'tengo gatos', 0), (4, 'hola', 0), (4, 'perro', 0);
+    PRAGMA user_version = 5;`);
+  assert.equal(migrate(old), MIGRATIONS.length);
+  assert.deepEqual(old.prepare('SELECT card_key FROM notes ORDER BY id').all().map((r) => r.card_key), ['tengo 3 gatos', 'el 3d', 'hola', 'el gato']);
+  assert.deepEqual(old.prepare('SELECT key, also FROM list_words ORDER BY position').all().map((r) => [r.key, r.also]), [['el 3d', ''], ['el gato', 'gato']], 'a list word still finds its card');
+  // a recorded mix-up follows its card to the new writing; one that was a card's whole word, or no card's, stays
+  assert.deepEqual(old.prepare('SELECT word FROM mixups ORDER BY rowid').all().map((r) => r.word), ['3d', 'tengo 3 gatos', 'hola', 'perro']);
+  // what could not be added before now can be, and a real twin is still refused
+  old.exec("INSERT INTO notes(spanish, card_key) VALUES('tengo 5 gatos', 'tengo 5 gatos'), ('tengo gatos', 'tengo gatos')");
+  assert.throws(() => old.exec("INSERT INTO notes(spanish, card_key) VALUES('tengo 3 gatos', 'tengo 3 gatos')"), /UNIQUE/);
+  assert.equal(migrate(old), MIGRATIONS.length, 'running again changes nothing');
+  assert.equal(old.prepare('SELECT COUNT(*) n FROM notes').get().n, 6);
+  old.close();
+});
+
 test('a deck made before word lists existed gets their tables when it is opened, and keeps its cards', async () => {
   const { DatabaseSync } = await import('node:sqlite');
   const { USER_SCHEMA } = await import('../lib/db.js');
