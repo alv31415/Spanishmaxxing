@@ -30,6 +30,11 @@ test('the columns are found by name in either language, or by position', () => {
   assert.deepEqual(brief('Meaning\tNumber\tWORD\nbread, loaf\t1\tel pan\n'), [['el pan', 'bread, loaf']], 'tabs; columns it does not know are ignored');
   assert.deepEqual(brief('Word,Spanish,English\nx,el pan,bread\n'), [['el pan', 'bread']], '"Spanish" is clearer than "Word"');
   assert.deepEqual(brief('\uFEFFSpanish,English\r\nel pan,bread\r\n'), [['el pan', 'bread']], 'a byte order mark and Windows line ends');
+  // a name in several words is the same name: before, such a first line became a card and the columns were read by position
+  const worded = readTable('Spanish word,English meaning\nel pan,bread\n');
+  assert.deepEqual([worded.headerless, worded.columns.spanish, worded.columns.english, worded.rows.length], [false, 'Spanish word', 'English meaning', 1]);
+  assert.deepEqual(brief('English_translation;Spanish phrase\nbread;el pan\n'), [['el pan', 'bread']]);
+  assert.deepEqual(brief('Term,Definition\nel pan,bread\n'), [['el pan', 'bread']], 'what flashcard sites call the two columns');
   const bare = readTable('el pan,bread,from the baker\nel vino,wine\n');
   assert.deepEqual([bare.headerless, bare.columns, bare.rows.length, bare.rows[0].line, bare.rows[0].notes],
     [true, { spanish: 'column 1', english: 'column 2', notes: 'column 3', tags: null }, 2, 1, 'from the baker']);
