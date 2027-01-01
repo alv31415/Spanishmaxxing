@@ -250,6 +250,7 @@ Feel free to fork this project and make it your own, for another language, anoth
 
 - [How it works](docs/HOW_IT_WORKS.md) explains the code, and where to change what.
 - It's plain JavaScript, with no framework or build step.
+- This project started as a copy of [Mandarinmaxxing](https://github.com/alv31415/Mandarinmaxxing). With both folders side by side, `npm run compare` shows where the two differ in the files they share.
 - Use `npm run sandbox` to try your changes, and `npm test` and `npm run check-pages` to check them.
 - In your fork, change `REPO` in [public/shared/feedback.js](public/shared/feedback.js) so feedback goes to you.
 
