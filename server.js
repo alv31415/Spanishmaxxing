@@ -25,10 +25,9 @@ import { previewFile, importFile } from './lib/cardfile.js';
 import { previewBackup, uploadBackup, earlierDecks, bringBack } from './lib/backup.js';
 import { MAX_FILE, MAX_BACKUP } from './public/shared/limits.js';
 import { listTags, renameTag, deleteTag } from './lib/tags.js';
-import {
-  listLists, fetchList, updateList, removeList, moreNow, feedLists, checkWords, judgeWord,
-  checkLists, listUpdate, applyListUpdate, ignoreListUpdate, listChanges, previewLink, addLink, forgetSite, allowSite,
-} from './lib/wordlists.js';
+import { listLists, fetchList, updateList, removeList, moreNow, feedLists, checkWords, judgeWord, previewLink, addLink } from './lib/wordlists.js';
+import { checkLists, listUpdate, applyListUpdate, ignoreListUpdate, listChanges } from './lib/list-updates.js';
+import { forgetSite, allowSite } from './lib/list-sources.js';
 import { previewText, createText, listTexts, getText, deleteText } from './lib/texts.js';
 import { httpError } from './lib/errors.js';
 import { fileURLToPath } from 'node:url';
@@ -81,7 +80,7 @@ function topUp() {
 }
 
 /**
- * Asks the source of your word lists whether it has changed (lib/wordlists.js, checkLists).
+ * Asks the source of your word lists whether it has changed (lib/list-updates.js, checkLists).
  * Started whenever a page is opened, and not waited for by that page. The source is asked at most
  * once every ten minutes, and the question costs no download while its file is unchanged. A changed
  * list is only put aside for you to look at on Discover; nothing is taken in by itself.

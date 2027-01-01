@@ -60,7 +60,9 @@ Step 1 also sends how many times the card had been answered when you saw it. If 
 | `lib/stats.js`, `lib/suggest.js` | Statistics; suggestions |
 | `lib/backup.js` | Putting a backup back: checking the file, keeping the deck it replaces, replacing it |
 | `lib/csv.js`, `lib/cardfile.js` | Many cards from a file of your own: reading the table (also used for a word list from a link); comparing it with your deck and adding |
-| `lib/wordlists.js` | Word lists, ready-made (A1 to B2) or from a link of your own: fetching one, turning its words into cards a few a day, "check what I already know", noticing when the source changes a list and recording what that did |
+| `lib/wordlists.js` | The word lists you have, ready-made (A1 to B2) and from a link of your own: adding and removing one, turning its words into cards a few a day, "check what I already know", and what the Discover page shows of each |
+| `lib/list-sources.js` | Where a list comes from: the catalogue, downloading, reading a linked file, the address of a Google Sheet, the sites you allowed |
+| `lib/list-updates.js` | Noticing when the source changes a list, showing what that would do, taking it in, and the record of what it did |
 | `lib/link.js` | Downloading a file from an address you typed, safely: which addresses the app will go to, redirects, the size and time limits |
 | `lib/spanishforge.js`, `lib/zip.js` | Reading the file those lists come in: what is taken from it and what is changed; unpacking a ZIP |
 | `lib/ai.js` | The AI providers, their keys, and sending them a question |
@@ -403,9 +405,17 @@ Two settings change what is asked: `interests` is added to the request, and `sug
 
 Without an API key, `suggestionPrompt()` gives the same request as a text for any chatbot, and `pasteSuggestions()` reads the answer. Chatbots add remarks and leave out fields, so `parseSuggestions()` looks for the JSON inside the text and only insists on the Spanish and the English.
 
-### Word lists (`lib/wordlists.js`)
+### Word lists (`lib/wordlists.js` and two files beside it)
 
 A word list is somebody else's selection of useful words, here four levels made by SpanishForge. These decisions shape the code.
+
+The code is three files, and each builds only on the ones before it in this table. `list-updates.js` may import from both of the others and `list-sources.js` from neither, so no two depend on each other and each can be read by itself.
+
+| File | What is in it | Functions named below |
+|---|---|---|
+| `lib/list-sources.js` | The internet and the file: nothing about cards | `CATALOGUE`, `readLinkList()`, `fileAddress()`, `askFirst()`, `siteAllowed()`, `forgetSite()` |
+| `lib/wordlists.js` | The lists you have, and words becoming cards | `fetchList()`, `addLink()`, `previewLink()`, `storeList()`, `replaceGuesses()`, `classify()`, `feedLists()`, `moreNow()`, `makeCard()`, `judgeWord()` |
+| `lib/list-updates.js` | A list changed at its source | `checkLists()`, `listUpdate()`, `changeItems()`, `cardEffect()`, `applyListUpdate()`, `ignoreListUpdate()` |
 
 **Why SpanishForge.** The obvious source, a list by an institution, does not exist in a form that may be reused: the Instituto Cervantes publishes its syllabus but not under an open licence. Of the open lists that were compared, this one has levels, meanings and grammar in one file, and the fewest mistakes. It was written by AI, which the page says plainly. All 4,700 entries were read through, and it was measured against lists made by people:
 
@@ -641,10 +651,10 @@ Colours are variables at the top of the file. Each holds a pair, `light-dark(#fb
 | Change how offline suggestions are ranked | `offlineSuggestions()` in `lib/suggest.js` |
 | Change the example cards for new users | `STARTER` in `lib/starter.js` |
 | Change how the words of a list are read or corrected | `lib/spanishforge.js`: `TWO_WORDS`, `ENGLISH_FIXES` and `AMERICAN` are the parts written by hand |
-| Offer another word list | An entry in `CATALOGUE` in `lib/wordlists.js`, and a function that turns its file into words, as `readLevel()` does |
+| Offer another word list | An entry in `CATALOGUE` in `lib/list-sources.js`, and a function that turns its file into words, as `readLevel()` does |
 | Correct what an automatic translation says | `SMALL_WORDS` in `lib/dictionary.js`, or `FORMS_FIRST` if a form is taken for another word (*son* as a kind of music) |
 | Accept another column name in a card file or a linked list | `COLUMNS` in `lib/csv.js` |
-| Change where a linked list may be downloaded from | `INSIDE` and `checkLink()` in `lib/link.js`; `fileAddress()` in `lib/wordlists.js` for sites whose links need converting |
+| Change where a linked list may be downloaded from | `INSIDE` and `checkLink()` in `lib/link.js`; `fileAddress()` in `lib/list-sources.js` for sites whose links need converting |
 | Add a statistic | Compute it in `lib/stats.js`, draw it in `public/views/stats.js` |
 | Add a setting | A default and a validity rule in `lib/db.js`, a control in `public/views/settings.js`, inside the group it belongs to (`PANES`: the page shows one group at a time, chosen from the menu at its side, and each group has an address such as `#/settings/ai`). No database upgrade step is needed: settings are stored as key/value rows |
 | Add a field to cards | The column in `lib/db.js` (see below), then `lib/notes.js`, then the forms in `ui/card-form.js` (adding: shown by the Add page and by the side panel) and `ui/card-editor.js` (editing: shown by the card's page and by the side panel) |

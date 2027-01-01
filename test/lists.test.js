@@ -11,10 +11,8 @@ const { createNote, deleteNote, getNote } = await import('../lib/notes.js');
 const { nextCard, answer, counts } = await import('../lib/scheduler.js');
 const { fileFromZip } = await import('../lib/zip.js');
 const { readLevel } = await import('../lib/spanishforge.js');
-const {
-  fetchList, removeList, updateList, feedLists, moreNow, checkWords, judgeWord, listLists,
-  checkLists, listUpdate, applyListUpdate, ignoreListUpdate, listChanges,
-} = await import('../lib/wordlists.js');
+const { fetchList, removeList, updateList, feedLists, moreNow, checkWords, judgeWord, listLists } = await import('../lib/wordlists.js');
+const { checkLists, listUpdate, applyListUpdate, ignoreListUpdate, listChanges } = await import('../lib/list-updates.js');
 const db = openDb();
 
 const zip = (entries) => zipOf('phrases.json', JSON.stringify(entries));

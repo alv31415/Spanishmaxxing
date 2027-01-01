@@ -10,9 +10,9 @@ import { openDb, backupFile, getSettings, setSettings, migrate, MIGRATIONS } fro
 import { deleteNote, createNote, getNote, updateNote } from '../lib/notes.js';
 import { uploadBackup } from '../lib/backup.js';
 import { isPublicAddress, checkLink, download, ask, playNetwork } from '../lib/link.js';
-import {
-  readLinkList, previewLink, addLink, removeList, listLists, feedLists, checkLists, listUpdate, applyListUpdate, fetchList, updateList, forgetSite, allowSite, moreNow,
-} from '../lib/wordlists.js';
+import { previewLink, addLink, removeList, listLists, feedLists, fetchList, updateList, moreNow } from '../lib/wordlists.js';
+import { checkLists, listUpdate, applyListUpdate } from '../lib/list-updates.js';
+import { readLinkList, forgetSite, allowSite } from '../lib/list-sources.js';
 
 const db = openDb();
 const HOUR = 60 * MIN;
