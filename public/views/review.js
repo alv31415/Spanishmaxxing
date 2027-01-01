@@ -16,7 +16,7 @@ import { grammarBox } from '../ui/grammar.js';
 import { applyRoles } from '../shared/tree-roles.js';
 import { checkTyped } from '../shared/spanish.js';
 import { sameSound } from '../shared/letters.js';
-import { compareTyped } from '../shared/typed-marks.js';
+import { compareTyped, MARKS_EXPLAINED } from '../shared/typed-marks.js';
 import { reviewKeyAction, suggestedGrade, waitingNote, deckChangeAction, sameCardAsLeft, faceOf } from '../shared/review-logic.js';
 import { latestOnly } from '../shared/latest-only.js';
 import { oneAtATime } from '../shared/one-at-a-time.js';
@@ -116,14 +116,14 @@ export async function reviewView(ctx) {
       started = Date.now() - left.spent;
     }
     render();
-    if (card?.direction === 'listen' && !flipped && ctx.isCurrent()) speak(card.spanish); // the sound is the question (not if you have left the page meanwhile)
+    if (card?.direction === 'listen' && !flipped && ctx.isCurrent()) speak(card.spanish, { auto: true }); // the sound is the question (not if you have left the page meanwhile)
     if (reopen) await toggleTree();
   }
 
   function flip() {
     flipped = true;
     render();
-    if (session.settings.autoSpeak) speak(card.spanish);
+    if (session.settings.autoSpeak) speak(card.spanish, { auto: true });
   }
 
   /** Splits words into syllables, or joins them again; kept as the setting. */
@@ -368,7 +368,7 @@ export async function reviewView(ctx) {
       typing ? h('div', { class: 'typed' }, input) : null,
       // What you typed, right under the answer so that the two can be compared, with every letter marked.
       flipped && verdict ? h('div', { class: 'typed-back center mt12' },
-        h('div', { class: 'marks', title: 'Crossed-out letters are extra, a dotted line means the wrong accent, and _ is a missing letter or space.' },
+        h('div', { class: 'marks', title: MARKS_EXPLAINED },
           typedParts.map((part) => h('span', { class: part.mark || '' }, part.text))),
         h('div', { class: `verdict ${verdict}` }, verdictText)) : null,
       flipped ? equivalentsBox(card.equivalents) : null,

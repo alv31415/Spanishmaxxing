@@ -47,7 +47,7 @@ export async function practiceView(ctx) {
     if (!verdict) verdict = 'no';
     answered = true;
     render();
-    if (session.settings.autoSpeak) speak(spoken());
+    if (session.settings.autoSpeak) speak(spoken(), { auto: true });
   }
 
   async function grade(rating) {

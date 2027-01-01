@@ -102,8 +102,12 @@ export function wordLists() {
   // ---------- a list you have ----------
   function mine(list, d) {
     const f = list.fetched;
-    const change = async (patch) => {
-      try { await api('PUT', '/lists/' + list.id, patch); } catch (e) { toast(e.message); }
+    const change = async (patch, box = null) => { // box: the tick box it came from, put back if nothing was saved
+      try { await api('PUT', '/lists/' + list.id, patch); } catch (e) {
+        toast(e.message);
+        if (box) box.checked = !box.checked;
+        return;
+      }
       await draw();
     };
     const more = h('button', { class: 'btn', title: 'Add ten more words today', onclick: async () => {
@@ -205,8 +209,8 @@ export function wordLists() {
         replaced,
         updateBox,
         checkText,
-        f.waiting ? checkSwitch(f.placement, (e) => change({ placement: e.target.checked })) : null,
-        f.waiting ? checkBox(f.paused, (e) => change({ paused: e.target.checked }),
+        f.waiting ? checkSwitch(f.placement, (e) => change({ placement: e.target.checked }, e.target)) : null,
+        f.waiting ? checkBox(f.paused, (e) => change({ paused: e.target.checked }, e.target),
           h('span', { title: 'You won’t get new words from this list, but you’ll keep reviewing the ones you have.' }, 'Pause this list')) : null,
         f.checkProblem ? h('div', { class: 'problem small' }, f.checkProblem,
           f.askSite ? [' ', h('button', { class: 'btn small', onclick: (e) => allow(f.askSite, e.target) }, `Allow ${f.askSite}`)] : null) : null,
@@ -222,7 +226,7 @@ export function wordLists() {
         h('button', { class: 'btn quiet', onclick: remove }, 'Remove')));
   }
 
-  // "Check for changes now": asks the source at once, instead of waiting for the background check.
+  // "Check for updates now": asks the source at once, instead of waiting for the background check.
   let checkedNow = '';
   const checkNow = async (button) => {
     let d;
@@ -244,6 +248,7 @@ export function wordLists() {
   async function draw(given = null) {
     const d = given ?? await api('GET', '/lists');
     const have = d.lists.filter((l) => l.fetched);
+    document.dispatchEvent(new CustomEvent('listnews', { detail: have.filter((l) => l.fetched.update).length })); // for the dot on "Discover" (app.js)
     fill(box,
       h('p', { class: 'muted small' },
         'Add a list and you’ll get a few of its words each day. The lists from A1 to B2 have the most common words at each level, or you can add your own from a link.'),

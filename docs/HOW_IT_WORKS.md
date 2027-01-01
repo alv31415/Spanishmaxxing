@@ -42,6 +42,7 @@ Step 1 also sends how many times the card had been answered when you saw it. If 
 | File | Read it to understand |
 |---|---|
 | `lib/db.js` | The database tables, settings, and upgrades to an existing database |
+| `lib/throwaway.js` | Stops a test that would use your real cards or keys |
 | `lib/errors.js` | How a refusal such as "that card already exists" is reported |
 | `lib/fsrs.js` | The memory model behind spaced repetition |
 | `lib/scheduler.js` | Which card comes next; recording answers; undo |
@@ -523,7 +524,7 @@ The `routes` array is the table of contents of the backend: each entry is a meth
 
 Most routes are one line that calls a function in `lib/`. That is deliberate: a route says *what* is offered, and the decisions (for example, what to show when the AI does not answer, in `lib/lookup.js`) live where the tests can call them without starting a server.
 
-Below the list, `handle()` is the plumbing every request goes through: work out the path, check the request comes from the app's own page, find the matching route, read the body as JSON, call the route's function, and send back what it returns as JSON. The one exception is `/api/speech`, which returns a sound: `lib/speech.js` has the Mac's `say` command read the text, because browsers do not all offer the same voices. That takes about a second, so Review and Practice ask for it (`prepare()` in `public/ui/speak.js`) as soon as a card appears.
+Below the list, `handle()` is the plumbing every request goes through: work out the path, check the request comes from the app's own page, find the matching route, read the body as JSON, call the route's function, and send back what it returns as JSON. The one exception is `/api/speech`, which returns a sound: `lib/speech.js` has the Mac's `say` command read the text, because browsers do not all offer the same voices. That takes about a second, so Review and Practice ask for it (`prepare()` in `public/ui/speak.js`) as soon as a card appears. `speak()` says whether there was sound. On a computer without a Spanish voice you are told so at every play button you press, but only once when the app reads something aloud by itself (`auto`).
 
 **Who may ask.** `checkOrigin()` refuses any request that another website made, or that was addressed to this computer under a foreign name. That leaves one gap: a plain link. A link to `http://localhost:4757/api/story?text=…` clicked in a mail arrives looking like an address you typed yourself, and that address can ask the AI, which costs credits. So every address that can spend credits also wants the header `x-spanishmaxxing: page` (`onlyFromThePage()`). The app's pages add it to every request (`public/ui/api.js`); a link cannot add a header, and a page of another website may not.
 
@@ -589,7 +590,7 @@ An address the router does not know (`#/nonsense`) shows Review.
 | `ctx.keep(fn)` | `fn` is called when the page is left; what it returns is kept for the next visit |
 | `ctx.kept` | What `ctx.keep` saved the last time this page was left, or `null` |
 | `ctx.hint(name)` | Shows or hides the first-visit hint strip |
-| `ctx.reload()` | Draws the page again from fresh data, leaving the side panel open and the page where you had scrolled |
+| `ctx.reload()` | Draws the page again from fresh data, leaving the side panel open and the page where you had scrolled. Does nothing if you have gone to another page meanwhile |
 
 Everything a view does outside its own page goes through `ctx`. That is what stops a page you have already left from changing the shortcuts or hints of the page you are on.
 
@@ -615,7 +616,7 @@ Clicking anything in a breakdown tree opens the side panel (`ui/panel.js`) over 
 Two pieces make this work without duplicating code:
 
 - **One form, two places.** `cardForm()` in `ui/card-form.js` is the add form; the Add page shows it, and so does the panel. `cardEditor()` in `ui/card-editor.js` is the edit form; the card's own page shows it, and so does the panel. A change to either appears in both places.
-- **Telling the page behind.** After a card is added, edited or deleted, the form calls `deckChanged()`. The page on screen hears that through `ctx.onDeckChanged()` and brings itself up to date: Review refreshes its counts and the text of the card on screen, the card's page redraws if its own card changed, Stats redraws its numbers, the Add page refreshes its breakdown. What Review does in each case (keep the card, load the next one, or ignore an answer that arrived too late) is decided by `deckChangeAction()` in `shared/review-logic.js`, which has a test.
+- **Telling the page behind.** After a card is added, edited or deleted, the form calls `deckChanged()`. The page on screen hears that through `ctx.onDeckChanged()` and brings itself up to date: Review refreshes its counts and the text of the card on screen, the card's page redraws if its own card changed, Stats redraws its numbers, the Add page refreshes its breakdown. What Review does in each case (keep the card, load the next one, or ignore an answer that arrived too late) is decided by `deckChangeAction()` in `shared/review-logic.js`, which has a test. The dot on "Discover" works the same way: when that page has drawn your lists it sends a `listnews` event with the number of updates waiting, and `app.js` shows or hides the dot.
 
 Keys pressed inside the panel never reach the page behind it, so typing "3" in a form cannot grade the card. Enter saves a form, except one that belongs to the keyboard, such as confirming a composed character (`isSubmitEnter()` in `shared/keys.js`). If you reached a button with the Tab key, Enter and space press that button instead of acting on the card. `app.js` listens for Tab in the *capture* phase, on the way down to the element, because a text box stops its key presses on the way back up.
 
@@ -664,7 +665,7 @@ Adding a column to a table that already exists takes two edits in `lib/db.js`: a
 
 When you fix a bug, add a test that fails without the fix. Put it in the file for that area (`test/scheduler.test.js`, `test/notes.test.js`, …), name it after the behaviour it protects, and copy the shape of a neighbouring test. Any new file named `test/<something>.test.js` is picked up by `npm test` automatically; start it with `import './helpers.js'`.
 
-Three things to know about the tests. They use the real dictionary, so it must have been built once (by starting the app, or with `npm run setup`). The deck is emptied after every test, so each one starts from nothing and cannot depend on the one before it. And `helpers.js` has what most tests need: `withNotes()` makes cards, `withServer()` starts a server on a free port, and `withFakeAi()` answers in place of the AI, so a test can check what was sent and what happens with any answer, good or broken, without spending anything.
+Three things to know about the tests. They use the real dictionary, so it must have been built once (by starting the app, or with `npm run setup`). The deck is emptied after every test, so each one starts from nothing and cannot depend on the one before it. That deck is a throwaway one: `helpers.js` names a temporary folder before the app is loaded, and `lib/throwaway.js` stops any test that would still open a deck or an `.env` somewhere else. And `helpers.js` has what most tests need: `withNotes()` makes cards, `withServer()` starts a server on a free port, and `withFakeAi()` answers in place of the AI, so a test can check what was sent and what happens with any answer, good or broken, without spending anything.
 
 ### Trying changes safely: the sandbox
 
@@ -674,7 +675,7 @@ Three things to know about the tests. They use the real dictionary, so it must h
 |---|---|
 | `npm run sandbox` | The sandbox as you last left it (empty the first time). |
 | `npm run sandbox -- --reset` | An empty deck: the welcome screen and first-time hints. |
-| `npm run sandbox -- --copy` | A fresh copy of your real deck to experiment on. |
+| `npm run sandbox -- --copy` | A fresh copy of your real deck to experiment on. What the sandbox held goes only once the copy is complete. |
 | `npm run sandbox -- --no-ai` | The AI switched off for this run. Without it the sandbox uses your real keys, and so your real credits. Can be combined with the others. |
 
 Stop a sandbox that is still open before using `--reset` or `--copy`. If you forget, the command says so and changes nothing.

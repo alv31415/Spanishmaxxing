@@ -38,14 +38,16 @@ let context, playing = null;
 let turn = 0; // goes up with every speak() and hush(), so that a sound that arrives late is not played
 
 /**
- * Says `text` in the Spanish of Spain, cutting off anything still being said.
+ * Says `text` in the Spanish of Spain, cutting off anything still being said. Resolves with whether there was sound.
+ *   auto   true when the app speaks by itself, not because you pressed something. If this computer has no voice,
+ *          you are then told once, not at every card; a button you press always says so.
  * A browser refuses to make sound on a page you have not clicked or typed on yet; in that case
  * nothing happens, and the play button works as soon as you press it.
  */
-export async function speak(text, { slow = false } = {}) {
-  if (!text) return;
+export async function speak(text, { slow = false, auto = false } = {}) {
+  if (!text) return false;
   hush();
-  await say(text, slow, turn);
+  return say(text, slow, turn, auto);
 }
 
 /** Says several pieces one after the other (the lines of a text), until the last one or until something else is said or hushed. */
@@ -60,7 +62,7 @@ export async function speakAll(texts) {
 }
 
 /** Says one piece as part of turn `mine`. Resolves when it has been said: true, or false when there was no sound. */
-async function say(text, slow, mine) {
+async function say(text, slow, mine, auto = false) {
   let allowed = null;
   if (Sound) {
     context ??= new Sound();
@@ -68,7 +70,7 @@ async function say(text, slow, mine) {
   }
   const data = await prepare(text, { slow });
   if (mine !== turn) return false;
-  if (!data) return browserSpeak(text, slow, mine);
+  if (!data) return browserSpeak(text, slow, mine, auto);
   const buffer = await context.decodeAudioData(data.slice(0)); // a copy, because decoding uses up what it is given
   await Promise.race([allowed, wait(500)]);
   if (mine !== turn || context.state !== 'running') return false;
@@ -103,13 +105,18 @@ function bestVoice(lang) {
   return null;
 }
 
-async function browserSpeak(text, slow, mine) {
+let told = false; // you know that there is no voice, until the page is loaded again
+async function browserSpeak(text, slow, mine, auto) {
   if (!synth) return false;
   for (let i = 0; i < 10 && !synth.getVoices().length; i++) await wait(100); // the list can arrive late
   if (mine !== turn) return false;
   const voice = bestVoice('es-ES');
   // better silent than Spanish read by an English voice
-  if (!voice) { toast(NO_VOICE); return false; }
+  if (!voice) {
+    if (!auto || !told) toast(NO_VOICE);
+    told = true;
+    return false;
+  }
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.voice = voice;
   utterance.lang = voice.lang;

@@ -3,21 +3,33 @@
 // It points the app at a brand-new temporary data folder (sharing the real dictionary, which nothing writes to), so tests
 // never touch your real cards. This has to happen before any file from lib/ is loaded, because
 // lib/db.js reads SPANISH_DATA_DIR once, when it is first imported. That is also why this file
-// loads lib/ only inside its functions, never at the top.
+// loads lib/ only inside its functions, never at the top. Import nothing of the app or its scripts here: a file that
+// waits for something while loading (a top-level await) lets the others load first, before the lines below have run.
+// That once emptied a real deck. lib/throwaway.js now stops a test that would use one, and so does the check in afterEach().
 //
 // `node --test` runs each test file as a separate program, so each file gets its own empty deck.
 import { afterEach } from 'node:test';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crc32, deflateRawSync } from 'node:zlib';
+import { DatabaseSync } from 'node:sqlite';
 
 // The tests use the real dictionary (data/reference.db), not a small made-up one: what they check
 // is the app's behaviour with the data it really runs on. So the dictionary must be built first,
 // and a test that names a meaning or an origin depends on what Wiktionary says today.
 const dictionary = fileURLToPath(new URL('../data/reference.db', import.meta.url));
-if (!existsSync(dictionary)) {
+/** Does it hold words? A set-up that was cut off can leave the file without any. (Looked at here, without the app's own code: see the top.) */
+function holdsWords(file) {
+  if (!existsSync(file)) return false;
+  let db;
+  try {
+    db = new DatabaseSync(file, { readOnly: true });
+    return Boolean(db.prepare('SELECT 1 FROM words LIMIT 1').get());
+  } catch { return false; } finally { db?.close(); }
+}
+if (!holdsWords(dictionary)) {
   console.error('\nThe tests need the dictionary, which is not built yet. Run "npm run setup" once, then "npm test" again.\n');
   process.exit(1);
 }
@@ -41,6 +53,8 @@ export const DAY = 86400000, MIN = 60000; // milliseconds
 afterEach(async () => {
   const { openDb } = await import('../lib/db.js');
   const db = openDb();
+  const { file } = db.prepare('PRAGMA database_list').all().find((d) => d.name === 'main');
+  if (!file.startsWith(realpathSync(dir) + path.sep)) throw new Error(`Nothing was emptied: ${file} is not the deck of this test.`);
   const tables = db.prepare("SELECT name FROM main.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all();
   db.exec('PRAGMA foreign_keys = OFF'); // the order of emptying then does not matter
   try { for (const { name } of tables) db.exec(`DELETE FROM main."${name}"`); } finally { db.exec('PRAGMA foreign_keys = ON'); }

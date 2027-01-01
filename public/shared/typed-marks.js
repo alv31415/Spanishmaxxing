@@ -11,6 +11,9 @@ const LONGEST_JOINED = 40; // letters. A longer "word" is not searched for forgo
 const letterPrice = (x, y) => (x === y ? 0 : plain(x) === plain(y) ? 1 : 2);
 const SKIP = 2; // one letter too many, or one missing
 
+/** What the marks look like on the page (style.css draws them), for whoever wonders: on the Review page and on Help. */
+export const MARKS_EXPLAINED = 'Crossed-out letters are wrong or extra, a dotted line means the wrong accent, and _ is a missing letter or space.';
+
 /** Two words side by side: the steps between their letters, and how different they are, from 0 (the same) to 1. */
 function compareWords(typed, word) {
   const a = [...typed.toLowerCase()], b = [...word.toLowerCase()];

@@ -3,6 +3,7 @@ import { h, fill } from '../ui/dom.js';
 import { session, toast, kbd, outsideLink } from '../ui/common.js';
 import { CHECK_EXPLAINED } from '../ui/wordlists.js';
 import { resetHints } from '../ui/hints.js';
+import { MARKS_EXPLAINED } from '../shared/typed-marks.js';
 import { issueUrl, FEEDBACK_FORM } from '../shared/feedback.js';
 
 const row = (what, text) => h('tr', {}, h('td', {}, what), h('td', { class: 'muted' }, text));
@@ -21,7 +22,7 @@ export function helpView(ctx) {
 
     h('h2', {}, 'Keyboard shortcuts on the Review words page'),
     h('table', {},
-      row(kbd('space'), 'Flip the card. Press again to accept the highlighted grade.'),
+      row(kbd('space'), 'Flip the card. Press again to grade it Good, or with the highlighted grade if you typed your answer.'),
       row([kbd('1'), kbd('2'), kbd('3'), kbd('4')], 'Grade: Again (forgot), Hard, Good, Easy.'),
       row(kbd('u'), 'Undo the last grade.'),
       row(kbd('b'), 'Show or hide how the words are built (once the answer is showing).'),
@@ -65,7 +66,7 @@ export function helpView(ctx) {
     h('p', {}, h('b', {}, 'AI feedback. '), 'Use 👍 and 👎 to tell the AI what you like. It uses your feedback the next time it writes something. After a 👎 on a story or an explanation, you can ask for a new one.'),
     h('p', {}, h('b', {}, 'In context. '), 'Each card shows sentences from your other cards and texts that use the same word. With AI set up, you can ask for three more.'),
     h('p', {}, h('b', {}, 'Word details. '), 'Click any word in a breakdown for its meanings, origin, related words and conjugation.'),
-    h('p', {}, h('b', {}, 'Typing mode. '), 'Type your answers to see exactly where you went wrong: crossed-out letters are extra, a dotted line means the wrong accent, and _ is a missing letter or space.'),
+    h('p', {}, h('b', {}, 'Typing mode. '), 'Type your answers to see exactly where you went wrong. ', MARKS_EXPLAINED),
     h('p', {}, h('b', {}, 'Easy to mix up. '), 'When you see a word, the app points out others you know that look or sound like it, including any you’ve confused before. You can turn this off in Settings.'),
     h('div', { class: 'row' }, h('button', { class: 'btn', onclick: showHintsAgain }, 'Show the page hints again')),
 

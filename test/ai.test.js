@@ -201,6 +201,16 @@ test('interests and your own instructions change the request, but not the rules 
   assert.ok(prompt.includes('Only suggest verbs.') && prompt.includes('"el gato"') && prompt.includes('{"suggestions": ['));
 })));
 
+test('over HTTP: a chatbot’s answer pasted back becomes ideas, without any key', () => withServer(async ({ base }) => {
+  const paste = (body) => fetch(`${base}/api/suggestions/paste`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const text = 'Here you go: ' + JSON.stringify({ suggestions: [{ spanish: 'el perro', english: 'dog', relation: 'set', related_to: '', reason: 'An animal.' }] });
+  assert.deepEqual(await (await paste({ text })).json(), { added: 1 });
+  const { connected } = await (await fetch(`${base}/api/suggestions`)).json();
+  assert.deepEqual(connected.map((s) => [s.spanish, s.english]), [['el perro', 'dog']]);
+  assert.deepEqual([(await paste({ text: 'hello' })).status, (await paste({})).status, (await paste({ text, tagId: 'x' })).status, (await paste({ text, tagId: 999 })).status], [400, 400, 400, 404]);
+  openDb().exec('DELETE FROM suggestions');
+}));
+
 test('an answer pasted back from a chatbot is read whatever surrounds it', () => withNotes([['el gato', 'cat']], () => {
   const idea = (spanish, more) => ({ spanish, english: 'x', relation: 'set', related_to: 'el gato', reason: 'Has } and "quotes".', ...more });
   const answer = `Sure! [Here you go] {enjoy}:\n\`\`\`json\n${JSON.stringify({ suggestions: [idea('el perro'), idea('El gato'), idea('el pez', { relation: 'made up', reason: undefined }), { spanish: 'sin inglés' }, null, idea(7)] }, null, 2)}\n\`\`\`\nAnything else?`;
