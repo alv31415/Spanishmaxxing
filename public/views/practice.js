@@ -43,7 +43,7 @@ export async function practiceView(ctx) {
 
   function check(given) {
     typed = given.trim();
-    verdict = checkForm(typed, drill.answer); // null when left empty: "I don't know"
+    verdict = checkForm(typed, drill.answer, drill.key.split(':')[0]); // null when left empty: "I don't know"
     if (!verdict) verdict = 'no';
     answered = true;
     render();

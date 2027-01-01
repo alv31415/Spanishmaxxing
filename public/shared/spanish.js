@@ -104,7 +104,8 @@ export function syllables(word) {
       else units.push({ start: i, end: i + 1 });
     }
     let onset = units.length ? units.length - 1 : 0;
-    if (units.length > 1 && ONSET_PAIR.test(low.slice(units.at(-2).start, units.at(-1).end))) onset--;
+    const afterSub = n === 1 && low.startsWith('subr'); // sub-ra-yar: sub- keeps its b, so b and r do not join
+    if (units.length > 1 && !afterSub && ONSET_PAIR.test(low.slice(units.at(-2).start, units.at(-1).end))) onset--;
     cuts.push(units.length ? units[onset].start : to);
   }
   return [0, ...cuts].map((start, i) => w.slice(start, cuts[i] ?? w.length));
@@ -120,9 +121,14 @@ export const STRESS_KINDS = {
 };
 export const STRESS_NAMES = { aguda: 'aguda', llana: 'llana', esdrujula: 'esdrújula', sobresdrujula: 'sobresdrújula' };
 
+// Words in -mente that are not adverbs, without that ending: alimente (from alimentar), vehemente. They have one stress.
+const NOT_ADVERBS = new Set(('ali argu ator autoali comparti comple condi contraargu cumpli decre desfrag desorna docu escar experi frag funda imple incre instru jura '
+  + 'orna parla pavi preali puli reali regi regla reimple repavi retroali sacra salpi sedi sobreali subali suple turboali vehe incle depri diri oropi exi').split(' '));
+
 /**
  * Where a word is stressed. Spanish spelling always tells: a written accent marks the syllable;
  * without one, words ending in a vowel, n or s stress the second-to-last syllable, others the last.
+ * An n or s after another consonant does not count (ro-bots): such words stress the last syllable too.
  * Returns { parts, index, kind, secondary, rule }:
  *   index      which syllable is stressed (-1 for one-syllable words, where there is nothing to choose)
  *   kind       a key of STRESS_KINDS, or 'mono'
@@ -132,7 +138,7 @@ export function stress(word) {
   const parts = syllables(word);
   const low = word.normalize('NFC').toLowerCase();
   if (parts.length === 1) return { parts, index: -1, kind: 'mono', secondary: -1, rule: 'one syllable' };
-  if (/[^m]mente$/.test(low) && parts.length > 3) {
+  if (/[^m]mente$/.test(low) && parts.length > 3 && !NOT_ADVERBS.has(low.slice(0, -5))) {
     const base = stress(word.slice(0, -5));
     const secondary = base.index < 0 ? 0 : base.index;
     return { parts, index: parts.length - 2, kind: 'llana', secondary, rule: 'adverbs in -mente have two stresses: the adjective’s own, and men' };
@@ -140,9 +146,10 @@ export function stress(word) {
   let index = parts.findIndex((p) => ACCENTED.test(p.toLowerCase()));
   let rule = 'the written accent marks it';
   if (index < 0) {
-    const early = /[aeiouns]$/.test(low);
+    const twoConsonants = /[^aeiouáéíóúüy][ns]$/.test(low);
+    const early = /[aeiouns]$/.test(low) && !twoConsonants;
     index = parts.length - (early ? 2 : 1);
-    rule = early ? 'no accent, ends in a vowel, n or s' : `no accent, ends in ${low.at(-1)}`;
+    rule = early ? 'no accent, ends in a vowel, n or s' : `no accent, ends in ${twoConsonants ? 'two consonants' : low.at(-1)}`;
   }
   const fromEnd = parts.length - 1 - index;
   return { parts, index, kind: ['aguda', 'llana', 'esdrujula'][fromEnd] || 'sobresdrujula', secondary: -1, rule };

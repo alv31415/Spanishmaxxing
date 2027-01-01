@@ -3,11 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './helpers.js'; // first: it points the app at a throwaway data folder
-import { syllables, stress, rhyme, checkTyped, bareWord, cardKey } from '../public/shared/spanish.js';
+import { syllables, stress, rhyme, checkTyped, bareWord, cardKey, plain } from '../public/shared/spanish.js';
 import { compareTyped } from '../public/shared/typed-marks.js';
 import { letterNotes, textLetterNotes } from '../public/shared/letters.js';
 import { likeness, differences } from '../public/shared/similar.js';
-import { patternOf, checkForm, regularForms } from '../public/shared/verbs.js';
+import { patternOf, patternText, checkForm, regularForms } from '../public/shared/verbs.js';
 
 test('letters that are not said the way they look', () => {
   const show = (w) => letterNotes(w).map((n) => n.letters).join(' | ');
@@ -21,6 +21,7 @@ test('letters that are not said the way they look', () => {
   assert.equal(show('Gracias'), 'ce, ci');
   assert.equal(show('quedado'), 'que, qui | d');
   assert.equal(show('deshonra'), 'h | r');
+  assert.equal(show('subrayar'), 'r');
   for (const w of ['gato', 'mucho', 'casa', 'pero', 'agua', 'pizza', 'hobby', 'whisky', '']) assert.equal(show(w), '', w);
   assert.match(letterNotes('México')[0].how, /like j/);
   assert.equal(show('examen'), '', 'x is ks, as in English');
@@ -30,7 +31,7 @@ test('letters that are not said the way they look', () => {
 test('words split into syllables', () => {
   for (const word of ['can-sa-do', 'miér-co-les', 'pa-ís', 'bue-no', 'le-er', 'pe-rro', 'ca-lle', 'gue-rra', 'pin-güi-no', 'que-so', 'trans-por-te',
     'ins-ti-tu-to', 'ha-blar', 'bú-ho', 'prohi-bir', 'al-co-hol', 'ma-yo', 'rey', 'muy', 'a-gua', 'ciu-dad', 'pa-ra-no-ia', 'ca-ca-hua-te', 'o-í-do', 'a-e-ro-puer-to',
-    'Mé-xi-co', 'es-pa-ñol', 'es-tu-diáis', 'a-ho-ra']) {
+    'Mé-xi-co', 'es-pa-ñol', 'es-tu-diáis', 'a-ho-ra', 'sub-ra-yar', 'su-bli-me']) {
     assert.equal(syllables(word.replaceAll('-', '')).join('-'), word);
   }
 });
@@ -49,6 +50,8 @@ test('the stressed syllable follows the spelling rules', () => {
   assert.equal(stress('sol').kind, 'mono');
   const adverb = stress('rápidamente');
   assert.deepEqual([adverb.parts[adverb.secondary], adverb.parts[adverb.index]], ['rá', 'men']);
+  assert.deepEqual(['alimente', 'vehemente', 'completamente'].map((w) => stress(w).secondary), [-1, -1, 1], 'not every word in -mente is an adverb');
+  assert.equal(show('robots'), 'ro-BOTS aguda', 'an s after a consonant does not count');
   assert.deepEqual([rhyme('semana'), rhyme('mañana'), rhyme('guerra'), rhyme('niño')], ['ana', 'ana', 'erra', 'iño']);
 });
 
@@ -142,12 +145,46 @@ test('the marks never contradict the verdict, and never change what was typed', 
 test('verbs are sorted into patterns, and spelling changes are not called irregular', async () => {
   const { openDb } = await import('../lib/db.js');
   const of = (verb, tense) => patternOf(verb, tense, JSON.parse(openDb().prepare('SELECT tables FROM ref.conj WHERE verb = ?').get(verb).tables));
-  const expected = { present: { hablar: 'regular-ar', pensar: 'e-ie', dormir: 'o-ue', jugar: 'o-ue', pedir: 'e-i', seguir: 'e-i', hacer: 'yo', conocer: 'yo', tener: 'mixed', ser: 'irregular', coger: 'spelling', construir: 'y', enviar: 'accent' },
+  const expected = { present: { hablar: 'regular-ar', pensar: 'e-ie', dormir: 'o-ue', jugar: 'o-ue', pedir: 'e-i', seguir: 'e-i', hacer: 'yo', conocer: 'yo', tener: 'mixed', ser: 'irregular', coger: 'spelling', construir: 'y', enviar: 'accent',
+    prohibir: 'accent', reunir: 'accent', adquirir: 'i-ie', errar: 'irregular' },
     preterite: { buscar: 'spelling', llegar: 'spelling', tener: 'strong', pedir: 'third', leer: 'y', ser: 'irregular', vivir: 'regular-er-ir' },
     imperfect: { ir: 'irregular', tener: 'regular-er-ir' }, future: { tener: 'irregular-stem', 'oír': 'regular' },
-    subjunctive: { tener: 'yo-stem', pensar: 'stem', saber: 'irregular', dar: 'irregular', buscar: 'spelling' } };
+    subjunctive: { tener: 'yo-stem', pensar: 'stem', saber: 'irregular', dar: 'irregular', buscar: 'spelling', prohibir: 'accent' } };
   for (const [tense, verbs] of Object.entries(expected)) for (const [verb, pattern] of Object.entries(verbs)) assert.equal(of(verb, tense), pattern, `${verb}, ${tense}`);
   assert.equal(regularForms('pensar', 'present')[0], 'penso');
   assert.deepEqual(['Tuve', 'yo tuve', 'tuvé', 'tení', ''].map((t) => checkForm(t, 'tuve')), ['ok', 'ok', 'accents', 'no', null]);
-  assert.equal(checkForm('tuviese', 'tuviera'), 'ok');
+  assert.deepEqual(['tuviese', 'tuviera'].map((t) => checkForm(t, 'tuviera', 'subjunctive-past')), ['ok', 'ok']);
+  assert.equal(checkForm('hablasemos', 'habláramos', 'subjunctive-past'), 'accents');
+  assert.equal(checkForm('compse', 'compra', 'present'), 'no', 'only the past subjunctive has a twin');
+  assert.deepEqual(['tú hablas', 'tu hablas', 'tu habla'].map((t) => checkForm(t, 'hablas')), ['ok', 'accents', 'no']);
+});
+
+test('what the rules on the Practice page say is true of every verb they are shown for', async () => {
+  const { openDb } = await import('../lib/db.js');
+  const verbs = openDb().prepare('SELECT c.verb, c.tables FROM ref.conj c JOIN ref.words w ON w.word = c.verb WHERE w.rank IS NOT NULL GROUP BY c.verb').all()
+    .map((r) => [r.verb, JSON.parse(r.tables)]).filter(([, t]) => ['present', 'preterite', 'subjunctive'].every((k) => t[k].every(Boolean)));
+  const FEW = new Set(['cernir', 'discernir', 'concernir', 'hendir']); // the rule says "most -ir verbs" because of these
+  const met = { strong: 0, stem: 0, y: 0 };
+  for (const [verb, t] of verbs) {
+    if (patternOf(verb, 'preterite', t) === 'strong') { // -ieron, but -eron after a j
+      met.strong++;
+      assert.match(t.preterite[5], /jeron$|[^j]ieron$/, verb);
+    }
+    if (patternOf(verb, 'subjunctive', t) === 'stem') { // nosotros changes only in -ir verbs with an e or o, to i or u
+      met.stem++;
+      const stem = verb.slice(0, -2), vowel = /([eo])[^aeiou]*$/.exec(stem)?.[1];
+      const changes = plain(t.subjunctive[3]).startsWith(plain(stem).slice(0, -1)) === false;
+      if (verb.endsWith('ir') && vowel && !FEW.has(verb)) assert.ok(changes, `${verb}: ${t.subjunctive[3]}`);
+      else if (verb.endsWith('ir')) assert.ok(!changes, `${verb}: ${t.subjunctive[3]}`);
+    }
+    if (patternOf(verb, 'present', t) === 'y') { // construyo, construimos
+      met.y++;
+      assert.deepEqual(t.present.map((f) => /y/.test(f)), [true, true, true, false, false, true], verb);
+    }
+  }
+  assert.ok(met.strong > 15 && met.stem > 20 && met.y > 5, JSON.stringify(met));
+  assert.match(patternText('preterite', 'strong')[1], /dijeron/);
+  assert.match(patternText('subjunctive', 'stem')[1], /durmamos/);
+  assert.match(patternText('present', 'y')[1], /construyo/);
+  assert.match(patternText('preterite', 'y')[1], /written y/);
 });

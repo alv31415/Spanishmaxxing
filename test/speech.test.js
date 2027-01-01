@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './helpers.js'; // first: it points the app at a throwaway data folder
-import { pickVoice, speech } from '../lib/speech.js';
+import { pickVoice, speech, withoutPictures } from '../lib/speech.js';
 
 const LIST = `Albert              en_US    # Hello! My name is Albert.
 Eddy (Spanish (Spain)) es_ES    # ¡Hola! Me llamo Eddy.
@@ -15,6 +15,11 @@ test('the voice is always one of Spain, and a better version is preferred', () =
   assert.equal(pickVoice(LIST.normalize('NFD')), 'Mónica (Spanish (Spain))');
   assert.equal(pickVoice(LIST + '\nJorge (Enhanced)    es_ES    # ¡Hola! Me llamo Jorge.'), 'Jorge (Enhanced)');
   assert.equal(pickVoice('Albert              en_US    # Hello!'), null, 'never a voice of another language');
+});
+
+test('pictures are not read out by name, and letters, numbers and accents stay', () => {
+  assert.equal(withoutPictures('café ☕ 👍🏽 🇪🇸').trim(), 'café');
+  assert.equal(withoutPictures('¿Son las 3, niño? #1 *'), '¿Son las 3, niño? #1 *');
 });
 
 test('text is read aloud as a WAV file, whatever characters it holds', async (t) => {

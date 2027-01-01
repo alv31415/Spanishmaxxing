@@ -6,7 +6,8 @@
 import { h, fill } from './dom.js';
 import { api } from './api.js';
 import { toast, plural, withBusy, es } from './common.js';
-import { AUTO_TRANSLATED, FIRST_LINE_USED, IN_YOUR_CARDS } from '../shared/messages.js';
+import { AUTO_TRANSLATED, IN_YOUR_CARDS, columnsRead, firstLineDoubt } from '../shared/messages.js';
+import { latestOnly } from '../shared/latest-only.js';
 
 const small = (text) => h('div', { class: 'muted' }, text);
 const table = (titles, rows) => h('div', { class: 'scroll-x' }, h('table', { class: 'changes' }, h('tr', {}, titles.map((t) => h('th', {}, t))), rows));
@@ -42,7 +43,7 @@ export function listLink({ checkSwitch, added, changed }) {
   const allowed = h('div');
   const address = h('input', { type: 'url', placeholder: 'https://…', autocomplete: 'off', spellcheck: false, 'aria-label': 'Link to a word list' });
   const look = h('button', { class: 'btn', type: 'submit' }, 'Preview');
-  let turn = 0; // when a second link is previewed while the first is still downloading, the second wins
+  const beginPreview = latestOnly(); // when a second link is previewed while the first is still downloading, the second wins
   const problem = (message) => fill(result, h('p', { class: 'problem small' }, message));
 
   /**
@@ -63,17 +64,18 @@ export function listLink({ checkSwitch, added, changed }) {
 
   async function see(e) {
     e.preventDefault();
-    const mine = ++turn;
+    const stillLatest = beginPreview();
     fill(result);
     try {
       const seen = await withBusy(look, 'Downloading…', () => withYourYes((trust) => api('POST', '/lists/link/preview', { url: address.value, trust })));
-      if (seen && mine === turn) show(seen);
-    } catch (err) { if (mine === turn) problem(err.message); }
+      if (seen && stillLatest()) show(seen);
+    } catch (err) { if (stillLatest()) problem(err.message); }
   }
 
   function show(seen) {
     const n = seen.counts, out = n.twice + n.bad;
-    const close = (label) => h('button', { class: 'btn', type: 'button', onclick: () => { turn++; fill(result); } }, label);
+    const doubt = firstLineDoubt(seen); // '' when the first line was surely column names
+    const close = (label) => h('button', { class: 'btn', type: 'button', onclick: () => { beginPreview(); fill(result); } }, label);
     const read = [['Spanish', seen.columns.spanish], ['English', seen.columns.english]].filter(([, from]) => from).map(([name, from]) => (from === name ? from : `${from} → ${name}`));
     const name = h('input', { type: 'text', value: seen.name, maxLength: 40, id: 'link-list-name' });
     let placement = false;
@@ -92,7 +94,7 @@ export function listLink({ checkSwitch, added, changed }) {
         });
       } catch (e) { toast(e.message); return; }
       if (!list) return;
-      turn++;
+      beginPreview(); // a preview still on its way must not appear over the list just added
       address.value = '';
       fill(result);
       added(list, placement);
@@ -100,8 +102,8 @@ export function listLink({ checkSwitch, added, changed }) {
 
     fill(result,
       h('p', {}, h('b', {}, `${plural(n.words, 'word')} from ${seen.site}. `),
-        h('span', { class: 'muted' }, seen.headerless ? 'No column names found, so the columns were read in this order: ' : 'Columns read: ', read.join(', '), '.')),
-      !seen.headerless && !seen.columns.english && !/^spanish$/i.test(seen.columns.spanish) ? h('p', { class: 'small' }, FIRST_LINE_USED) : null,
+        h('span', { class: 'muted' }, columnsRead(seen.headerless, read))),
+      doubt ? h('p', { class: 'small' }, doubt) : null,
       n.have ? h('p', { class: 'small' }, `${n.have} of them ${n.have === 1 ? 'is' : 'are'} already in your cards, which won’t change.`) : null,
       n.guessed ? h('details', {},
         h('summary', { class: 'small' }, `${plural(n.guessed, 'word')} without English, so the card will use the dictionary’s translation and be marked for you to check`),

@@ -10,8 +10,10 @@ import { story, describe, draft } from '../lib/lookup.js';
 import { equivalents } from '../lib/latin-american.js';
 import { latinAmericanRows, PERSONS } from '../public/shared/verbs.js';
 import { nextDrill, answerDrill } from '../lib/practice.js';
+import { CHOICE_SENTENCES } from '../lib/practice-sentences.js';
 import { cleanEtymology, kin, parseEntry } from '../lib/wiktionary.js';
 import { openDb, setSettings } from '../lib/db.js';
+import { wordsOf } from '../public/shared/spanish.js';
 
 test('the dictionary finds forms, articles and the right reading', () => {
   assert.equal(lookupWord('casando').lemma, 'casar');
@@ -170,6 +172,47 @@ test('practice: a new pattern comes with a lesson, and the rule never gives the 
   }
 });
 
+test('ser or estar, por or para: each sentence has one gap, one answer, and none of the other words', () => {
+  const formsOfVerb = (verb) => Object.entries(JSON.parse(openDb().prepare('SELECT tables FROM ref.conj WHERE verb = ?').get(verb).tables));
+  const inUse = (verb) => new Set(formsOfVerb(verb).filter(([tense, forms]) => Array.isArray(forms) && !/preterite|past/.test(tense)).flatMap(([, forms]) => forms));
+  const sides = { 'ser-estar': [inUse('ser'), inUse('estar')], 'por-para': [new Set(['por']), new Set(['para'])] };
+  for (const [name, sentences] of Object.entries(CHOICE_SENTENCES)) {
+    const count = [0, 0];
+    for (const [spanish, english] of sentences) {
+      const pieces = spanish.split('*');
+      assert.equal(pieces.length, 3, spanish);
+      const side = sides[name].findIndex((forms) => forms.has(pieces[1].toLowerCase()));
+      assert.ok(side >= 0 && english, spanish);
+      count[side]++;
+      assert.equal(wordsOf(spanish).filter((w) => sides[name].some((forms) => forms.has(w))).length, 1, spanish);
+    }
+    assert.equal(count[0], count[1], `${name}: the same number for each word`);
+    assert.equal(new Set(sentences.map(([s]) => s)).size, sentences.length, 'none twice');
+  }
+});
+
+test('practice: an example sentence is decent, and shows the person and the tense asked for', () => {
+  setSettings({ drills: ['present', 'preterite', 'imperfect', 'subjunctive'] });
+  const add = openDb().prepare('INSERT INTO drills(key, first_at, state, due, stability, difficulty, reps, lapses) VALUES(?, 0, 2, 0, 1, 5, 1, 0)');
+  let sentences = 0;
+  for (const key of ['present:e-ie', 'present:regular-ar', 'present:regular-er', 'preterite:regular-ar', 'preterite:regular-er-ir', 'imperfect:regular-ar', 'subjunctive:yo-stem', 'subjunctive:irregular']) {
+    openDb().exec('DELETE FROM drills');
+    add.run(key);
+    for (let i = 0; i < 60; i++) {
+      const { drill: d } = nextDrill();
+      assert.ok(!['militar', 'placer'].includes(d.verb), 'common only as another word');
+      if (d.verb === 'suceder') assert.match(d.person, /^(él|ellos)/, 'nobody says "yo sucedo"');
+      if (!d.sentence) continue;
+      sentences++;
+      const text = d.sentence.before + d.answer + d.sentence.after;
+      assert.doesNotMatch(text, /encul|verga(?!\p{L})|chinga|cojones|mierda|semen/iu);
+      if (key.startsWith('preterite') && /regular-(ar|er-ir)/.test(key)) assert.ok(!(d.person === 'nosotros' && /[ai]mos$/.test(d.answer) && !/er$/.test(d.verb)), `also the present: ${text}`);
+      if (key.startsWith('subjunctive')) assert.match(d.sentence.before, /que|cuando|aunque|quizá|ojalá|como|donde|si/iu, `may be a command: ${text}`);
+    }
+  }
+  assert.ok(sentences > 30, `${sentences} sentences`);
+});
+
 test('words that differ in Latin America are found in any form, both ways round', () => {
   const found = (text) => equivalents(text).map((e) => [e.word, e.place, e.others[0].word]);
   assert.deepEqual(found('los coches'), [['coche', 'Latin America', 'carro']]);
@@ -179,6 +222,8 @@ test('words that differ in Latin America are found in any form, both ways round'
   assert.deepEqual(found('el carné de conducir').map((e) => e[0]), ['carné de conducir'], 'the phrase, not also the verb inside it');
   assert.deepEqual(found('el camión'), [], 'a lorry in Spain: calling it autobús would mislead');
   assert.deepEqual(found('Tengo hambre'), []);
+  for (const text of ['No cometas errores', 'Yo paro aquí', 'Te mando un beso', 'El papa', 'Dos metros de altura', 'Estoy pendiente de ti', 'Tira de la cuerda']) assert.deepEqual(found(text), [], text);
+  for (const [text, word] of [['la cometa', 'cometa'], ['Estoy en paro', 'paro'], ['la papa', 'papa'], ['Compro fresas', 'fresa'], ['el metro', 'metro'], ['los pendientes', 'pendiente']]) assert.equal(found(text)[0]?.[0], word, text);
   assert.match(equivalents('coger')[0].warning, /vulgar/);
   assert.deepEqual(describe('el coche').equivalents, equivalents('el coche'));
   assert.deepEqual(wordDetail('coche').equivalents, equivalents('coche'));

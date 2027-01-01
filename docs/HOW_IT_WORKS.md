@@ -50,6 +50,7 @@ Step 1 also sends how many times the card had been answered when you saw it. If 
 | `lib/breakdown.js` | How words are built and where they come from; everything the side panel shows |
 | `lib/similar.js` | Lookalikes in your deck, and the mix-ups you actually made |
 | `lib/practice.js` | The Practice queue: patterns, questions, gap sentences |
+| `lib/practice-sentences.js` | The sentences of *ser/estar* and *por/para*, written by hand |
 | `lib/false-friends.js` | Spanish words that look like a different English word |
 | `lib/latin-american.js` | Everyday words that differ between Spain and Latin America |
 | `lib/grammar.js` | "How this sentence works": what each word does in a sentence, and its patterns |
@@ -276,7 +277,7 @@ So `counts()` and `nextCard()` never look at all of them. `newCardsInOrder()` re
 
 ### Syllables and stress (`public/shared/spanish.js`)
 
-Spanish spelling says exactly where a word is stressed, so no dictionary is needed. `syllables()` groups the vowels (two strong vowels split, *le-er*; a weak one joins its neighbour, *bue-no*, unless it carries an accent, *pa-ís*), then shares out the consonants between them. `stress()` applies the school rule: a written accent marks the syllable; otherwise words ending in a vowel, n or s stress the second-to-last, and the rest the last.
+Spanish spelling says exactly where a word is stressed, so no dictionary is needed. `syllables()` groups the vowels (two strong vowels split, *le-er*; a weak one joins its neighbour, *bue-no*, unless it carries an accent, *pa-ís*), then shares out the consonants between them. `stress()` applies the school rule: a written accent marks the syllable; otherwise words ending in a vowel, n or s stress the second-to-last, and the rest the last. An s after another consonant does not count (*ro-bots*), and sub- keeps its b before an r (*sub-ra-yar*). Adverbs in -mente keep the stress of their adjective as a second one; words that only look like them (*alimente*, *vehemente*) are listed in `NOT_ADVERBS`.
 
 Compared with the hyphenations and pronunciations in Wiktionary, the syllables agree for over 99% of about 155,000 words, and the stress for 99.8%. The rest are almost all English loanwords such as *software*.
 
@@ -331,11 +332,17 @@ A new pattern is taught before it is asked. `verbLesson()` sends when the tense 
 
 The forms always come from the dictionary. `patternOf()` only sorts them, by comparing the real forms with what a regular verb would have. Spelling changes that keep the sound (*busqué*, *cojo*) are their own pattern and are not called irregular.
 
-Verbs come from your deck first, then from the most common ones. When an example sentence uses the form, the question is that sentence with a gap. *ser/estar* and *por/para* use only sentences containing exactly one of the two.
+Verbs come from your deck first, then from the most common ones. When a suitable example sentence uses the form, the question is that sentence with a gap; otherwise it is asked without one. Wiktionary's examples were not written as exercises, so two things are checked. Vulgar ones are left out (`VULGAR`, and the examples of words that are only vulgar). And `fits()` asks whether the sentence shows the person and the tense: *trabajamos* is present and past, *comía* is *yo* and *él*, and *siga las instrucciones* is a command, so those are dropped unless the sentence itself settles it.
+
+Verbs such as *suceder* and *llover* are asked only in the third person (`personsOf()`).
+
+The sentences of *ser/estar* and *por/para* are written by hand in `lib/practice-sentences.js`. They used to be Wiktionary's too, but in many of those both words are right (*¿por qué eres / estás tan triste?*), and no rule can see that.
+
+The rule shown for a pattern has to be true of every verb in it. `patternText()` gives the label and the rule, with another text where a pattern works differently in one tense, and a test in `test/text.test.js` compares the rules that are easiest to get wrong with the real forms.
 
 ### Spain and Latin America (`lib/latin-american.js`)
 
-The app teaches the Spanish of Spain. `equivalents()` finds words of a text that are different in Latin America, in any form (*aparqué* → *estacionar*), and the other way round (*carro* → *coche*). The list is written by hand, because the region labels in Wiktionary are too uneven to pair words up automatically. The server always sends what it finds; the page shows it only when the setting `latinAmerica` is on. A verb table can be switched to Latin America on the spot: `latinAmericanRows()` puts *ustedes*, with the form of *ellos*, in the place of *vosotros*.
+The app teaches the Spanish of Spain. `equivalents()` finds words of a text that are different in Latin America, in any form (*aparqué* → *estacionar*), and the other way round (*carro* → *coche*). The list is written by hand, because the region labels in Wiktionary are too uneven to pair words up automatically. Some of its nouns are spelled like a verb form or have another meaning: `asNoun()` keeps *yo paro* from being unemployment, and `SAME_EVERYWHERE` lists the rest (*el papa* is the Pope, *la papa* a potato). The server always sends what it finds; the page shows it only when the setting `latinAmerica` is on. A verb table can be switched to Latin America on the spot: `latinAmericanRows()` puts *ustedes*, with the form of *ellos*, in the place of *vosotros*.
 
 ### How a sentence works (`lib/grammar.js`)
 
@@ -524,7 +531,7 @@ The `routes` array is the table of contents of the backend: each entry is a meth
 
 Most routes are one line that calls a function in `lib/`. That is deliberate: a route says *what* is offered, and the decisions (for example, what to show when the AI does not answer, in `lib/lookup.js`) live where the tests can call them without starting a server.
 
-Below the list, `handle()` is the plumbing every request goes through: work out the path, check the request comes from the app's own page, find the matching route, read the body as JSON, call the route's function, and send back what it returns as JSON. The one exception is `/api/speech`, which returns a sound: `lib/speech.js` has the Mac's `say` command read the text, because browsers do not all offer the same voices. That takes about a second, so Review and Practice ask for it (`prepare()` in `public/ui/speak.js`) as soon as a card appears. `speak()` says whether there was sound. On a computer without a Spanish voice you are told so at every play button you press, but only once when the app reads something aloud by itself (`auto`).
+Below the list, `handle()` is the plumbing every request goes through: work out the path, check the request comes from the app's own page, find the matching route, read the body as JSON, call the route's function, and send back what it returns as JSON. The one exception is `/api/speech`, which returns a sound: `lib/speech.js` has the Mac's `say` command read the text, because browsers do not all offer the same voices. That takes one to two seconds (one more the first time, when the voice is looked up), so Review and Practice ask for it (`prepare()` in `public/ui/speak.js`) as soon as a card appears. `speak()` says whether there was sound. On a computer without a Spanish voice you are told so at every play button you press, but only once when the app reads something aloud by itself (`auto`).
 
 **Who may ask.** `checkOrigin()` refuses any request that another website made, or that was addressed to this computer under a foreign name. That leaves one gap: a plain link. A link to `http://localhost:4757/api/story?text=…` clicked in a mail arrives looking like an address you typed yourself, and that address can ask the AI, which costs credits. So every address that can spend credits also wants the header `x-spanishmaxxing: page` (`onlyFromThePage()`). The app's pages add it to every request (`public/ui/api.js`); a link cannot add a header, and a page of another website may not.
 
@@ -538,7 +545,7 @@ Below the list, `handle()` is the plumbing every request goes through: work out 
 | 409 | It clashes with what is stored | a duplicate card; a card that was already answered |
 | 500 | A bug in the app | anything thrown without a status |
 
-Only a 500 is printed in the terminal, so the terminal shows real bugs and nothing else.
+Of these, only a 500 is printed in the terminal. The terminal also says when something done in the background failed, where there is no page to tell: a word list that could not add today's words or could not be checked for updates, an AI answer that could not be used, and a backup that could not be read. So what the terminal shows is always worth reading.
 
 **Starting.** `start(port)` creates the server. Running `node server.js` calls it for you; the tests and the sandbox script import the file and call `start()` themselves, the tests with port 0, which means "any free port". A port can have only one program listening on it, so a second copy cannot start. `startInTerminal()` turns that error into one sentence with the address to open; the launcher opens the copy that is already running, after checking by the name in `/api/state` that it is this app (`isOurs()`).
 
@@ -642,6 +649,7 @@ Colours are variables at the top of the file. Each holds a pair, `light-dark(#fb
 | Change learning steps or intervals | `STEPS` and `schedule()` in `lib/fsrs.js` |
 | Change the order cards appear | `nextCard()` in `lib/scheduler.js` |
 | Add a false friend | `lib/false-friends.js` |
+| Add a *ser/estar* or *por/para* sentence | `lib/practice-sentences.js`, which says what to check |
 | Add a word that differs in Latin America | `WORDS` in `lib/latin-american.js` |
 | Change what counts as an example of a word | `uses()` and `readingsAt()` in `lib/examples.js`, with a case in `test/examples.test.js`. Where a word ends and a sentence begins: `WORDS_MAX` in `public/shared/spanish.js` |
 | Add a sentence pattern | `PATTERNS` in `lib/grammar.js`, with an example in `test/grammar.test.js` |
@@ -665,7 +673,7 @@ Adding a column to a table that already exists takes two edits in `lib/db.js`: a
 
 When you fix a bug, add a test that fails without the fix. Put it in the file for that area (`test/scheduler.test.js`, `test/notes.test.js`, …), name it after the behaviour it protects, and copy the shape of a neighbouring test. Any new file named `test/<something>.test.js` is picked up by `npm test` automatically; start it with `import './helpers.js'`.
 
-Three things to know about the tests. They use the real dictionary, so it must have been built once (by starting the app, or with `npm run setup`). The deck is emptied after every test, so each one starts from nothing and cannot depend on the one before it. That deck is a throwaway one: `helpers.js` names a temporary folder before the app is loaded, and `lib/throwaway.js` stops any test that would still open a deck or an `.env` somewhere else. And `helpers.js` has what most tests need: `withNotes()` makes cards, `withServer()` starts a server on a free port, and `withFakeAi()` answers in place of the AI, so a test can check what was sent and what happens with any answer, good or broken, without spending anything.
+Three things to know about the tests. They use the real dictionary, so it must have been built once (by starting the app, or with `npm run setup`). The deck is emptied after every test, so each one starts from nothing and cannot depend on the one before it. That deck is a throwaway one: `helpers.js` names a temporary folder before the app is loaded, and `lib/throwaway.js` stops any test that would still use a deck, an `.env` or a sandbox somewhere else. And `helpers.js` has what most tests need: `withNotes()` makes cards, `withServer()` starts a server on a free port, and `withFakeAi()` answers in place of the AI, so a test can check what was sent and what happens with any answer, good or broken, without spending anything.
 
 ### Trying changes safely: the sandbox
 

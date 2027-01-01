@@ -11,12 +11,12 @@ const url = (file) => new URL(file, import.meta.url).href;
 /** Loads a file of the app in a program of its own, as `node --test` would, with these settings. Loading opens nothing by itself. */
 function load(file, settings, { as = 'test' } = {}) {
   const env = { ...process.env, ...settings };
-  for (const name of ['SPANISH_DATA_DIR', 'SPANISH_ENV_FILE', 'NODE_TEST_CONTEXT']) if (!(name in settings)) delete env[name];
+  for (const name of ['SPANISH_DATA_DIR', 'SPANISH_ENV_FILE', 'SPANISH_SANDBOX_DIR', 'NODE_TEST_CONTEXT']) if (!(name in settings)) delete env[name];
   if (as === 'test') env.NODE_TEST_CONTEXT = 'child-v8';
   return spawnSync(process.execPath, ['--input-type=module', '-e', `await import(${JSON.stringify(url(file))}); console.log('loaded');`], { env, encoding: 'utf8', timeout: 20000 });
 }
 
-test('a test that would open a deck or an .env outside the temporary folder is stopped before it does', () => {
+test('a test that would use a deck, an .env or a sandbox outside the temporary folder is stopped before it does', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'spanish-throwaway-'));
   try {
     const safe = { SPANISH_DATA_DIR: dir, SPANISH_ENV_FILE: path.join(dir, '.env') };
@@ -25,10 +25,12 @@ test('a test that would open a deck or an .env outside the temporary folder is s
       ['another folder of yours', '../lib/db.js', { SPANISH_DATA_DIR: path.join(path.dirname(process.execPath), 'my-cards') }],
       ['the temporary folder left again', '../lib/db.js', { SPANISH_DATA_DIR: path.join(dir, '..', '..', 'my-cards') }],
       ['the real .env', '../lib/ai.js', { SPANISH_DATA_DIR: dir }],
+      ['the real sandbox, whose deck --reset deletes', '../scripts/sandbox.js', { ...safe, PORT: '0', SPANISH_NO_BROWSER: '1' }],
     ]) {
       const r = load(file, settings);
       assert.equal(r.status, 1, why);
       assert.match(r.stderr, /Stopped: a test was about to use/, why);
+      assert.equal(r.stdout, '', `${why}: stopped before anything else was done`); // the sandbox script would have said that it starts, after its wiping
     }
     assert.match(load('../lib/ai.js', safe).stdout, /loaded/);
     assert.match(load('../lib/db.js', {}, { as: 'app' }).stdout, /loaded/, 'the app itself is not stopped');

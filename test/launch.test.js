@@ -74,11 +74,11 @@ test('the sandbox wipes nothing while another one is open', async () => {
 });
 
 test('--copy leaves the sandbox as it was when there is no deck to copy, and replaces it when there is', () => {
-  // The script alone in a folder of its own: it looks for the real deck beside itself, and must not find yours.
+  // The script, with the one file it needs, in a folder of its own: it looks for the real deck beside itself, and must not find yours.
   const app = folder('sandbox-copy'), box = path.join(app, 'box'), deck = path.join(box, 'user.db'), real = path.join(app, 'data', 'user.db');
-  for (const dir of ['scripts', 'data', 'box']) mkdirSync(path.join(app, dir));
+  for (const dir of ['scripts', 'lib', 'data', 'box']) mkdirSync(path.join(app, dir));
   writeFileSync(path.join(app, 'package.json'), '{"type":"module"}');
-  writeFileSync(path.join(app, 'scripts', 'sandbox.js'), readFileSync(new URL('../scripts/sandbox.js', import.meta.url)));
+  for (const file of ['scripts/sandbox.js', 'lib/throwaway.js']) writeFileSync(path.join(app, file), readFileSync(new URL('../' + file, import.meta.url)));
   writeFileSync(path.join(app, 'server.js'), 'export const startInTerminal = async () => {};');
   const run = () => spawnSync(process.execPath, [path.join(app, 'scripts', 'sandbox.js'), '--copy'], { env: { ...process.env, PORT: '0', SPANISH_SANDBOX_DIR: box }, encoding: 'utf8', timeout: 20000 });
   writeFileSync(deck, 'what the sandbox held');

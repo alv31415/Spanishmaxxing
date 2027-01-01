@@ -22,7 +22,7 @@ const RULES = [
   ['z', /z/, 'like th in “think”; in Latin America, like s'],
   ['v', /v/, 'the same sound as b'],
   ['rr', /rr/, 'rolled: the tongue taps several times'],
-  ['r', /^r|(?<=[nls])r/, 'rolled here, like rr'],
+  ['r', /^r|(?<=[nls]|^sub)r/, 'rolled here, like rr'],
   ['d', /(?<=[aeiouáéíóú])d(?=[aeiouáéíóú])/, 'between vowels, soft, like th in “this”'],
   ['d', /(?<=[aeiouáéíóú])d$/, 'at the end, very soft, often barely heard'],
   ['x', /^x/, 'at the start of a word, like s'],

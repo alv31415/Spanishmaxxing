@@ -59,21 +59,26 @@ export const PATTERNS = {
   regular: ['regular', 'The ending goes straight on the infinitive.'],
   yo: ['only yo is irregular', 'Only the yo form is unusual; the rest are regular.'],
   'e-ie': ['e → ie', 'The e becomes ie when it is stressed, so not in nosotros and vosotros.'],
-  'o-ue': ['o → ue', 'The o becomes ue when it is stressed, so not in nosotros and vosotros.'],
+  'o-ue': ['o → ue', 'The o (the u in jugar) becomes ue when it is stressed, so not in nosotros and vosotros.'],
+  'i-ie': ['i → ie', 'The i becomes ie when it is stressed, so not in nosotros and vosotros.'],
   'e-i': ['e → i', 'The e becomes i when it is stressed, so not in nosotros and vosotros.'],
-  stem: ['stem change', 'The stem changes when it is stressed, as in the present.'],
+  stem: ['stem change', 'The stem changes when it is stressed, as in the present. In most -ir verbs, an e or o also changes in nosotros and vosotros, to i or u: sintamos, durmamos.'],
   'yo-stem': ['built on the yo form', 'Take the present yo form, drop the -o, add the ending: tengo → tenga.'],
   accent: ['written accent', 'The i or u takes a written accent, because the stress falls on it.'],
   spelling: ['spelling change', 'Only the spelling changes, to keep the sound: busqué, llegué, empecé, cojo.'],
   third: ['only the third persons change', 'e becomes i, or o becomes u, in él/ella and ellos/ellas only.'],
   y: ['i → y', 'Between two vowels the i is written y.'],
-  strong: ['new stem, unstressed endings', 'A stem of its own with -e, -iste, -o, -imos, -isteis, -ieron and no written accents.'],
+  strong: ['new stem, unstressed endings', 'A stem of its own with -e, -iste, -o, -imos, -isteis, -ieron and no written accents. After a j, -ieron becomes -eron: dijeron.'],
   'irregular-stem': ['shortened stem', 'Regular endings on an irregular stem.'],
   'from-preterite': ['built on the preterite', 'Take the ellos form of the preterite, drop -ron, add -ra: tuvieron → tuviera.'],
   mixed: ['irregular yo and stem change', 'The yo form is unusual, and the stem changes in the others.'],
   irregular: ['irregular', 'These few very common verbs have to be learned one by one.'],
 };
 export const PATTERN_ORDER = Object.keys(PATTERNS);
+/** The same pattern, seen from another tense: leyó has a y in place of the i, but construyo has one more letter. */
+const IN_THIS_TENSE = { 'present:y': ['added y', 'A y comes before the ending, except in nosotros and vosotros: construyo, construimos.'] };
+/** What to call a pattern in this tense, and its rule: [label, rule]. */
+export const patternText = (tense, pattern) => IN_THIS_TENSE[`${tense}:${pattern}`] ?? PATTERNS[pattern];
 
 /**
  * stem + ending, spelled so that it keeps its sound: busc + é -> busqué, cog + o -> cojo, sigu + o -> sigo.
@@ -102,9 +107,9 @@ export function patternOf(verb, tense, tables) {
   const only = (...allowed) => off.every((i) => allowed.includes(i));
   const accentsOnly = off.every((i) => plain(forms[i]) === plain(reg[i]));
   if (spellingOnly) return 'spelling';
-  const accented = accentsOnly && /[íú][aeo]/.test(forms[2]); // envía, continúa; not dé, which only looks accented
+  const accented = accentsOnly && /[íú]/.test(forms[2]); // envía, continúa, prohíbe; not dé, which only looks accented
   if (tense === 'present') {
-    for (const [key, from, to] of [['e-ie', 'e', 'ie'], ['o-ue', 'o', 'ue'], ['o-ue', 'u', 'ue'], ['e-i', 'e', 'i']]) {
+    for (const [key, from, to] of [['e-ie', 'e', 'ie'], ['o-ue', 'o', 'ue'], ['o-ue', 'u', 'ue'], ['i-ie', 'i', 'ie'], ['e-i', 'e', 'i']]) {
       const at = stem.lastIndexOf(from);
       if (at < 0) continue;
       const changed = stem.slice(0, at) + to + stem.slice(at + 1);
@@ -113,7 +118,7 @@ export function patternOf(verb, tense, tables) {
     }
     if (accented) return 'accent';
     if (only(0, 4) && plain(forms[4]) === plain(reg[4])) return 'yo';
-    return /y/.test(forms[1]) && !/y/.test(verb) && !/y/.test(forms[3]) && verb !== 'oír' ? 'y' : 'irregular';
+    return /[uü]ir$/.test(verb) && /y/.test(forms[0]) ? 'y' : 'irregular';
   }
   if (tense === 'preterite') {
     if (/y/.test(forms[2]) && !/y/.test(verb)) return 'y';
@@ -124,7 +129,7 @@ export function patternOf(verb, tense, tables) {
   if (tense === 'imperfect') return accentsOnly ? 'regular-er-ir' : 'irregular';
   if (tense === 'future' || tense === 'conditional') return accentsOnly ? 'regular' : 'irregular-stem';
   if (tense === 'subjunctive') {
-    if (accented || /[íú]e$/.test(forms[2]) && accentsOnly) return 'accent';
+    if (accented) return 'accent';
     const yo = tables.present[0];
     const onYo = yo.endsWith('o') && forms.every((f, i) => plain(f) === plain(yo.slice(0, -1) + ENDINGS.subjunctive[cls === 'ar' ? 'ar' : 'er'][i]));
     if (onYo) return 'yo-stem';
@@ -133,14 +138,18 @@ export function patternOf(verb, tense, tables) {
   return 'from-preterite';
 }
 
-/** Checks a typed verb form: 'ok', 'accents' (right letters, wrong accent), 'no', or null when empty. */
-export function checkForm(typed, answer) {
-  // a subject in front is fine ("yo tengo"), and so is the -se twin of the past subjunctive (tuviese = tuviera)
+/**
+ * Checks a typed verb form: 'ok', 'accents' (right letters, wrong accent), 'no', or null when empty.
+ * A subject in front is fine ("yo tengo"); "tu tienes" is right but for the accent of tú.
+ * In the past subjunctive (`tense`) the -se twin is as good: tuviese = tuviera.
+ */
+export function checkForm(typed, answer, tense = '') {
   const tidy = (s) => String(s ?? '').normalize('NFC').toLowerCase().trim().replace(/[¡!¿?.,]/g, '')
-    .replace(/^(yo|tú|él|ella|usted|nosotros|nosotras|vosotros|vosotras|ellos|ellas|ustedes)\s+/, '').trim();
+    .replace(/^(yo|tú|tu|él|el|ella|usted|nosotros|nosotras|vosotros|vosotras|ellos|ellas|ustedes)\s+/, '').trim();
   const t = tidy(typed);
   if (!t) return null;
-  const twin = /r(a|as|amos|ais|an)$/.test(answer) ? answer.replace(/r(a|as|amos|ais|an)$/, (_, e) => 's' + e.replace('a', 'e')) : answer;
-  if (t === answer || t === twin) return 'ok';
-  return plain(t) === plain(answer) ? 'accents' : 'no';
+  const bareSubject = /^\s*[¡¿]?\s*(tu|el)\s/i.test(typed); // tu and el without their accent are "your" and "the"
+  const twin = tense === 'subjunctive-past' ? answer.replace(/r(a|as|amos|ais|an)$/, (_, e) => 's' + e.replace('a', 'e')) : answer;
+  if (t === answer || t === twin) return bareSubject ? 'accents' : 'ok';
+  return plain(t) === plain(answer) || plain(t) === plain(twin) ? 'accents' : 'no';
 }
