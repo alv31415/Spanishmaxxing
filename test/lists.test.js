@@ -1,96 +1,23 @@
-// Ready-made word lists: reading the downloaded file (lib/zip.js, lib/spanishforge.js), fetching, the daily
-// feed, "More now", the check, following changes at the source (lib/wordlists.js), and the two daily limits
-// on new cards (lib/scheduler.js). No test touches the internet: they hand over a small ZIP made here.
+// The word lists you have (lib/wordlists.js): fetching one or adding one from a link, the daily feed,
+// "More now", the check, and the two daily limits on new cards (lib/scheduler.js).
 // Run all tests with: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
 import { DAY, MIN, quietDay, withServer, zipOf } from './helpers.js'; // first: it points the app at a throwaway data folder
+import { fails, ENTRIES, WORDS, get, state, listCards, idOf, start, studyAll, source, change, PUBLIC, internet, file, moved, LINK, LINK_FILE, LINK_WORDS, HEAD, play, long, count, listed, card, tagsOf, add, poster, OTHER } from './list-helpers.js';
+import { openDb, backupFile, getSettings, setSettings, migrate, MIGRATIONS } from '../lib/db.js';
+import { createNote, deleteNote, getNote, updateNote } from '../lib/notes.js';
+import { nextCard, answer, counts } from '../lib/scheduler.js';
+import { uploadBackup } from '../lib/backup.js';
+import { playNetwork } from '../lib/link.js';
+import { fetchList, removeList, updateList, feedLists, moreNow, checkWords, judgeWord, previewLink, addLink } from '../lib/wordlists.js';
+import { checkLists, listUpdate, applyListUpdate } from '../lib/list-updates.js';
 
-const { openDb, setSettings } = await import('../lib/db.js');
-const { createNote, deleteNote, getNote } = await import('../lib/notes.js');
-const { nextCard, answer, counts } = await import('../lib/scheduler.js');
-const { fileFromZip } = await import('../lib/zip.js');
-const { readLevel } = await import('../lib/spanishforge.js');
-const { fetchList, removeList, updateList, feedLists, moreNow, checkWords, judgeWord, listLists } = await import('../lib/wordlists.js');
-const { checkLists, listUpdate, applyListUpdate, ignoreListUpdate, listChanges } = await import('../lib/list-updates.js');
 const db = openDb();
+const FILE = LINK_FILE; // the sample file of a list from a link (list-helpers.js)
 
-const zip = (entries) => zipOf('phrases.json', JSON.stringify(entries));
-/** One entry of the source: w('gato', 'cat', { rank: 5, gender: 'm' }). A gender makes it a noun. */
-const w = (spanishText, english, { level = 'A1', rank = null, gender = null, pos = gender ? 'noun' : 'verb', spain = null } = {}) => ({
-  spanishText, englishText: english.split('; ')[0], englishVariants: english.split('; ').slice(1), cefr: level, partOfSpeech: pos, gender, frequencyRank: rank,
-  regionalVariants: spain ? [{ text: spain, region: 'spain' }] : [], forms: [],
-});
-const ENTRIES = [
-  w('manzana', 'apple', { rank: 30, gender: 'f' }), w('de', 'of; from', { rank: 1, pos: 'preposition' }), w('perro', 'dog', { rank: 40, gender: 'm' }),
-  w('comer', 'to eat', { rank: 20 }), w('sandía', 'watermelon', { rank: 70, gender: 'f' }), w('uva', 'grape', { rank: 50, gender: 'f' }),
-  w('naranja', 'orange', { rank: 60, gender: 'f' }), w('queso', 'cheese', { rank: 80, gender: 'm' }), w('jugo', 'juice', { rank: 10, gender: 'm', spain: 'zumo' }),
-  w('ciudad', 'city', { level: 'A2', rank: 5, gender: 'f' }), w('viajar', 'to travel', { level: 'A2', rank: 6 }),
-];
-const WORDS = ['de', 'comer', 'la manzana', 'el perro', 'la uva', 'la naranja', 'la sandía', 'el queso']; // A1, in the order they arrive
-const get = async () => ({ file: zip(ENTRIES), etag: '"1"' });
-const state = (id = 'a1', now = Date.now()) => listLists(now, db).lists.find((l) => l.id === id).fetched;
-const listCards = () => db.prepare("SELECT spanish FROM notes WHERE source = 'list' ORDER BY id").all().map((n) => n.spanish);
-const idOf = (spanish) => db.prepare('SELECT id FROM notes WHERE spanish = ?').get(spanish).id;
-/** Fetches the A1 list with these settings, and these cards of your own already there. (helpers.js empties the deck after each test.) */
-async function start(settings = {}, { placement = false, own = [] } = {}) {
-  setSettings({ newPerDay: 12, listNewPerDay: 9, ...settings });
-  own.forEach((spanish) => createNote({ spanish, english: 'one of my own' }));
-  await fetchList('a1', { placement, get });
-}
-/** Answers every card that can be shown now with "Easy"; returns their Spanish. */
-const studyAll = (now) => { const seen = []; for (let c = nextCard(now); c; c = nextCard(now)) { seen.push(c.spanish); answer(c.id, 4, { now }); } return seen; };
-
-// ---------- the file ----------
-test('a ZIP is read, and a damaged or hostile one is refused', () => {
-  assert.equal(fileFromZip(zipOf('a.txt', 'hola'), 'a.txt', 100).toString(), 'hola');
-  assert.equal(fileFromZip(zipOf('a.txt', 'hola', { method: 0 }), 'a.txt', 100).toString(), 'hola');
-  const good = zipOf('a.txt', 'hola '.repeat(50));
-  for (const [why, bad, name = 'a.txt', max = 1000] of [
-    ['not a ZIP', Buffer.from('<html>moved</html>')], ['empty', Buffer.alloc(0)], ['no such file in it', good, 'b.txt'],
-    ['cut short', good.subarray(20)], ['unpacks to more than allowed', zipOf('a.txt', 'x'.repeat(5000))],
-    ['wrong checksum', zipOf('a.txt', 'hola', { claim: { crc: 1 } })], ['a false size', zipOf('a.txt', 'hola', { claim: { packed: 1e6 } })],
-    ['stored, too large', zipOf('a.txt', 'x'.repeat(5000), { method: 0 })],
-  ]) assert.throws(() => fileFromZip(bad, name, max), Error, why);
-});
-
-test('reading a level: articles, order, meanings, and entries that are not words are skipped', () => {
-  const junk = [null, 5, {}, w('', 'x'), w('<b>hola</b>', 'x'), w('sol', ''), { ...w('luna', 'moon'), cefr: 'C9' }, { ...w('mar', 'sea'), englishText: { a: 1 } }];
-  const words = readLevel(zip([...junk, ...ENTRIES, w('agua', 'water', { gender: 'f', rank: 90 }), w('gafas', 'glasses', { gender: 'f', rank: 91 }),
-    w('abril', 'April', { gender: 'm', rank: 92 }), w('estudiante', 'student', { gender: 'mf', rank: 93 }), w('perro', 'again', { gender: 'm', rank: 2 })]), 'A1');
-  assert.deepEqual(words.filter((x) => !x.american).map((x) => x.spanish), [...WORDS, 'el agua', 'las gafas', 'abril', 'el estudiante']);
-  assert.deepEqual(words.find((x) => x.spanish === 'la manzana'), { key: 'la manzana', also: 'manzana', spanish: 'la manzana', english: 'apple', notes: '', american: false });
-  assert.equal(words[1].english, 'juice'); // the American word is there, marked, with what Spain says
-  assert.deepEqual([words[1].american, words[1].notes], [true, 'More usual in Latin America. In Spain: zumo.']);
-  assert.equal(words[0].english, 'of; from');
-  assert.throws(() => readLevel(zip(ENTRIES), 'B2'), /no words/);
-  assert.throws(() => readLevel(zip({ not: 'a list' }), 'A1'));
-  assert.throws(() => readLevel(zipOf('phrases.json', 'not json'), 'A1'));
-});
-
-test('phrases, which have no rank, are spread through the list, and questions get their marks', () => {
-  const ranked = ['uno', 'dos', 'tres', 'seis'].map((x, i) => w(x, 'n' + i, { rank: i + 1, pos: 'numeral' }));
-  const words = readLevel(zip([w('cómo estás', 'how are you', { pos: 'phrase' }), ...ranked, w('de nada', "you're welcome", { pos: 'phrase' }), w('por qué', 'why', { pos: 'phrase' })]), 'A1');
-  assert.deepEqual(words.map((x) => x.spanish), ['uno', '¿Cómo estás?', 'dos', 'de nada', 'tres', '¿Por qué?', 'seis']);
-});
-
-test('a verb and its -se form are one card, written as the one that is taught first', () => {
-  const words = (level) => Object.fromEntries(readLevel(zip([
-    w('dormir', 'to sleep', { rank: 9 }), w('dormirse', 'to fall asleep; to go to sleep; to oversleep', { level: 'A2', rank: 99 }),
-    w('levantar', 'to lift; to raise; to get up', { level: 'A2', rank: 3 }), w('levantarse', 'to get up; to stand up', { rank: 50 }),
-    w('quedar', 'to stay; to remain', { level: 'A2' }), w('quedarse', 'to stay', { level: 'A2' }), w('quejarse', 'to complain', { level: 'A2' }),
-    w('enfermar', 'to get sick', { level: 'A2' }), w('enfermarse', 'to get sick; to fall ill', { spain: 'enfermar' }),
-  ]), level).map((x) => [x.spanish, x.english]));
-  assert.deepEqual(words('A1'), { levantarse: 'to get up; to stand up; (without -se) to lift; to raise', dormir: 'to sleep; (with -se) to fall asleep; to go to sleep' });
-  assert.deepEqual(words('A2'), { quedar: 'to stay; to remain', quejarse: 'to complain', enfermar: 'to get sick; (with -se) to fall ill' });
-});
-
-test('two words with one spelling are two cards, each with its article and meaning', async () => {
-  const words = readLevel(zip([w('cura', 'priest; cure (noun, f)', { gender: 'm' }), w('mañana', 'tomorrow; morning', { pos: 'adverb' }), w('envolver', 'to wrap; to envelope')]), 'A1');
-  assert.deepEqual(words.map((x) => [x.spanish, x.english]).sort(), [['el cura', 'priest'], ['envolver', 'to wrap; to envelop'], ['la cura', 'cure; treatment'], ['la mañana', 'morning'], ['mañana', 'tomorrow']]);
-});
-
-// ---------- fetching ----------
+// ---------- fetching a ready-made list ----------
 test('fetching makes no cards by itself; a card you have counts, with or without its article, and gets the tag', async () => {
   await start({}, { own: ['La manzana', 'perro'] });
   assert.deepEqual(listCards(), []);
@@ -126,6 +53,114 @@ test('American words are offered only while the setting is on', async () => {
   setSettings({ latinAmerica: false });
   assert.equal(state().total, 8);
   assert.ok(getNote(noteId), 'the card stays');
+});
+
+// ---------- adding a list from a link ----------
+test('the preview says what the list holds and stores nothing', async () => {
+  createNote({ spanish: 'uva', english: 'my own wording' }, db);
+  const never = () => assert.fail('must not download');
+  // a site you have not allowed is not contacted, and the refusal names it for the page's question
+  await assert.rejects(() => previewLink(LINK, { getLink: never }, db), (e) => e.status === 409 && e.askTrust === 'lists.example');
+  // a yes to a site that then gives no list is not remembered, nor one to a site that was never contacted
+  await fails(() => previewLink(LINK, { trust: true, getLink: play('<html>sign in</html>') }, db), 502, /web page/);
+  assert.deepEqual(getSettings(db).linkHosts, []);
+  const seen = await previewLink(`  ${LINK}#sheet `, { trust: ['lists.example', 'other.example'], getLink: play() }, db);
+  assert.deepEqual(getSettings(db).linkHosts, ['lists.example']);
+  assert.deepEqual([seen.url, seen.site, seen.name, seen.already, seen.askSure], [LINK, 'lists.example', 'my words', false, false]);
+  assert.deepEqual(seen.counts, { rows: 8, words: 5, twice: 2, bad: 1, guessed: 1, have: 1 });
+  assert.deepEqual(seen.sample.map((w) => [w.spanish, w.have, w.guessed]), LINK_WORDS.map((w) => [w, w === 'la uva', w === 'el perro']));
+  assert.deepEqual([seen.guesses.length, seen.notUsed.length, seen.columns.spanish], [1, 3, 'Palabra']);
+  assert.equal(count('word_lists'), 0);
+  const nameOf = async (url) => (await previewLink(url, { trust: true, getLink: play() }, db)).name;
+  assert.equal(await nameOf('https://lists.example/100%.csv'), '100%'); // a stray % is no reason to fail
+  assert.equal(await nameOf('https://lists.example/pub?output=csv'), 'My list');
+  await fails(() => previewLink('http://lists.example/w.csv', { getLink: never }, db), 400, /https/);
+});
+
+test('an added list behaves like a ready-made one', async () => {
+  const own = createNote({ spanish: 'uva', english: 'my own wording' }, db);
+  await fails(() => addLink(LINK, { name: 'Class', getLink: () => assert.fail('must not download') }, db), 409, /haven’t allowed lists\.example/);
+  for (const name of ['  ', 7]) await fails(() => add(FILE, { name }), 400, /name/);
+  await fails(() => add(FILE, { name: 'a1' }), 409, /already have a word list called/); // a ready-made list's name, added or not
+  // a tag on other cards of yours is not a name for a list: its cards would join that tag
+  createNote({ spanish: 'correr', english: 'to run', tags: ['Verbs'] }, db);
+  await fails(() => add(FILE, { name: 'verbs' }), 409, /already use the tag “verbs”/);
+  assert.equal(count('word_lists'), 0);
+
+  const added = await add(FILE, { name: '  Class\u200B ', etag: '"v1"', modified: 'Mon' });
+  assert.match(added.id, /^link-[0-9a-f]{12}$/);
+  assert.deepEqual([added.title, added.tag, added.total, added.cards, added.waiting], ['Class', 'Class', 5, 1, 4]);
+  assert.deepEqual({ ...db.prepare('SELECT url, etag, modified FROM word_lists').get() }, { url: LINK, etag: '"v1"', modified: 'Mon' });
+  assert.deepEqual([getNote(own, db).english, tagsOf(own)], ['my own wording', ['Class']]); // your card joins the list and keeps its text
+  const shown = listed(added.id);
+  assert.deepEqual([shown.title, shown.link, shown.source, shown.sourceUrl], ['Class', true, 'lists.example', LINK]);
+  // the same address, however it is written, and the same name
+  for (const url of [LINK, LINK + '#gid=0', LINK + '?', LINK.replace('lists.example', 'LISTS.Example:443')]) await fails(() => add(FILE, { url, name: 'Other' }), 409, /already have this list/);
+  await fails(() => add(FILE, { url: 'https://lists.example/2.csv', name: 'class' }), 409, /already have a word list called/);
+  assert.equal((await previewLink('https://lists.example/class.csv', { getLink: play() }, db)).name, 'class 2');
+
+  // its words become cards in the file's order; the one whose English was guessed says "check"
+  setSettings({ listNewPerDay: 20 });
+  feedLists(quietDay(), db);
+  assert.deepEqual(listCards(), LINK_WORDS.slice(1));
+  assert.deepEqual([card('el perro').flagged, card('la fresa')], [1, { english: 'strawberry', flagged: 0 }]);
+  removeList(added.id, db);
+  assert.deepEqual([listed(added.id), listCards().length], [undefined, 4]);
+  // and it can be added again under its name, though your cards still carry the tag
+  assert.equal((await add()).title, 'Class');
+});
+
+test('a list of more than 20,000 words is added only after a second yes', async () => {
+  const big = play(long(20001));
+  const seen = await previewLink(LINK, { trust: true, getLink: big }, db);
+  assert.deepEqual([seen.counts.words, seen.askSure, seen.sample.length], [20001, true, 50]); // the page gets the first words, not all of them
+  await assert.rejects(() => addLink(LINK, { name: 'Huge', trust: true, getLink: big }, db), (e) => e.status === 409 && e.askSure === 20001);
+  assert.equal(count('word_lists'), 0);
+  assert.equal((await addLink(LINK, { name: 'Huge', trust: true, sure: true, getLink: big }, db)).total, 20001);
+});
+
+test('two lists given the same name at the same moment: one is refused', async () => {
+  const slow = async () => { await new Promise((r) => setTimeout(r, 20)); return { text: FILE }; };
+  const both = await Promise.allSettled(['one', 'two'].map((n) => addLink(`https://lists.example/${n}.csv`, { name: 'Same', trust: true, getLink: slow }, db)));
+  assert.deepEqual(both.map((r) => r.status).sort(), ['fulfilled', 'rejected']);
+  assert.equal(count('word_lists'), 1);
+});
+
+// ---------- two lists with the same word ----------
+test('a list from a link never rewords a card you already have, or one that another list words the same', async () => {
+  createNote({ spanish: 'la fresa', english: 'my strawberry' }, db);
+  const first = await add(HEAD + 'la uva,grape (first)\nel perro,dog\n', { name: 'First' });
+  moreNow(first.id, Date.now(), db);
+  const second = await add(HEAD + 'la uva,grape (second)\nel perro,dog\nla fresa,strawberry\n', { url: 'https://lists.example/2.csv', name: 'Second' });
+  assert.deepEqual([card('la uva').english, card('la fresa').english], ['grape (first)', 'my strawberry']);
+  // the second list rewords all three: the first two cards say what the first list says, the third is yours
+  await checkLists({ getLink: async (url) => (url === LINK ? { unchanged: true } : { text: HEAD + 'la uva,a grape\nel perro,a dog\nla fresa,a strawberry\n', etag: '', modified: '' }), force: true }, db);
+  assert.deepEqual(listUpdate(second.id, db).items.map((i) => i.card), ['edited', 'kept', 'own']);
+  applyListUpdate(second.id, Date.now(), db);
+  assert.deepEqual([card('la uva').english, card('el perro').english, card('la fresa').english], ['grape (first)', 'dog', 'my strawberry']);
+});
+
+test('a ready-made list replaces the dictionary’s guess on a card, and nothing else', async () => {
+  const phrases = (words) => zipOf('phrases.json', JSON.stringify(words.map(([spanishText, englishText, gender]) => ({ spanishText, englishText, englishVariants: [], cefr: 'A1', partOfSpeech: 'noun', gender, frequencyRank: 5, regionalVariants: [], forms: [] }))));
+  const A1 = [['perro', 'dog (A1)', 'm'], ['uva', 'grape (A1)', 'f'], ['queso', 'cheese (A1)', 'm'], ['gato', 'cat (A1)', 'm']];
+  const { id } = await add(HEAD + 'el perro,\nla uva,grape\nel queso,\nla mesa,\n');
+  moreNow(id, Date.now(), db);
+  const cheese = db.prepare("SELECT id FROM notes WHERE spanish = 'el queso'").get().id;
+  updateNote(cheese, { spanish: 'el queso', english: 'my cheese' }, db); // saved by you: no longer a guess
+  const table = card('la mesa');
+  await fetchList('a1', { get: async () => ({ file: phrases(A1), etag: '"1"' }) }, db);
+  assert.deepEqual(state('a1').replaced.map((r) => [r.spanish, r.after]), [['el perro', 'dog (A1)']]); // shown until you have seen it
+  assert.deepEqual(updateList('a1', { seen: true }, db).replaced, []);
+  assert.deepEqual([card('el perro'), card('la uva').english, card('el queso').english, card('la mesa')], [{ english: 'dog (A1)', flagged: 0 }, 'grape', 'my cheese', table]);
+  // the word becomes a card only now: the ready-made translation is used from the start
+  const late = await add(HEAD + 'el gato,\n', { url: 'https://lists.example/2.csv', name: 'Late' });
+  moreNow(late.id, Date.now(), db);
+  assert.deepEqual(card('el gato'), { english: 'cat (A1)', flagged: 0 });
+  // and a ready-made list that gains the word later, in an update
+  await checkLists({ get: async () => ({ file: phrases([...A1, ['mesa', 'table (A1)', 'f']]), etag: '"2"' }), getLink: async () => ({ unchanged: true }), force: true }, db);
+  assert.deepEqual(listUpdate('a1', db).items.map((i) => [i.spanish, i.card, i.cardAfter]), [['la mesa', 'updated', 'table (A1)']]);
+  applyListUpdate('a1', Date.now(), db);
+  assert.deepEqual(card('la mesa'), { english: 'table (A1)', flagged: 0 });
 });
 
 // ---------- the daily feed ----------
@@ -325,118 +360,37 @@ test('suggestions leave out list words, and the AI is told the list by name inst
   assert.doesNotMatch(suggestionPrompt(), /ready-made/);
 });
 
-// ---------- when the source changes ----------
-// The source as the tests play it: it holds one version of the file at a time, and answers "unchanged"
-// when asked with that version's fingerprint, exactly as the real server does.
-function source(entries, etag) {
-  const s = { asked: [], set(e, t) { s.file = zip(e); s.etag = t; } };
-  s.set(entries, etag);
-  s.get = async (url, known = '') => { s.asked.push(known); return known === s.etag ? { unchanged: true } : { file: s.file, etag: s.etag }; };
-  return s;
-}
-const change = (patches, more = []) => [...ENTRIES.filter((e) => patches[e.spanishText] !== null).map((e) => ({ ...e, englishText: patches[e.spanishText] ?? e.englishText })), ...more];
-const HOUR = 60 * MIN;
-
-test('a change at the source costs no download while there is none, and is only put aside when there is one', async () => {
-  const forge = source(ENTRIES, '"v1"'), now = Date.now() + HOUR;
-  const check = (at, options = {}) => checkLists({ get: forge.get, now: at, ...options });
-  await fetchList('a1', { get: forge.get }); await fetchList('a2', { get: forge.get });
-  forge.asked = [];
-  assert.equal(await check(Date.now() + MIN), 0);
-  assert.deepEqual(forge.asked, [], 'just fetched: not asked again within ten minutes');
-  assert.equal(await check(now), 0);
-  assert.deepEqual(forge.asked, ['"v1"'], 'one question for both lists, because they come from one file');
-  assert.deepEqual([state().update, state().checkedAt], [null, now]);
-
-  feedLists(now);
-  const before = db.prepare('SELECT * FROM notes').all(), words = db.prepare('SELECT * FROM list_words').all();
-  forge.set(change({ manzana: 'apple (the fruit)', uva: null }, [w('pera', 'pear', { gender: 'f' })]), '"v2"');
-  assert.equal(await check(now + HOUR), 1, 'A1 changed, A2 did not');
-  assert.deepEqual(state().update, { foundAt: now + HOUR, added: 1, removed: 1, changed: 1 });
-  assert.equal(state('a2').update, null);
-  assert.deepEqual([db.prepare('SELECT * FROM notes').all(), db.prepare('SELECT * FROM list_words').all()], [before, words], 'nothing else is touched');
-  assert.equal(await check(now + 2 * HOUR), 0, 'not counted as found twice');
-  assert.equal(forge.asked.at(-1), '"v2"');
-  forge.set(ENTRIES, '"v3"');                       // the source takes its change back
-  await check(now + 3 * HOUR);
-  assert.equal(state().update, null);
-
-  // unreachable: the background check says nothing, a check you asked for does; and an answer that is not a list is named
-  const offline = async () => { throw new Error('offline'); };
-  await checkLists({ get: offline, now: now + 4 * HOUR });
-  assert.deepEqual([state().checkProblem, state().checkedAt], [null, now + 3 * HOUR]);
-  await checkLists({ get: offline, force: true });
-  assert.match(state().checkProblem, /Couldn’t reach SpanishForge/);
-  const error = console.error; console.error = () => {};
-  try { await checkLists({ get: async () => ({ file: Buffer.from('<html>'), etag: '"x"' }), force: true }); } finally { console.error = error; }
-  assert.match(state().checkProblem, /couldn’t be read/);
-  await check(now, { force: true });
-  assert.deepEqual([state().checkProblem, state().update], [null, null]);
+// ---------- the deck file ----------
+test('a deck from before this version gains the new columns and keeps its lists', () => {
+  const old = new DatabaseSync(':memory:');
+  old.exec(`CREATE TABLE word_lists(id TEXT PRIMARY KEY, title TEXT NOT NULL, tag TEXT NOT NULL, etag TEXT NOT NULL DEFAULT '');
+    CREATE TABLE list_words(list_id TEXT, key TEXT, spanish TEXT);
+    INSERT INTO word_lists VALUES('a1', 'A1', 'A1', '"abc"'); INSERT INTO list_words VALUES('a1', 'de', 'de'); PRAGMA user_version = 2;`);
+  migrate(old);
+  assert.deepEqual({ ...old.prepare('SELECT id, etag, url, modified FROM word_lists').get() }, { id: 'a1', etag: '"abc"', url: '', modified: '' });
+  assert.equal(old.prepare('SELECT guessed FROM list_words').get().guessed, 0);
+  assert.equal(old.prepare('SELECT notice FROM word_lists').get().notice, '');
+  assert.equal(old.prepare('PRAGMA user_version').get().user_version, MIGRATIONS.length);
+  migrate(old); // again: nothing to do, and no error
+  old.close();
 });
 
-test('taking a change in: the list, the cards that follow it, and a record of every word', async () => {
-  const forge = source(ENTRIES, '"v1"'), now = Date.now();
-  setSettings({ listNewPerDay: 20 });
-  const own = createNote({ spanish: 'uva', english: 'grape, mine' }), pear = createNote({ spanish: 'la pera', english: 'pear, mine' });
-  await fetchList('a1', { get: forge.get });
-  feedLists(now);
-  db.prepare("UPDATE notes SET english = 'my dog' WHERE spanish = 'el perro'").run();
-  answer(getNote(idOf('la manzana')).cards[0].id, 3, { now });
-  const schedule = () => db.prepare('SELECT id, state, due, stability, reps FROM cards ORDER BY id').all(), scheduleBefore = schedule();
-  forge.set(change({ manzana: 'apple (the fruit)', perro: 'hound', uva: 'bunch of grapes', queso: null }, [w('pera', 'pear', { gender: 'f' }), w('leche', 'milk', { gender: 'f' })]), '"v2"');
-  await checkLists({ get: forge.get, now: now + HOUR });
-  const by = (items) => Object.fromEntries(items.map((i) => [i.spanish, i]));
-  const seen = by(listUpdate('a1').items);
-  assert.deepEqual(Object.fromEntries(Object.entries(seen).map(([k, i]) => [k, `${i.kind} ${i.card}`])), {
-    'la manzana': 'changed updated', 'el perro': 'changed edited', 'la uva': 'changed own', 'el queso': 'removed kept', 'la pera': 'added own', 'la leche': 'added none',
-  });
-  assert.deepEqual([seen['la manzana'].cardBefore, seen['la manzana'].cardAfter, seen['la uva'].noteId], ['apple', 'apple (the fruit)', own]);
-  assert.equal(getNote(idOf('la manzana')).english, 'apple', 'looking changes nothing');
-
-  const done = applyListUpdate('a1', now + 2 * HOUR);
-  assert.deepEqual([done.applied, done.list.update, done.list.changesRecorded], [6, null, 6]);
-  assert.deepEqual(['la manzana', 'el perro', 'uva', 'la pera', 'el queso'].map((s) => getNote(idOf(s)).english), ['apple (the fruit)', 'my dog', 'grape, mine', 'pear, mine', 'cheese']);
-  assert.deepEqual(schedule(), scheduleBefore, 'no schedule moved');
-  assert.deepEqual([getNote(pear).tags, getNote(idOf('el queso')).tags], [['A1'], ['A1']]);
-  assert.equal(state().waiting, 1);                 // la leche
-  assert.equal(db.prepare('SELECT COUNT(*) n FROM list_words WHERE met IS NULL').get().n, 0);
-  assert.equal(by(listChanges('a1'))['la leche'].cardSince, null);
-  feedLists(now + 3 * HOUR);
-  assert.equal(by(listChanges('a1'))['la leche'].cardSince, idOf('la leche'));
-  assert.throws(() => applyListUpdate('a1'), (e) => e.status === 409);
-  await checkLists({ get: forge.get, force: true });
-  assert.equal(forge.asked.at(-1), '"v2"');
-  removeList('a1');
-  assert.equal(listChanges('a1').length, 6, 'the record outlives the list');
+test('a backup brings its linked lists, but not the sites it allows, and a hostile address in it is refused', async () => {
+  const { id } = await add();
+  const backup = backupFile();
+  setSettings({ linkHosts: ['mine.example'] });
+  uploadBackup(backup);
+  assert.deepEqual([getSettings(db).linkHosts, state(id).askSite], [['mine.example'], 'lists.example']);
+  for (const url of ['javascript:alert(1)', 'https://192.168.1.1/w.csv']) {
+    db.prepare('UPDATE word_lists SET url = ?').run(url);
+    const bad = backupFile();
+    db.prepare('UPDATE word_lists SET url = ?').run(LINK);
+    assert.throws(() => uploadBackup(bad), { status: 400 });
+    assert.equal(listed(id).sourceUrl, LINK);
+  }
 });
 
-test('invisible characters in the source are not stored, so its later corrections still reach the card', async () => {
-  const forge = source([w('pe\u00ADrro', 'd\u200Bog', { rank: 1, gender: 'm' })], '"v1"'), now = Date.now();
-  await fetchList('a1', { get: forge.get });
-  assert.deepEqual({ ...db.prepare('SELECT spanish, english FROM list_words').get() }, { spanish: 'el perro', english: 'dog' });
-  feedLists(now);
-  forge.set([w('perro', 'dog; hound', { rank: 1, gender: 'm' })], '"v2"');
-  await checkLists({ get: forge.get, now: now + HOUR });
-  assert.deepEqual(listUpdate('a1').items.map((i) => [i.kind, i.card]), [['changed', 'updated']]); // not 'edited': nobody touched the card
-});
-
-test('a change can be set aside: it is on the record, and offered again with the next change', async () => {
-  const forge = source(ENTRIES, '"v1"');
-  await fetchList('a1', { get: forge.get });
-  feedLists();
-  forge.set(change({ manzana: 'pomme' }), '"v2"');
-  await checkLists({ get: forge.get, force: true });
-  assert.equal(ignoreListUpdate('a1').list.update, null);
-  assert.equal(getNote(idOf('la manzana')).english, 'apple');
-  assert.deepEqual(listChanges('a1').map((c) => [c.spanish, c.applied, c.card, c.cardAfter]), [['la manzana', false, 'kept', 'apple']]);
-  await checkLists({ get: forge.get, force: true });
-  assert.equal(state().update, null, 'the same version is not offered twice');
-  forge.set(change({ manzana: 'pomme', perro: 'hound' }), '"v3"');
-  await checkLists({ get: forge.get, force: true });
-  assert.equal(state().update.changed, 2);
-});
-
-// ---------- over HTTP ----------
+// ---------- through the server ----------
 test('the routes: lists, the check, a change, and a failing top-up that does not take the pages down', () => withServer(async ({ base }) => {
   const ask = async (method, path, body) => { const r = await fetch(base + path, { method, headers: { 'content-type': 'application/json' }, body: body && JSON.stringify(body) }); return { status: r.status, ...(await r.json()) }; };
   const forge = source(ENTRIES, '"v1"');
@@ -468,4 +422,28 @@ test('the routes: lists, the check, a change, and a failing top-up that does not
     assert.ok(printed.length);
   } finally { console.error = error; db.exec('DROP TRIGGER refuse'); }
   assert.equal((await ask('GET', '/api/lists')).problem, null, 'once the cause is gone, so is the message');
+}));
+
+test('through the server, with the internet played: both site questions, the size question, and the stored list', () => withServer(async ({ base }) => {
+  const post = poster(base);
+  const net = internet({ 'short.example': [PUBLIC], 'files.example': [OTHER] }, {
+    'https://short.example/w': moved('https://files.example/words.csv'),
+    'https://files.example/words.csv': file(FILE, { etag: '"v1"' }),
+    'https://files.example/huge.csv': file(long(20001)),
+  });
+  playNetwork(net);
+  try {
+    const url = 'https://short.example/w', look = (trust) => post('/api/lists/link/preview', { url, trust });
+    let seen = await look();
+    assert.deepEqual([seen.status, seen.body.askTrust, net.calls.length], [409, 'short.example', 0]); // asked before anything is sent
+    seen = await look(['short.example']);
+    assert.deepEqual([seen.status, seen.body.askTrust, net.calls.map((c) => c.to)], [409, 'files.example', [PUBLIC]]); // the second site is not contacted yet
+    seen = await look(['short.example', 'files.example']);
+    assert.deepEqual([seen.status, seen.body.counts.words, getSettings(db).linkHosts], [200, 5, ['short.example', 'files.example']]);
+    const added = await post('/api/lists/link', { url, name: ' Class ' });
+    assert.deepEqual([added.status, added.body.title, added.body.total], [200, 'Class', 5]);
+    const huge = { url: 'https://files.example/huge.csv', name: 'Huge' }, big = await post('/api/lists/link', huge);
+    assert.deepEqual([big.status, big.body.askSure], [409, 20001]);
+    assert.equal((await post('/api/lists/link', { ...huge, sure: true })).body.total, 20001);
+  } finally { playNetwork(); }
 }));

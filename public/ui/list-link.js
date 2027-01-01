@@ -1,6 +1,6 @@
 // "Add a list from a link", inside Word lists on the Discover page: paste a link to a CSV file, see what
 // it holds, then keep it as a word list like the ready-made ones.
-// The server does the downloading and the reading (lib/link.js, lib/wordlists.js). This file asks it, shows
+// The server does the downloading and the reading (lib/link.js, lib/list-sources.js). This file asks it, shows
 // the answer, and puts the two questions that only you can answer: may the app get lists from this site
 // (asked before the site is contacted at all), and, for an enormous file, do you want that many words.
 import { h, fill } from './dom.js';

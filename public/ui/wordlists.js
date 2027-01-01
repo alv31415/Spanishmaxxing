@@ -24,7 +24,7 @@ const aboutTheLists = () => h('details', {}, h('summary', { class: 'muted small'
       + 'Twelve words with two meanings have a card for each (el cura, a priest; la cura, a cure). One spelling mistake and the missing question marks are fixed too. '
       + 'Latin American words are only included if you turn them on in ', h('a', { href: '#/settings/america' }, 'Settings'), '.')));
 
-// What happened to your card for a changed word (cardEffect in lib/wordlists.js).
+// What happened to your card for a changed word (cardEffect in lib/list-updates.js).
 // Each as [for a change that is waiting, for one in the record].
 const CARD_EFFECT = {
   updated: ['your card would be updated', 'your card was updated'],
