@@ -126,7 +126,7 @@ export async function settingsView(ctx) {
   // What is typed is brought inside 0-500 whole cards, the range the server accepts, and the box then
   // shows the number that was saved (9999 becomes 500). An emptied box saves nothing and gets its
   // number back: empty must not mean 0, which would switch new cards off.
-  const limitBox = (key) => h('input', { type: 'number', min: 0, max: 500, value: s[key], onchange: async (e) => {
+  const limitBox = (key) => h('input', { id: key, type: 'number', min: 0, max: 500, value: s[key], onchange: async (e) => {
     const box = e.target, typed = box.value.trim() === '' ? NaN : Number(box.value);
     if (!Number.isFinite(typed)) { box.value = session.settings[key]; return; }
     const n = Math.min(500, Math.max(0, Math.round(typed)));
@@ -151,28 +151,28 @@ export async function settingsView(ctx) {
   // What each group holds. They are functions, so only the group that is shown gets built.
   const PANES = {
     study: () => [
-      h('label', {}, 'New cards per day (your own cards)'),
+      h('label', { for: 'newPerDay' }, 'New cards per day (your own cards)'),
       limitBox('newPerDay'),
-      h('label', {}, 'New cards per day (word lists)'),
+      h('label', { for: 'listNewPerDay' }, 'New cards per day (word lists)'),
       limitBox('listNewPerDay'),
-      h('label', {}, 'New cards per day (texts)'),
+      h('label', { for: 'textNewPerDay' }, 'New cards per day (texts)'),
       limitBox('textNewPerDay'),
       checkBox(s.oneNewLimit, (e) => saveFrom(e.target, 'oneNewLimit', e.target.checked).then(drawLoad), 'Use the first limit for everything'),
       h('p', { class: 'muted small mt6' }, '10 new cards is about 5 new words, since you learn each one in both directions.'),
       load,
-      h('label', {}, 'Directions to study'),
-      h('select', { onchange: (e) => saveFrom(e.target, 'directions', e.target.value) }, options(DIRECTIONS, s.directions)),
+      h('label', { for: 'directions' }, 'Directions to study'),
+      h('select', { id: 'directions', onchange: (e) => saveFrom(e.target, 'directions', e.target.value) }, options(DIRECTIONS, s.directions)),
       checkbox('listening', 'Listening cards (hear the Spanish and type it)'),
       h('p', { class: 'muted small mt6' }, 'You’ll get a listening card for every word and line in your deck, a few each day. If you turn this off, your progress is kept in case you come back to them.'),
-      h('label', {}, 'How likely you should be to remember a card when it comes back'),
-      h('select', { onchange: (e) => saveFrom(e.target, 'retention', Number(e.target.value)) }, options(RETENTION, s.retention)),
+      h('label', { for: 'retention' }, 'How likely you should be to remember a card when it comes back'),
+      h('select', { id: 'retention', onchange: (e) => saveFrom(e.target, 'retention', Number(e.target.value)) }, options(RETENTION, s.retention)),
       h('div', { class: 'spacer' }),
       checkbox('mixUps', 'Point out words that are easy to mix up'),
       h('p', { class: 'muted small mt6' }, 'Also introduces similar words, like cansado and casado, on different days.'),
     ],
     cards: () => [
-      h('label', {}, 'When you open a breakdown, show'),
-      h('select', { onchange: (e) => saveFrom(e.target, 'breakdownDepth', e.target.value) },
+      h('label', { for: 'breakdownDepth' }, 'When you open a breakdown, show'),
+      h('select', { id: 'breakdownDepth', onchange: (e) => saveFrom(e.target, 'breakdownDepth', e.target.value) },
         options(DEPTHS.map(([depth, , longLabel]) => [depth, longLabel]), s.breakdownDepth)),
       h('div', { class: 'spacer' }),
       checkbox('showSyllables', 'Split words into syllables (press s during a review to switch)'),
@@ -188,11 +188,11 @@ export async function settingsView(ctx) {
       h('div', { class: 'info' },
         h('p', {}, 'This app teaches the Spanish of Spain. The main differences in Latin America:'),
         h('ul', {},
-          h('li', {}, h('b', {}, 'Talking to several people. '), 'Spain uses ', h('i', {}, 'vosotros'), ' with friends (vosotros habláis) and ', h('i', {}, 'ustedes'), ' in formal situations. '
-            + 'Latin America uses ', h('i', {}, 'ustedes'), ' for everyone (ustedes hablan). You can switch between the two above any verb table.'),
-          h('li', {}, h('b', {}, 'Some everyday words. '), 'A car is a ', h('i', {}, 'coche'), ' in Spain, a ', h('i', {}, 'carro'), ' in Mexico and Colombia, and an ', h('i', {}, 'auto'), ' in Argentina. '
-            + 'Tick the box to see these alternatives next to your words, and to include Latin American words like ', h('i', {}, 'el jugo'), ' and ', h('i', {}, 'el celular'), ' in the word lists.')),
-        h('p', {}, 'This covers about 100 common words. The verb tables don’t include ', h('i', {}, 'vos'), ', used instead of ', h('i', {}, 'tú'), ' in Argentina, Uruguay and parts of Central America.')),
+          h('li', {}, h('b', {}, 'Talking to several people. '), 'Spain uses ', h('i', { lang: 'es' }, 'vosotros'), ' with friends (', h('span', { lang: 'es' }, 'vosotros habláis'), ') and ', h('i', { lang: 'es' }, 'ustedes'), ' in formal situations. '
+            + 'Latin America uses ', h('i', { lang: 'es' }, 'ustedes'), ' for everyone (', h('span', { lang: 'es' }, 'ustedes hablan'), '). You can switch between the two above any verb table.'),
+          h('li', {}, h('b', {}, 'Some everyday words. '), 'A car is a ', h('i', { lang: 'es' }, 'coche'), ' in Spain, a ', h('i', { lang: 'es' }, 'carro'), ' in Mexico and Colombia, and an ', h('i', { lang: 'es' }, 'auto'), ' in Argentina. '
+            + 'Tick the box to see these alternatives next to your words, and to include Latin American words like ', h('i', { lang: 'es' }, 'el jugo'), ' and ', h('i', { lang: 'es' }, 'el celular'), ' in the word lists.')),
+        h('p', {}, 'This covers about 100 common words. The verb tables don’t include ', h('i', { lang: 'es' }, 'vos'), ', used instead of ', h('i', { lang: 'es' }, 'tú'), ' in Argentina, Uruguay and parts of Central America.')),
     ],
     look: () => [
       lookBox(),
@@ -202,7 +202,7 @@ export async function settingsView(ctx) {
       h('h2', {}, 'What the stress colours mean'),
       h('table', {}, Object.keys(STRESS_KINDS).map((kind) => h('tr', {},
         h('td', { class: 'stress-sample' }, es(STRESS_SAMPLES[kind], { syllables: true })),
-        h('td', {}, STRESS_NAMES[kind]), h('td', { class: 'muted' }, STRESS_KINDS[kind])))),
+        h('td', { lang: 'es' }, STRESS_NAMES[kind]), h('td', { class: 'muted' }, STRESS_KINDS[kind])))),
     ],
     ai: () => [
       aiBox,

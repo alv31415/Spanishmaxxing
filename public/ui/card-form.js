@@ -3,7 +3,7 @@
 // here appears in both.
 import { h, fill } from './dom.js';
 import { api } from './api.js';
-import { session, toast, problem, formValues, saveOnEnter, escapeTo, deckChanged, askAi } from './common.js';
+import { session, toast, problem, formValues, saveOnEnter, escapeTo, deckChanged, askAi, labelled } from './common.js';
 import { tagEditor } from './tags.js';
 import { hasWord, tidySpanish } from '../shared/spanish.js';
 import { compareBox } from './compare.js';
@@ -25,7 +25,7 @@ import { draftedBoxes } from '../shared/draft.js';
  */
 export async function cardForm({ text = '', onBreakdown = () => {}, onSaved = null, onCancel = null, autofocus = false } = {}) {
   const fields = {
-    spanish: h('input', { type: 'text', class: 'entry', lang: 'es', placeholder: 'Escribe en español…', autofocus, value: text }),
+    spanish: h('input', { type: 'text', class: 'entry', lang: 'es', 'aria-label': 'Spanish', placeholder: 'Escribe en español…', autofocus, value: text }),
     english: h('input', { type: 'text' }),
     notes: h('textarea', { rows: 2 }),
   };
@@ -140,8 +140,8 @@ export async function cardForm({ text = '', onBreakdown = () => {}, onSaved = nu
 
   const el = h('div', { class: 'cardform' },
     fields.spanish, advice,
-    h('label', {}, 'English'), fields.english,
-    h('label', {}, 'Notes (optional)'), fields.notes,
+    labelled('English', fields.english),
+    labelled('Notes (optional)', fields.notes),
     h('label', {}, 'Tags (optional)'), tags.el,
     h('div', { class: 'row mt16' },
       saveButton,

@@ -92,7 +92,7 @@ export async function cardsView(ctx) {
     timer = setTimeout(() => { query = e.target.value; drawList(); }, 150);
   };
 
-  const search = h('input', { type: 'search', placeholder: 'Search Spanish or English (accents not needed)', value: query, oninput: onSearch });
+  const search = h('input', { type: 'search', 'aria-label': 'Search your cards', placeholder: 'Search Spanish or English (accents not needed)', value: query, oninput: onSearch });
   fill(ctx.page,
     h('div', { class: 'row spread' }, h('h1', {}, 'Cards'), count),
     search,

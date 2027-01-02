@@ -80,6 +80,27 @@ test('every set and every colour that can be chosen exists in the stylesheet', (
   for (const [name] of [...theme.COLOURS, ...theme.STRESS]) assert.ok(CSS.includes(`--${name}: light-dark(`), name);
 });
 
+test('in every set, light and dark, the words on a coloured button and the words in that colour are easy to read', () => {
+  // How far apart two colours are for the eye, from 1 (the same) to 21 (black on white). Small text needs 4.5
+  // (WCAG, level AA). The blue of the first set was once 4.1 under white: its buttons were the hardest words to read.
+  const light = (hex) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (one, other) => { const [a, b] = [light(one), light(other)].sort((x, y) => y - x); return (a + 0.05) / (b + 0.05); };
+  // each set is one block of the stylesheet; a variable holds a pair, light-dark(#light, #dark)
+  const sets = [...CSS.matchAll(/\[data-set="(\w+)"\] \{([^}]*)\}/g)];
+  assert.equal(sets.length, open().theme.SETS.length);
+  for (const [, id, block] of sets) {
+    const pair = (name) => block.match(new RegExp(`--${name}: light-dark\\((#\\w{6}), (#\\w{6})\\)`)).slice(1);
+    const [bg, accent, ink] = [pair('bg'), pair('accent'), pair('accent-ink')];
+    for (const [i, mode] of [[0, 'light'], [1, 'dark']]) {
+      assert.ok(contrast(ink[i], accent[i]) >= 4.5, `${id}, ${mode}: the words on a button (${contrast(ink[i], accent[i]).toFixed(2)})`);
+      assert.ok(contrast(accent[i], bg[i]) >= 4.5, `${id}, ${mode}: words in the accent colour (${contrast(accent[i], bg[i]).toFixed(2)})`);
+    }
+  }
+});
+
 test('every colour or size the pages use by name is defined in the stylesheet', () => {
   // A misspelt name, such as var(--text), is no error to a browser: it falls back to some other value, and the page looks nearly right.
   const defined = new Set([...CSS.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]));

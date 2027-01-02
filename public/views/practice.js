@@ -91,7 +91,7 @@ export async function practiceView(ctx) {
 
   /** The six forms, with the letters that differ from a regular verb underlined; or, given the stem of a regular verb, with the endings bold. */
   const table = (all, stem = '') => h('table', { class: 'forms' }, (american ? latinAmericanRows(all) : all).map((r) => h('tr', { class: r.asked ? 'asked' : '' },
-    h('td', { class: 'muted' }, r.person),
+    h('td', { class: 'muted', lang: 'es' }, r.person),
     h('td', { lang: 'es' }, stem ? [stem, h('b', {}, r.form.slice(stem.length))] : differences(r.form, r.regular).map(([piece, differs]) => (differs ? h('u', {}, piece) : piece))),
     h('td', { class: 'muted small' }, r.form !== r.regular ? `not ${r.regular}` : ''))));
 
@@ -136,7 +136,7 @@ export async function practiceView(ctx) {
     const verb = drill.kind === 'verb';
     const suggested = suggestedGrade(verdict);
     const input = !verb || answered ? null : h('input', {
-      type: 'text', class: 'entry', lang: 'es', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, autofocus: true,
+      type: 'text', class: 'entry', 'aria-label': 'Your answer', lang: 'es', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, autofocus: true,
       placeholder: 'Type the form, then Enter',
       onkeydown: (e) => {
         if (e.key === 'Escape') return; // not text: it goes on to close the side panel, as anywhere else (app.js)
@@ -154,7 +154,7 @@ export async function practiceView(ctx) {
     fill(ctx.page, countsLine(),
       h('div', { class: 'card still' },
         h('div', { class: 'muted' }, drill.tense, drill.pattern ? ` · ${drill.pattern}` : ''),
-        verb ? h('div', { class: 'ask' }, h('b', {}, drill.person), ' · ',
+        verb ? h('div', { class: 'ask' }, h('b', { lang: 'es' }, drill.person), ' · ',
           h('button', { class: 'linkword', title: 'Look inside this verb', onclick: () => answered && openPanel({ text: drill.verb }) }, es(drill.verb)),
           h('div', { class: 'muted small' }, drill.gloss)) : null,
         drill.sentence ? sentence(drill.sentence) : answered ? h('div', { class: 'gap' }, h('b', { class: 'filled' }, es(drill.answer))) : null,

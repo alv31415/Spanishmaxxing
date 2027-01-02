@@ -123,6 +123,45 @@ function lookAt() {
   else if (document.documentElement.scrollWidth > width) problems.push(`the page can be scrolled sideways (${document.documentElement.scrollWidth} in a window of ${width})`);
   const panel = document.querySelector('#panel'); // the side panel scrolls up and down, so it is measured by itself
   if (panel && panel.scrollWidth > panel.clientWidth) problems.push(`the side panel holds something wider than itself (${panel.scrollWidth} in ${panel.clientWidth})`);
+
+  // --- for someone who reads with difficulty, or with a screen reader ---
+  // A shortcut hint is as easy to read as the words beside it, in every kind of button. Colours are read off a one-dot canvas, which turns
+  // any way of writing a colour into four numbers: red, green, blue and how solid it is (0 to 255).
+  const dot = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  const numbers = (colour) => { dot.clearRect(0, 0, 1, 1); dot.fillStyle = colour; dot.fillRect(0, 0, 1, 1); return [...dot.getImageData(0, 0, 1, 1).data]; };
+  const over = (top, under) => top.slice(0, 3).map((c, i) => (c * top[3] + under[i] * (255 - top[3])) / 255).concat(255); // a see-through colour on a solid one
+  const behind = (e) => { // the backgrounds from the page down to this element, painted one over the other
+    const layers = [];
+    for (let p = e; p; p = p.parentElement) layers.unshift(numbers(getComputedStyle(p).backgroundColor));
+    return layers.reduce((under, top) => over(top, under), [255, 255, 255, 255]);
+  };
+  const light = (c) => { const [r, g, b] = c.map((v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const contrast = (e) => { // of an element's words against what is behind them: 1 (cannot be seen) to 21 (black on white)
+    const back = behind(e), ink = over(numbers(getComputedStyle(e).color), back);
+    const [a, b] = [light(ink), light(back)].sort((x, y) => y - x);
+    return (a + 0.05) / (b + 0.05);
+  };
+  for (const e of document.querySelectorAll('kbd')) {
+    if (!e.offsetParent || e.closest(':disabled')) continue;
+    const [hint, words] = [contrast(e), contrast(e.parentElement)];
+    if (hint < words - 0.05) problems.push(`the shortcut hint “${e.textContent}” in ${name(e.parentElement)} is harder to read than the words beside it (${hint.toFixed(1)} to 1, they are ${words.toFixed(1)})`);
+  }
+  // Every box has a name a screen reader can say: a <label> tied to it, or an aria-label. (A placeholder is not one.)
+  for (const e of document.querySelectorAll('input, select, textarea')) {
+    if (e.offsetParent && !e.labels.length && !e.ariaLabel && !e.getAttribute('aria-labelledby')) problems.push(`a box without a label: ${name(e)} ${e.placeholder || e.type}`);
+  }
+  // Spanish is marked as Spanish (lang="es"), so that it is read out in Spanish. Spanish is recognised here by
+  // its letters (ñ, accents, ¿ ¡): the app's own sentences, which are English, have none. Not looked at: the
+  // sentences the server writes in English around a Spanish word ("Same family as canción."), which arrive as
+  // one piece, with nothing to say where the Spanish in them begins, and the English under a Practice sentence,
+  // which can name a Spanish letter ("few words begin with ñ").
+  const spanish = /[ñáéíóúü¿¡]/i;
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node; (node = walker.nextNode());) {
+    const e = node.parentElement;
+    if (spanish.test(node.data) && e.offsetParent && !e.closest('[lang="es"], .why, .about-list, .gap > .muted')) problems.push(`Spanish not marked as Spanish: “${node.data.trim().slice(0, 30)}” in ${name(e)}`);
+  }
+  if (!/^.+ · /.test(document.title)) problems.push(`the tab title does not name the page: “${document.title}”`);
   return problems;
 }
 
@@ -221,11 +260,119 @@ await check('#/review, the keys', async () => {
   // Any other message about a failure is still true after an answer, and stays.
   await run("import('/ui/common.js').then((m) => m.problem('Another message'))");
   await until("!document.querySelector('#toast').hidden");
+  // and a screen reader is told of it at once (role="alert"), not after a pause (role="status")
+  if (!(await run("document.querySelector('[role=alert]').textContent === 'Another message' && !document.querySelector('[role=status]').textContent"))) throw new Error('a failure is not announced as one');
   await run("document.querySelector('main').dataset.old = '1'; location.hash = '#/help'");
   await until("document.querySelector('main:not([data-old]) h1')");
   await settled();
   if (await run("document.querySelector('#toast').hidden")) throw new Error('an answer took another message away');
   await run("document.querySelector('#toast button').click()");
+  if (await run("document.querySelector('[role=alert]').textContent")) throw new Error('a closed message is still there for a screen reader');
+  await run("import('/ui/common.js').then((m) => m.toast('Done'))");
+  await until("document.querySelector('[role=status]').textContent === 'Done' && !document.querySelector('[role=alert]').textContent");
+  if ((await run('document.title')) !== 'Help · Spanishmaxxing') throw new Error('the tab is not named after the page: ' + await run('document.title'));
+});
+
+// Typing mode was switched on above, so Review now has its answer box: one more look, with the box on screen.
+await check('#/review, with the answer box', async () => {
+  await run("document.querySelector('main').dataset.old = '1'; location.hash = '#/review'");
+  await until("document.querySelector('main:not([data-old]) .typed input')");
+  // the cursor is in the box without a click, and the browser neither underlines mistakes nor adds capitals there
+  if (!(await run("(() => { const box = document.querySelector('.typed input'); return document.activeElement === box && !box.spellcheck && box.autocapitalize === 'none'; })()"))) throw new Error('the answer box is not ready to type in');
+  // What you type there is marked with its language: Spanish, unless the card asks for the English. Cards are
+  // answered until both kinds of box have been seen.
+  const seen = new Set();
+  for (let i = 0; i < 20 && seen.size < 2; i++) {
+    await until("document.querySelector('.typed input')");
+    const [english, lang] = await run("(() => { const box = document.querySelector('.typed input'); return [box.placeholder.includes('English'), box.lang]; })()");
+    if (lang !== (english ? '' : 'es')) throw new Error(`the box for ${english ? 'an English' : 'a Spanish'} answer is marked “${lang}”`);
+    seen.add(english);
+    await run("document.querySelector('.typed input').focus()");
+    await press('Enter', '\r'); // checks the (empty) answer and shows the card's
+    await until("document.querySelector('.grades')");
+    await run("document.querySelector('.grades button').click()"); // the next card
+    await until("!document.querySelector('.grades')");
+  }
+  if (seen.size < 2) throw new Error('the cards never asked for both an English and a Spanish answer');
+});
+
+// The side panel on Review, where keys also grade. Asked for with a key, the panel has the keyboard, keeps it when
+// a key shows the next thing in it, and Escape gives it back. Asked for and used with the mouse, it never takes
+// the keyboard: 3 must still grade the card.
+await check('#/review, the side panel and the grading keys', async () => {
+  const click = async (element) => { // a real click, in the middle of the element
+    const [x, y] = await run(`(() => { const b = ${element}; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+    for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+  };
+  const NODE = "document.querySelector('.tree .node')"; // the card's own word, at the top of the breakdown
+  // a button of the panel that shows something else in the panel: the card of a word, or a word it is built from
+  const OPEN = "([...document.querySelectorAll('#panel button')].find((b) => b.textContent === 'Open card') ?? document.querySelector('#panel .pill, #panel .linkword'))";
+  const inPanel = "document.querySelector('#panel').contains(document.activeElement)";
+  await run("document.querySelector('main').dataset.old = '1'; location.hash = '#/cards'; location.hash = '#/review'");
+  await until("document.querySelector('main:not([data-old]) .typed input')");
+  await run("document.activeElement.blur()");
+  await press('t'); // typing mode off again
+  await until("!document.querySelector('.typed input')");
+  await press(' ');
+  await until("document.querySelector('.grades')");
+  await press('b');
+  await until(NODE);
+
+  await press('Tab'); // from here on, Enter is for the button that has the keyboard (app.js), as for anyone who tabs
+  await run(`${NODE}.focus()`);
+  await press('Enter', '\r');
+  await until(`${OPEN} && ${inPanel}`);
+  // The button is marked, so that "the next thing is shown" can be told: the button is gone with what the panel held.
+  const shown = "!document.querySelector('#panel [data-old]') && document.querySelector('#panel button')";
+  await run(`${OPEN}.dataset.old = '1'; ${OPEN}.focus()`);
+  await press('Enter', '\r');
+  await until(`${shown} && ${inPanel}`); // and the keyboard is still in the panel
+  await press('Escape');
+  await until(`document.querySelector('#panel').hidden && document.activeElement === ${NODE}`);
+
+  // Asked for with a key, then clicked in: the click hands the keyboard back to the page.
+  await press('Enter', '\r');
+  await until(`${OPEN} && ${inPanel}`);
+  await run(`${OPEN}.dataset.old = '1'`);
+  await click(OPEN);
+  await until(shown);
+  if (await run(inPanel)) throw new Error('a click in the side panel left the keyboard in it');
+  // Asked for with a click, and clicked in: the keyboard never goes there. (The panel is closed first: on a
+  // narrow window it covers the page, and the click would land on it.)
+  await press('Escape');
+  await until("document.querySelector('#panel').hidden");
+  await click(NODE);
+  await until(OPEN);
+  if (await run(inPanel)) throw new Error('a click on the page moved the keyboard into the side panel');
+  await run(`${OPEN}.dataset.old = '1'`);
+  await click(OPEN);
+  await until(shown);
+  if (await run(inPanel)) throw new Error('a click in the side panel moved the keyboard into it');
+  await press('3');
+  await until("!document.querySelector('.grades')"); // graded: the next card is showing
+});
+
+// The side panel without a mouse, on a text's page. Opened with Enter from a line you reached with Tab, the panel
+// takes the keyboard, and Escape gives it back to that line. Opened with a click, the keyboard stays where it was.
+await check('#/text, the side panel from the keyboard', async () => {
+  const LINE = "document.activeElement.matches('.line button.body')";
+  await run(`document.querySelector('main').dataset.old = '1'; location.hash = '#/text/${text.id}'`);
+  await until("document.querySelector('main:not([data-old]) .line button.body')");
+  for (let i = 0; i < 40 && !(await run(LINE)); i++) await press('Tab');
+  await press('Enter', '\r');
+  await until("!document.querySelector('#panel').hidden && document.querySelector('#panel').contains(document.activeElement)");
+  await press('Escape');
+  await until(`document.querySelector('#panel').hidden && ${LINE}`);
+  // a real click, in the middle of the line
+  const [x, y] = await run("(() => { const b = document.querySelector('.line button.body').getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; })()");
+  for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+  await until("document.querySelector('#panel h2')"); // the card has been drawn in the panel
+  if (await run("document.querySelector('#panel').contains(document.activeElement)")) throw new Error('a click moved the keyboard into the side panel');
+  await press('Escape');
+  // and a card's own page names its tab after the card
+  await run(`document.querySelector('main').dataset.old = '1'; location.hash = '#/note/${note('el hambre')}'`);
+  await until("document.querySelector('main:not([data-old])')");
+  if ((await run('document.title')) !== 'el hambre · Spanishmaxxing') throw new Error('the tab of a card’s page is not named after the card: ' + await run('document.title'));
 });
 
 console.log(failed ? `${failed} of ${looks} looks at a page found something wrong.` : `Every page is fine: ${looks} looks, in light and dark, on a wide and a narrow window.`);

@@ -17,7 +17,7 @@ export async function discoverView(ctx) {
   // Arriving from "Suggest more" on the Cards page preselects that tag (?tag=3 in the address).
   const tags = await api('GET', '/tags');
   const wanted = Number(ctx.params.get('tag')) || 0;
-  const target = !tags.length ? null : h('select', { class: 'scope', title: 'Ideas for the whole deck, or to grow one tag' },
+  const target = !tags.length ? null : h('select', { class: 'scope', title: 'Ideas for the whole deck, or to grow one tag', 'aria-label': 'Ideas for the whole deck, or to grow one tag' },
     h('option', { value: 0 }, 'for the whole deck'),
     tags.map((t) => h('option', { value: t.id, selected: t.id === wanted }, `for “${t.name}”`)));
   const tagId = () => Number(target?.value) || null;
@@ -40,7 +40,7 @@ export async function discoverView(ctx) {
     const copied = await copyText(prompt);
     let text;
     try { text = await prompt; } catch (e) { problem(e.message); return; }
-    const answer = h('textarea', { rows: 5, placeholder: 'Paste the whole answer here' });
+    const answer = h('textarea', { rows: 5, 'aria-label': 'The chatbot’s answer', placeholder: 'Paste the whole answer here' });
     const addButton = h('button', { class: 'btn primary', onclick: paste }, 'Add these ideas');
     async function paste() {
       try {
@@ -53,7 +53,7 @@ export async function discoverView(ctx) {
     fill(chatbot, h('div', { class: 'steps' },
       h('p', {}, h('b', {}, copied ? '1. The prompt is copied. ' : '1. Copy the prompt below. '), 'Paste it into any chatbot (ChatGPT, Claude, Gemini…) and send it.'),
       h('details', { open: !copied }, h('summary', { class: 'muted small' }, `See the prompt (it includes up to ${forTag ? 180 : 150} of your cards)`),
-        h('textarea', { rows: 8, readonly: true, value: text, onfocus: (e) => e.target.select() })),
+        h('textarea', { rows: 8, readonly: true, 'aria-label': 'The prompt', value: text, onfocus: (e) => e.target.select() })),
       h('p', {}, h('b', {}, '2. Copy its answer '), 'and paste it here.'),
       answer,
       h('div', { class: 'row mt12' }, addButton, h('button', { class: 'btn', onclick: () => fill(chatbot) }, 'Cancel'))));
@@ -122,7 +122,7 @@ export async function discoverView(ctx) {
         h('div', { class: 'row mt6' },
           s.tag ? chip('tag: ' + s.tag, { class: 'chip tag', title: 'Adding this card gives it this tag' }) : null,
           s.relation ? chip(s.relation) : null,
-          s.related_to ? chip('↔ ' + s.related_to) : null,
+          s.related_to ? chip(['↔ ', h('span', { lang: 'es' }, s.related_to)]) : null,
           s.rank ? chip('top ' + Math.ceil(s.rank / 100) * 100, { title: 'How common it is in Spanish' }) : null),
         // An idea from the AI can be judged. A thumb down also dismisses it: the reason is what the AI learns from.
         s.source === 'ai' ? opinionBar({

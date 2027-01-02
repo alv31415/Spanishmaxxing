@@ -99,7 +99,7 @@ export async function statsView(ctx) {
     s.origins.length ? [h('h2', {}, 'Where your words come from'),
       h('p', { class: 'muted small' }, 'A word can count towards more than one language.'),
       wordBars(s.origins, (lang) => lang)] : null,
-    h('h2', {}, 'How your words are stressed'), wordBars(s.stress, (kind) => h('span', { 'data-tip': STRESS_KINDS[kind] }, STRESS_NAMES[kind])),
+    h('h2', {}, 'How your words are stressed'), wordBars(s.stress, (kind) => h('span', { lang: 'es', 'data-tip': STRESS_KINDS[kind] }, STRESS_NAMES[kind])),
     byTag,
     h('h2', {}, 'Cards by difficulty'), byDifficulty,
     h('h2', {}, 'Common words you have'),

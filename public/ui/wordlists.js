@@ -93,7 +93,7 @@ export function wordLists() {
     return h('div', { class: 'wordlist' },
       h('div', {},
         h('div', { class: 'row' }, h('b', {}, list.title), h('span', { class: 'chip' }, `about ${list.words} words`)),
-        h('p', { class: 'muted small' }, list.description),
+        h('p', { class: 'muted small about-list' }, list.description),
         checkSwitch(false, (e) => { placement = e.target.checked; }),
         h('p', { class: 'muted small' }, 'By ', outsideLink(list.sourceUrl, list.source), ', ', outsideLink(list.licenceUrl, list.licence), '. Meanings and levels written by AI. 0.4 MB download.')),
       h('div', { class: 'row top' }, button));

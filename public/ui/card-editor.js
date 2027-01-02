@@ -3,7 +3,7 @@
 // "Open card" or "Edit" while doing something else.
 import { h } from './dom.js';
 import { api } from './api.js';
-import { session, toast, problem, fmtDue, directionLabel, formValues, saveOnEnter, escapeTo, deckChanged } from './common.js';
+import { session, toast, problem, fmtDue, directionLabel, formValues, saveOnEnter, escapeTo, deckChanged, labelled } from './common.js';
 import { tagEditor } from './tags.js';
 import { oneAtATime } from '../shared/one-at-a-time.js';
 
@@ -68,9 +68,9 @@ export async function cardEditor({ note, onSaved, onDeleted, onCancel = null, ex
 
   saveOnEnter([fields.spanish, fields.english], save);
   const el = h('div', { class: 'cardform' },
-    h('label', {}, 'Spanish (nouns with el or la)'), fields.spanish,
-    h('label', {}, 'English'), fields.english,
-    h('label', {}, 'Notes'), fields.notes,
+    labelled('Spanish (nouns with el or la)', fields.spanish),
+    labelled('English', fields.english),
+    labelled('Notes', fields.notes),
     h('label', {}, 'Tags (click to switch on or off; a card can have several)'), tags.el,
     h('div', { class: 'row spread mt16' },
       h('div', { class: 'row' },

@@ -252,7 +252,7 @@ export async function reviewView(ctx) {
   /** The menu that switches between all cards and one tag. Nothing is drawn until a tag exists. */
   function scopePicker() {
     if (!tags.length) return null;
-    return h('select', { class: 'scope', title: 'Review all cards, or only one tag', onchange: (e) => chooseScope(Number(e.target.value)) },
+    return h('select', { class: 'scope', title: 'Review all cards, or only one tag', 'aria-label': 'Review all cards, or only one tag', onchange: (e) => chooseScope(Number(e.target.value)) },
       h('option', { value: 0, selected: !scope }, 'All cards'),
       tags.map((t) => h('option', { value: t.id, selected: t.id === scope }, `${t.name} (${t.count})`)));
   }
@@ -347,7 +347,8 @@ export async function reviewView(ctx) {
       ...card.lookalikes.filter((l) => l.word !== mixup?.word)];
 
     const input = !typing ? null : h('input', {
-      type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, autofocus: true,
+      type: 'text', 'aria-label': 'Your answer', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, autofocus: true,
+      lang: es2en ? null : 'es', // every answer but the English one is Spanish
       value: draft, oninput: (e) => { draft = e.target.value; keepPlace(); },
       placeholder: listen ? 'Type what you hear, then Enter' : next ? 'Type the line, then Enter' : es2en ? 'Type the English, then Enter' : 'Type the Spanish, then Enter',
       onkeydown: (e) => {

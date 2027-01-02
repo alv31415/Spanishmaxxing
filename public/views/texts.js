@@ -3,7 +3,7 @@
 // the top of lib/texts.js.
 import { h, fill } from '../ui/dom.js';
 import { api } from '../ui/api.js';
-import { session, toast, problem, es, plural, withBusy, dayLabel, askAi } from '../ui/common.js';
+import { session, toast, problem, es, plural, withBusy, dayLabel, askAi, labelled } from '../ui/common.js';
 import { oneSentencePerLine, linesOf } from '../shared/text-split.js';
 import { latestOnly } from '../shared/latest-only.js';
 import { keptTranslations } from '../shared/kept-translations.js';
@@ -73,7 +73,7 @@ export async function textsView(ctx) {
       const line = fromServer.guessed && had[i] ? { ...fromServer, english: had[i].text, guessed: false } : fromServer;
       const newer = since[i] ?? null;
       // no verdict on a line you have changed since: it would be about your earlier wording
-      return { ...line, verdict: newer === null ? line.verdict : null, input: h('input', { type: 'text', value: newer ?? line.english, placeholder: 'English' }) };
+      return { ...line, verdict: newer === null ? line.verdict : null, input: h('input', { type: 'text', value: newer ?? line.english, 'aria-label': 'English for this line', placeholder: 'English' }) };
     });
     if (r.aiError) problem(r.aiError + (lines.some((l) => !l.guessed && !l.noteId) ? ' The translations you had are kept; the rest is the dictionary’s version.' : ' Showing the dictionary’s version.'));
     const same = lines.filter((l) => l.verdict === 'kept').length, changed = lines.filter((l) => l.verdict === 'changed').length;
@@ -154,8 +154,8 @@ export async function textsView(ctx) {
 
     h('h2', {}, 'New text'),
     h('div', { class: 'cardform' },
-      h('label', {}, 'Title (also becomes the tag of its cards)'), title,
-      h('label', {}, 'Text: one card per line'), body,
+      labelled('Title (also becomes the tag of its cards)', title),
+      labelled('Text: one card per line', body),
       h('div', { class: 'row spread mt12' },
         h('div', { class: 'row' },
           h('button', { class: 'btn', onclick: splitSentences, title: 'Start a new line after each sentence' }, 'One sentence per line'),

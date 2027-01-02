@@ -20,8 +20,50 @@ import { IN_YOUR_CARDS, aiFailed, gone } from '../shared/messages.js';
 const panel = $('#panel');
 const beginPanel = latestOnly(); // only the newest thing clicked may fill the panel
 
+// ---------- the panel and the keyboard ----------
+// Asked for with Enter on a button you reached with Tab, the panel takes the keyboard: the next Tab is then inside
+// it, and not wherever the page happens to go on. It keeps the keyboard for as long as keys are what you use in
+// it, and closing it gives the keyboard back to that button. Asked for with the mouse, or clicked in, the panel
+// leaves the keyboard alone: on Review, space and 1 to 4 must go on grading.
+let keyLast = false; // was the last thing used a key (true) or the mouse (false)?
+// The `true` at the end: told on the way down to the element, so before the click or key press asks for the panel.
+document.addEventListener('mousedown', () => { keyLast = false; }, true);
+document.addEventListener('keydown', () => { keyLast = true; }, true);
+
+/**
+ * Where the panel is being asked for from, if a key did the asking: a button of the page, or anything in the
+ * panel itself (Enter in one of its boxes saves, and shows the panel again). null after a click, and for a
+ * shortcut of the page, when no button has the keyboard. To be asked first thing, before anything is waited for.
+ */
+function keyedFrom() {
+  if (!keyLast) return null;
+  const at = document.activeElement;
+  return panel.contains(at) ? at : at?.closest('button, a, [role="button"]') ?? null;
+}
+
+// The button of the page that the panel was asked for from with a key. While there is one, the panel has the
+// keyboard, and closing goes back to it.
+let opener = null;
+
+/**
+ * Shows the panel with `children` in it: the one way anything gets into the panel.
+ * `from`: what keyedFrom() said when the panel was asked for.
+ */
+function showPanel(from, ...children) {
+  // A key on a button of the page: the panel has the keyboard from now on. A key inside the panel: nothing
+  // changes. The mouse (null): it no longer has.
+  if (!(from && panel.contains(from))) opener = from;
+  panel.hidden = false;
+  // fill(), never the browser's own function for this: that one writes the word "null" for a part that is absent (test/page.test.js keeps it out)
+  fill(panel, children);
+  if (opener) panel.querySelector('button').focus(); // the first button is Close
+}
+
 export function closePanel() {
   beginPanel(); // anything still loading for the panel is now out of date
+  // back to where the keyboard came from, if it is still in the panel and that button is still on the page
+  if (opener?.isConnected && panel.contains(document.activeElement)) opener.focus();
+  opener = null;
   panel.hidden = true;
   fill(panel);
 }
@@ -90,7 +132,7 @@ function verbTable(tables) {
     h('div', { class: 'tags' }, Object.keys(TENSES).filter((t) => tables[t].some(Boolean)).map((t) =>
       pickChip(t === tense, TENSES[t].replace(/ \(.*/, ''), { onclick: () => { tense = t; draw(); } }))),
     regionToggle(american, (v) => { american = v; draw(); }),
-    h('table', {}, rows().map((r) => h('tr', {}, h('td', { class: 'muted' }, r.person), h('td', {}, es(r.form))))));
+    h('table', {}, rows().map((r) => h('tr', {}, h('td', { class: 'muted', lang: 'es' }, r.person), h('td', {}, es(r.form))))));
   draw();
   return box;
 }
@@ -99,8 +141,7 @@ function verbTable(tables) {
 export async function openPanel(node) {
   const stillLatest = beginPanel();
   const text = node.text;
-  panel.hidden = false;
-  fill(panel, panelHeader(/^-|-$/.test(text) ? 'word part' : 'word'));
+  showPanel(keyedFrom(), panelHeader(/^-|-$/.test(text) ? 'word part' : 'word'));
   panel.scrollTop = 0;
   const d = await api('GET', '/word/' + encodeURIComponent(text));
   if (!stillLatest()) return; // something else was clicked, or the panel was closed, while this loaded
@@ -145,10 +186,10 @@ export async function openPanel(node) {
 /** Replaces the panel's content with the form for adding `spanish`. onSaved gets the new card; onCancel redraws what was there before. */
 async function showAddForm(spanish, { onSaved, onCancel }) {
   const stillLatest = beginPanel();
+  const from = keyedFrom();
   const form = await cardForm({ text: bareWord(spanish) && spanish, onSaved, onCancel });
   if (!stillLatest()) return;
-  fill(panel,
-    panelHeader('new card'),
+  showPanel(from, panelHeader('new card'),
     form.el);
   form.focus();
 }
@@ -160,6 +201,7 @@ async function showAddForm(spanish, { onSaved, onCancel }) {
  */
 export async function openCardPanel(noteId, { back = closePanel, focus = false } = {}) {
   const stillLatest = beginPanel();
+  const from = keyedFrom();
   const data = await apiOrNull('/notes/' + noteId);
   if (!data) {
     if (stillLatest()) problem(gone('card'));
@@ -169,10 +211,7 @@ export async function openCardPanel(noteId, { back = closePanel, focus = false }
   // After a delete there is nothing to go back to: the item behind may be the deleted card itself.
   const editor = await cardEditor({ note, onSaved: back, onCancel: back, onDeleted: closePanel });
   if (!stillLatest()) return;
-  panel.hidden = false;
-  // fill(), not replaceChildren(): a part that is absent is null (examplesBox, for a sentence no card
-  // of yours holds), and the browser's own function would write the word "null" in its place.
-  fill(panel,
+  showPanel(from,
     panelHeader('your card'),
     h('div', { class: 'glyph' }, es(note.spanish), speakButton(note.spanish)),
     h('p', {}, note.english),

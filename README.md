@@ -136,6 +136,7 @@ To get more relevant suggestions, add your interests under **What are you intere
 - **Pronunciation.** See which letters aren't pronounced as you'd expect, like the silent *h* in *hola* or the *c* in *gracias*, with notes on Latin America.
 - **Grammar practice.** Learn a verb pattern, then practise it with different verbs. Also covers *ser* or *estar* and *por* or *para*.
 - **Spain and Latin America.** The app teaches the Spanish of Spain, but can also show you that a *coche* is a *carro* in Mexico and an *auto* in Argentina, for about 100 common words. Verb tables can be switched to *ustedes*.
+- **Works without a mouse.** Reach every button, link and box with Tab. Enter opens a link or presses a button, space also presses buttons, and Esc closes the side panel. Review also has its own shortcuts, listed on the Help page (**?** in the menu).
 
 | Page | What it's for |
 |---|---|
@@ -213,7 +214,7 @@ The sandbox uses your real API keys, so AI requests cost money unless you add `-
 
 To run the tests, use `npm test`. You'll need to have started the app once, so the dictionary is there.
 
-To check how the pages look, use `npm run check-pages`. It opens every page in light and dark, on a wide and a narrow window, and tells you which ones have an error or don't fit. It takes less than a minute and needs Chrome.
+To check how the pages look, use `npm run check-pages`. It opens every page in light and dark, on a wide and a narrow window, and tells you which ones have an error, don't fit, or would be hard to use with a screen reader. It takes less than a minute and needs Chrome.
 
 ## Troubleshooting
 
