@@ -1,5 +1,5 @@
 // Small pieces used by several pages: what we know about the session, messages, Spanish text, labels.
-import { $, h } from './dom.js';
+import { $, h, fill } from './dom.js';
 import { STRESS_KINDS, STRESS_NAMES, WORD, stress } from '../shared/spanish.js';
 import { isSubmitEnter, composing } from '../shared/keys.js';
 
@@ -18,13 +18,26 @@ export const session = {
 
 // ---------- messages ----------
 let toastTimer;
-/** A short message at the bottom of the screen that fades after a moment. */
-export function toast(message) {
+const hideMessage = () => { $('#toast').hidden = true; };
+/** Puts a message at the bottom of the screen, in place of the one before. `stays`: until it is closed, and it gets a button for that. */
+function say(message, stays) {
   const el = $('#toast');
-  el.textContent = message;
-  el.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.hidden = true; }, 2600);
+  fill(el, h('span', {}, message), stays ? h('button', { title: 'Close this message', onclick: hideMessage }, '×') : null);
+  el.classList.toggle('stays', stays);
+  el.hidden = false;
+  if (!stays) toastTimer = setTimeout(hideMessage, 2600);
+}
+/** A short message that something was done ("Saved"). It goes away by itself after a moment. */
+export const toast = (message) => say(message, false);
+/**
+ * A message that something went wrong. It stays until you close it, until the next message takes its
+ * place, or until unsay() takes it back: an explanation ("This tag belongs to the word list …") takes longer to read than a moment.
+ */
+export const problem = (message) => say(message, true);
+/** Takes `message` off the screen if it is the one showing: for a message that has stopped being true. */
+export function unsay(message) {
+  if ($('#toast span')?.textContent === message) hideMessage();
 }
 
 /** Hover tooltips: any element with a data-tip attribute shows that text next to the mouse. */

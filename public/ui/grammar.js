@@ -2,7 +2,7 @@
 // (lib/grammar.js). Shown under a breakdown, for anything longer than one word.
 import { h, fill } from './dom.js';
 import { api } from './api.js';
-import { es, session, toast, deckChanged, askAi } from './common.js';
+import { es, session, toast, problem, deckChanged, askAi } from './common.js';
 import { openPanel } from './panel.js';
 import { WORD } from '../shared/spanish.js';
 import { opinionBar, undoRewrite } from './opinion.js';
@@ -43,7 +43,7 @@ export function grammarBox(text, { onWords = () => {} } = {}) {
         toast(`Added ${e.spanish}`);
         deckChanged(); // the page behind recounts its cards
       } catch (err) {
-        if (err.status !== 409) { toast(err.message); button.disabled = false; return; } // 409: it is a card already, which is what was wanted
+        if (err.status !== 409) { problem(err.message); button.disabled = false; return; } // 409: it is a card already, which is what was wanted
       }
       button.replaceWith(have());
     };
@@ -57,7 +57,7 @@ export function grammarBox(text, { onWords = () => {} } = {}) {
   const asText = (notes) => [...notes.patterns.map((p) => `${p.pattern}: ${p.note}`), ...notes.words.map((w) => `${w.text} = ${w.role}`)].join(' | ');
   const rewrite = async (notes, another) => {
     const next = await api('POST', '/grammar/rewrite', { text, current: asText(notes), again: another });
-    if (next.source !== 'ai') { toast(next.aiError || aiFailed(session.aiName)); return; }
+    if (next.source !== 'ai') { problem(next.aiError || aiFailed(session.aiName)); return; }
     show(next);
   };
   // After a rewrite: puts back the explanation it replaced, which is then the saved one again.
@@ -70,8 +70,8 @@ export function grammarBox(text, { onWords = () => {} } = {}) {
   // The button for the fuller explanation: asks the AI, then shows its answer in place of the notes.
   const askFuller = (e) => askAi(e.target, async () => {
     const full = await api('GET', path + '&ai=1');
-    if (full.source === 'ai') show(full); else toast(full.aiError || aiFailed(session.aiName));
-  }).catch((err) => toast(err.message));
+    if (full.source === 'ai') show(full); else problem(full.aiError || aiFailed(session.aiName));
+  }).catch((err) => problem(err.message));
 
   /** Draws the notes, and hands the AI's per-word roles to the page around the box. */
   const show = (notes) => {

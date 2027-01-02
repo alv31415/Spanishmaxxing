@@ -12,6 +12,8 @@ export const ENTER_SPANISH = 'Enter some Spanish first.';
 export const ANSWERED = 'You’ve already answered this.';            // a double key press, or another tab
 export const NO_VOICE = 'No Spanish voice found on this computer.';
 export const SOMETHING_WRONG = 'Something went wrong. Reload the page and try again.';
+// the page asked the server and got no answer at all: the app was stopped (its Terminal window was closed, say)
+export const APP_STOPPED = 'Spanishmaxxing isn’t running. Open it again (double-click start.command, or run npm start), then reload this page.';
 
 export const AI_OFF = 'AI is off because the app was started with --no-ai.';
 /** The AI answered nothing we can use, for whatever reason: all you can do is try again. (lib/ai.js logs the reason.) */

@@ -3,7 +3,7 @@
 // also happen here, so that the page behind (a review in progress, say) is left as it is.
 import { $, h, add, fill } from './dom.js';
 import { api, apiOrNull } from './api.js';
-import { session, es, stressNote, toast, askAi, pickChip, outsideLink } from './common.js';
+import { session, es, stressNote, problem, askAi, pickChip, outsideLink } from './common.js';
 import { cardEditor, memoryTable } from './card-editor.js';
 import { cardForm } from './card-form.js';
 import { compareBox } from './compare.js';
@@ -55,7 +55,7 @@ function originBox(origin) {
       kind: 'story', text: r.story, context: origin.word, question: 'Does this story help?',
       rewrite: async (another) => {
         const next = await api('POST', '/story/rewrite', { text: origin.word, current: r.story, again: another });
-        if (next.source === 'ai') show(next); else toast(next.aiError || aiFailed(session.aiName));
+        if (next.source === 'ai') show(next); else problem(next.aiError || aiFailed(session.aiName));
       },
       // a rewrite just made: the one it replaced can be put back, and is then the saved one again
       undo: r.undo ? async () => { await undoRewrite(r.undo); show(await api('GET', path + '&ai=saved')); } : null,
@@ -65,8 +65,8 @@ function originBox(origin) {
     type: 'button', class: 'btn small mt6',
     onclick: (e) => askAi(e.target, async () => {
       const r = await api('GET', path);
-      if (r.source === 'ai') show(r); else toast(r.aiError || aiFailed(session.aiName));
-    }).catch((err) => toast(err.message)),
+      if (r.source === 'ai') show(r); else problem(r.aiError || aiFailed(session.aiName));
+    }).catch((err) => problem(err.message)),
   }, `Ask ${session.aiName} to tell it as a story`);
 
   // A story told before is shown whatever the setting. With no story, also when asking at once
@@ -162,7 +162,7 @@ export async function openCardPanel(noteId, { back = closePanel, focus = false }
   const stillLatest = beginPanel();
   const data = await apiOrNull('/notes/' + noteId);
   if (!data) {
-    if (stillLatest()) toast(gone('card'));
+    if (stillLatest()) problem(gone('card'));
     return;
   }
   const { note, examples } = data;

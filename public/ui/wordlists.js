@@ -2,7 +2,7 @@
 // from a link (list-link.js), and the progress of the ones you have. What happens behind each button is in lib/wordlists.js.
 import { h, fill } from './dom.js';
 import { api } from './api.js';
-import { toast, withBusy, reviewTag, plural, checkBox, outsideLink, es } from './common.js';
+import { toast, problem, withBusy, reviewTag, plural, checkBox, outsideLink, es } from './common.js';
 import { listLink, mayCheck } from './list-link.js';
 
 /** What the check is, in the same words wherever the switch appears. */
@@ -87,7 +87,7 @@ export function wordLists() {
       let fetchedList;
       try {
         fetchedList = await withBusy(button, 'Downloading…', () => api('POST', `/lists/${list.id}/fetch`, { placement }));
-      } catch (e) { toast(e.message); return; }
+      } catch (e) { problem(e.message); return; }
       await added({ ...fetchedList, id: list.id, title: list.title }, placement);
     }
     return h('div', { class: 'wordlist' },
@@ -104,7 +104,7 @@ export function wordLists() {
     const f = list.fetched;
     const change = async (patch, box = null) => { // box: the tick box it came from, put back if nothing was saved
       try { await api('PUT', '/lists/' + list.id, patch); } catch (e) {
-        toast(e.message);
+        problem(e.message);
         if (box) box.checked = !box.checked;
         return;
       }
@@ -114,7 +114,7 @@ export function wordLists() {
       try {
         const r = await withBusy(more, 'Adding…', () => api('POST', `/lists/${list.id}/more`));
         toast(r.added ? `${plural(r.added, 'word')} added to today` : 'No words left to add');
-      } catch (e) { toast(e.message); }
+      } catch (e) { problem(e.message); }
       await draw();
     } }, 'More now');
     const remove = async () => {
@@ -150,7 +150,7 @@ export function wordLists() {
       try {
         const r = await withBusy(button, ignore ? 'Ignoring…' : 'Updating…', () => api('POST', `/lists/${list.id}/update`, { ignore }));
         toast(ignore ? 'Update ignored' : `${list.title} updated: ${plural(r.applied, 'word')} changed`);
-      } catch (e) { toast(e.message); }
+      } catch (e) { problem(e.message); }
       await draw();
     };
     const u = f.update;
@@ -167,7 +167,7 @@ export function wordLists() {
     // The site of this list, or one its link now redirects to, has not been allowed: nothing is asked of it until you say so.
     const allow = async (site, button) => {
       if (!mayCheck(site)) return;
-      try { await api('POST', '/lists/sites/allow', { site }); } catch (e) { toast(e.message); return; }
+      try { await api('POST', '/lists/sites/allow', { site }); } catch (e) { problem(e.message); return; }
       await checkNow(button);
     };
 
@@ -230,7 +230,7 @@ export function wordLists() {
   let checkedNow = '';
   const checkNow = async (button) => {
     let d;
-    try { d = await withBusy(button, 'Checking…', () => api('POST', '/lists/check')); } catch (e) { toast(e.message); return; }
+    try { d = await withBusy(button, 'Checking…', () => api('POST', '/lists/check')); } catch (e) { problem(e.message); return; }
     const said = d.lists.some((l) => l.fetched?.update || l.fetched?.checkProblem); // the list's own box says so
     checkedNow = said ? '' : 'No updates found.';
     await draw(d);

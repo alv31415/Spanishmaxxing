@@ -111,6 +111,7 @@ Step 1 also sends how many times the card had been answered when you saw it. If 
 | `public/shared/letters.js` | Letters that are not said the way they look (the h of *hola*) |
 | `public/shared/verbs.js` | Regular endings, and sorting verbs into patterns |
 | `public/shared/review-logic.js`, `latest-only.js`, `one-at-a-time.js`, `keys.js`, `tree-depth.js`, `tree-roles.js` | Small decisions of the pages |
+| `public/shared/when.js` | Waiting for a time of day by the clock (the "done" screens look again when something is due) |
 | `public/shared/feedback.js` | Where the feedback buttons on the Help page lead: the repository's address, and the text a new issue starts with |
 
 These live under `public/` because a browser can only load files from that folder; the server and the tests import them from there.
@@ -460,6 +461,8 @@ Of the words in the Cervantes syllabus, the lists contain 75% at A1, 67% at A2, 
 
 **The check asks only about words you have probably met (`classify()`).** Asking about 700 words would be tedious, and your deck already says a lot. Each word gets a number in `list_words.met`: 2 if it is in one of your cards in any form (*comer*, when a card says *comemos*), 1 if it is a relative of a word you have (*la comida*), 0 otherwise. "Your cards" means the ones you made, plus list cards you have started. The numbers are worked out when the list is fetched and when you switch the check on, so the questions do not shift while you answer them. Words with a 0 arrive at the daily pace; a second, optional pass goes through them too.
 
+**When the list changes under the check (`views/check.js`).** The Check page can be open while something else changes the list: another tab, or an update applied on Discover. Two answers of the server say so, and the page treats them differently. If the word just judged is no longer on the list (or became a card meanwhile), there is nothing left to decide about it, and the page moves on to the next word. If the list itself is gone, there is nothing left to check: the page says so and goes back to Discover. Before, each press showed the same error and the same word stayed.
+
 **A word you say you know still gets cards (`judgeWord()`).** They skip the learning steps: `knownCard()` in `lib/fsrs.js` puts them in the review state, due in 21 and 24 days (and 27 for a listening card) so the cards of a word do not answer each other. From then on they are ordinary cards, so a wrong claim corrects itself: "again" at that first review sends the card to relearning.
 
 **When the source changes a list (`checkLists()`).** Asking "has this file changed?" does not need the file. A web server sends a short fingerprint of a file along with it, called an ETag, and the app stores it in `word_lists.etag`. A later request carries it in a header (`If-None-Match`), and the server answers either "304 Not Modified" with no content, or the new file with its new fingerprint. All four levels are in one file, so lists fetched in the same version share one question. A source that answers, only not with the file, is not the same as no internet: "not found" means the list has moved, and the app says so and that an update of the app is what to look for (`download()` in `lib/list-sources.js`). `server.js` starts this whenever a page asks for the app's state, without making the page wait, and at most once every ten minutes.
@@ -605,6 +608,7 @@ An address the router does not know (`#/nonsense`) shows Review.
 | `ctx.isCurrent()` | `false` once you have navigated away; a view checks it after waiting for the server |
 | `ctx.onKey(fn)` | Sets this page's keyboard shortcuts |
 | `ctx.onDeckChanged(fn)` | Runs `fn` when a card is added, edited or deleted in the side panel, so the page can update itself |
+| `ctx.onSamePage(fn)` | Runs `fn` when the page's own link in the top bar is clicked. The address does not change then, so nothing else would happen: Review uses it on its "done" screen, to look for a card that has come due |
 | `ctx.keep(fn)` | `fn` is called when the page is left; what it returns is kept for the next visit |
 | `ctx.kept` | What `ctx.keep` saved the last time this page was left, or `null` |
 | `ctx.hint(name)` | Shows or hides the first-visit hint strip |
@@ -625,7 +629,8 @@ Everything a view does outside its own page goes through `ctx`. That is what sto
 - **Drawing at the bottom:** `render()` chooses between the welcome screen, the "done" screen and a card, and builds it from the state.
 - **Your place is kept when you leave.** A view function runs afresh each time its page is opened, so its variables start empty. To let you visit another page mid-card, `render()` also copies the state into `left`, a variable outside the function, which therefore survives. When the page opens again and the server offers the same card, unanswered and unedited (`sameCardAsLeft()`), the state is put back: flipped or not, what you typed, the breakdown open. Reloading the browser tab forgets it.
 - **A listening card** is the one card that makes a sound by itself, at the end of `load()`. A browser refuses sound on a page you have not touched yet, so the first card after opening the app can stay silent until you press its button. It is always typed, whatever `mode` says.
-- **Keys:** the handler asks `reviewKeyAction()` what the key means, then calls the matching action. The rule that a held-down key does nothing lives there, with a test.
+- **Keys:** the handler asks `reviewKeyAction()` what the key means, then calls the matching action. The rule that a held-down key does nothing lives there, with a test. The key is read with `keyOf()` (`shared/keys.js`), which gives a letter in small letters: with Caps Lock on the browser reports "U" for the u key, and the shortcut is the key, not the letter it would type. The answer box keeps the keys typed in it to itself, so that "3" in an answer does not grade the card, with one exception: Escape goes on to the page and closes the side panel, as it does everywhere else. Practice reads its keys the same way.
+- **The "done" screen looks again by itself.** It says "Next card in 3 h", and used to say so still the next morning. Now it waits for the earlier of two moments: when that card is due (`nextDue`), and when the day ends at 04:00 (`dayEnds`, sent by the server with the counts), because new cards and the day's list words come then. `whenClockReaches()` in `shared/when.js` does the waiting. It looks at the clock every 20 seconds instead of setting one long timer, because a timer counts only the time the computer is awake: after a night with the lid closed it would still have hours to go. A time that has already passed is not waited for (`soonest()`), or the page would ask the server again every 20 seconds. The wait ends when the page is left or drawn again. Clicking "Review" in the top bar looks again too (`ctx.onSamePage()`), and the screen has an Undo button beside the `u` key, for an "Again" pressed by mistake on the last card. The Practice page does the same on "No patterns are due".
 
 ### The side panel, and not leaving the page you are on
 
@@ -641,6 +646,10 @@ Keys pressed inside the panel never reach the page behind it, so typing "3" in a
 ### When something fails
 
 `api()` throws if the server refuses. A view catches the errors it can explain in context (the Add page shows "That card already exists"). Anything not caught reaches a single listener in `app.js` that shows the message on screen, so a failed click is never silent.
+
+**Two kinds of message (`ui/common.js`).** Both appear at the bottom of the screen. `toast()` is for something that was done ("Saved") and goes away after a moment. `problem()` is for something that went wrong: it stays until you close it with its ×, or until the next message takes its place, because an explanation ("This tag belongs to the word list …") takes longer to read than a moment. Every message that comes from a failure uses `problem()`, and `test/page.test.js` reads the page files to check that none of them is handed to `toast()`.
+
+**When the app is not running.** If the Terminal window was closed, the page is still open in the browser but nobody answers it. The browser's own words for that are "Failed to fetch" or "Load failed", which say nothing you can act on. So `api()` catches the missing answer and throws an error that says "Spanishmaxxing isn’t running", how to open it again, and to reload the page (`APP_STOPPED` in `shared/messages.js`). Its `.stopped` is true, which is how the router knows to show that sentence on a page that could not be loaded. The message stays on screen like every failure, but only while it is true: `api()` tells `app.js` about every answer it gets (`whenTheAppAnswers`), and the first one after the app is opened again takes the message away (`unsay()` in `ui/common.js`).
 
 ### Styling
 

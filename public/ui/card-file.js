@@ -2,7 +2,7 @@
 // The server understands the file (lib/csv.js, lib/cardfile.js). This file gets its text there and shows the answer.
 import { h, fill } from './dom.js';
 import { api } from './api.js';
-import { toast, plural, withBusy, deckChanged, session } from './common.js';
+import { problem, plural, withBusy, deckChanged, session } from './common.js';
 import { tagEditor } from './tags.js';
 import { textOf } from '../shared/text-of.js';
 import { ASK_ABOVE, MAX_FILE } from '../shared/limits.js';
@@ -70,7 +70,7 @@ export function cardFile(allTags = []) {
       let done;
       try {
         done = await withBusy(button, 'Adding…', () => api('POST', '/notes/file', { text, tags: tags.get(), sure }));
-      } catch (e) { toast(e.message); return; }
+      } catch (e) { problem(e.message); return; }
       fill(result, h('p', {}, h('b', {}, `${plural(done.added, 'card')} added from ${file.name}. `),
         `You’ll see them in Review, up to ${plural(session.settings.newPerDay, 'new card')} a day. `, h('a', { href: '#/cards' }, 'See your cards')));
       deckChanged();

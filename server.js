@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { openDb, getSettings, setSettings, backupFile, ROOT } from './lib/db.js';
 import { createNote, updateNote, deleteNote, getNote, listNotes } from './lib/notes.js';
-import { nextCard, answer, undo, counts, nextDue } from './lib/scheduler.js';
+import { nextCard, answer, undo, counts, nextDue, dayEnd } from './lib/scheduler.js';
 import { breakdown, wordDetail } from './lib/breakdown.js';
 import { describe, draft, story } from './lib/lookup.js';
 import { lookalikes, recordMixup } from './lib/similar.js';
@@ -115,7 +115,8 @@ const reviewNumbers = (now, tag) => {
   // when the tag has nothing left, because the tag choice is remembered from one day to the next.
   const showable = (c) => c.learning + c.review + c.new;
   const elsewhere = tag ? Math.max(0, showable(counts(now, db, null, { why: 'never' })) - showable(inScope)) : 0;
-  return { counts: inScope, nextDue: nextDue(db, tag), listProblem, elsewhere };
+  // dayEnds: 04:00 tomorrow, when new cards and the day's list words can come. The "done" screen looks again then.
+  return { counts: inScope, nextDue: nextDue(db, tag), dayEnds: dayEnd(now), listProblem, elsewhere };
 };
 
 /**

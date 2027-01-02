@@ -1,7 +1,7 @@
 // One text's page: its lines in order, the words in it you have no card for, and deleting it.
 import { h, fill } from '../ui/dom.js';
 import { api, apiOrNull } from '../ui/api.js';
-import { toast, es, plural, reviewTag } from '../ui/common.js';
+import { toast, problem, es, plural, reviewTag } from '../ui/common.js';
 import { openPanel, openCardPanel } from '../ui/panel.js';
 import { speakAll, speakButton, canSpeak } from '../ui/speak.js';
 import { gone } from '../shared/messages.js';
@@ -35,7 +35,7 @@ export async function textView(ctx) {
     deleting = true; // stays on once it is deleted, until the page is left
     try { await api('DELETE', '/texts/' + text.id + (cards ? '?cards=1' : '')); } catch (e) {
       deleting = false;
-      toast(e.message);
+      problem(e.message);
       return;
     }
     toast(`Deleted “${text.title}”`);

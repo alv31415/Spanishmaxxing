@@ -14,7 +14,7 @@ import { CHOICE_SENTENCES } from '../lib/practice-sentences.js';
 import { cleanEtymology, kin, parseEntry } from '../lib/wiktionary.js';
 import { openDb, setSettings } from '../lib/db.js';
 import { MIN } from './helpers.js';
-import { dayStart, shiftDay } from '../lib/scheduler.js';
+import { dayStart, dayEnd, shiftDay } from '../lib/scheduler.js';
 import { wordsOf } from '../public/shared/spanish.js';
 
 test('the dictionary finds forms, articles and the right reading', () => {
@@ -137,6 +137,7 @@ test('practice: patterns are scheduled, a few new ones a day, and each question 
     assert.throws(() => answerDrill(r.drill.key, 4, { now, expectReps: r.drill.reps }), (e) => e.status === 409);
   }
   assert.equal(asked, 4, 'the daily limit of new patterns');
+  assert.equal(nextDrill({ now }).dayEnds, dayEnd(now), 'the page is told when today ends, to look again for new patterns');
   assert.ok(nextDrill({ now, free: true }).drill, 'you can keep practising');
   assert.ok(nextDrill({ now: now + DAY }).drill, 'more tomorrow');
 

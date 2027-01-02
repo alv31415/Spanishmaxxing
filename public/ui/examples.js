@@ -3,7 +3,7 @@
 // of a card being reviewed.
 import { h, fill } from './dom.js';
 import { api } from './api.js';
-import { session, es, toast, askAi, deckChanged } from './common.js';
+import { session, es, problem, askAi, deckChanged } from './common.js';
 import { speakButton } from './speak.js';
 import { opinionBar } from './opinion.js';
 import { isSentence } from '../shared/spanish.js';
@@ -33,7 +33,7 @@ export function examplesBox(noteId, examples, word) {
   const draw = (list) => {
     const ask = (e) => askAi(e.target, async () => {
       const r = await api('POST', `/notes/${noteId}/examples`).catch((err) => ({ ok: false, reason: err.message }));
-      if (!r.ok) { toast(r.reason); return; }
+      if (!r.ok) { problem(r.reason); return; }
       draw(r.examples);
       deckChanged(); // the Review page behind the side panel shows them too
     });

@@ -3,7 +3,7 @@
 // through any chatbot: copy the prompt there, and paste its answer here.
 import { h, fill } from '../ui/dom.js';
 import { api } from '../ui/api.js';
-import { session, toast, es, goAdd, withBusy, copyText, plural } from '../ui/common.js';
+import { session, toast, problem, es, goAdd, withBusy, copyText, plural } from '../ui/common.js';
 import { opinionBar } from '../ui/opinion.js';
 import { wordLists } from '../ui/wordlists.js';
 import { latestOnly } from '../shared/latest-only.js';
@@ -28,7 +28,7 @@ export async function discoverView(ctx) {
       await saving; // interests typed just now count too
       return api('POST', '/suggestions/generate', { tagId: tagId() });
     }).catch((e) => ({ ok: false, reason: e.message }));
-    if (!r.ok) { toast(r.reason); return; }
+    if (!r.ok) { problem(r.reason); return; }
     toast(plural(r.added, 'new idea'));
     await draw();
   }
@@ -39,14 +39,14 @@ export async function discoverView(ctx) {
     const prompt = saving.then(() => api('GET', '/suggestions/prompt' + (forTag ? '?tag=' + forTag : ''))).then((r) => r.prompt);
     const copied = await copyText(prompt);
     let text;
-    try { text = await prompt; } catch (e) { toast(e.message); return; }
+    try { text = await prompt; } catch (e) { problem(e.message); return; }
     const answer = h('textarea', { rows: 5, placeholder: 'Paste the whole answer here' });
     const addButton = h('button', { class: 'btn primary', onclick: paste }, 'Add these ideas');
     async function paste() {
       try {
         const { added } = await withBusy(addButton, 'Reading…', () => api('POST', '/suggestions/paste', { text: answer.value, tagId: forTag }));
         toast(plural(added, 'new idea'));
-      } catch (e) { toast(e.message); return; }
+      } catch (e) { problem(e.message); return; }
       fill(chatbot);
       await draw();
     }
@@ -62,7 +62,7 @@ export async function discoverView(ctx) {
   // ---------- what the AI is told about you ----------
   let saving = Promise.resolve(); // the latest save; asking waits for it
   function save(patch) {
-    saving = api('PUT', '/settings', patch).then((s) => { session.settings = s; toast('Saved'); }, (e) => toast(e.message));
+    saving = api('PUT', '/settings', patch).then((s) => { session.settings = s; toast('Saved'); }, (e) => problem(e.message));
     return saving;
   }
   const { standard } = await api('GET', '/suggestions/instructions');
@@ -97,7 +97,7 @@ export async function discoverView(ctx) {
         tags: s.tag ? [s.tag] : [],               // an idea requested for a tag joins that tag
       });
     } catch (e) {
-      toast(e.message);
+      problem(e.message);
       return;
     }
     toast(`Added ${s.spanish}`);

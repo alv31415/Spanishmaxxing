@@ -4,7 +4,7 @@
 // keep your place, and another page can link straight to a group.
 import { h, fill } from '../ui/dom.js';
 import { api } from '../ui/api.js';
-import { es, session, toast, checkBox, outsideLink, plural } from '../ui/common.js';
+import { es, session, toast, problem, checkBox, outsideLink, plural } from '../ui/common.js';
 import { speakButton } from '../ui/speak.js';
 import { lookBox } from '../ui/look.js';
 import { backupBox } from '../ui/backup.js';
@@ -36,7 +36,7 @@ export async function settingsView(ctx) {
    */
   async function saveFrom(control, key, value) {
     try { await save({ [key]: value }); return true; } catch (e) {
-      toast(e.message);
+      problem(e.message);
       if (control.type === 'checkbox') control.checked = session.settings[key]; else control.value = session.settings[key];
       return false;
     }
@@ -52,7 +52,7 @@ export async function settingsView(ctx) {
       try {
         Object.assign(session, await api('PUT', '/key', { provider: p.id, key }));
       } catch (e) {
-        return toast(e.message); // not shaped like a key: say so and leave things as they were
+        return problem(e.message); // not shaped like a key: say so and leave things as they were
       }
       toast(key ? 'Key saved' : 'Key removed');
       drawAi();
@@ -61,7 +61,7 @@ export async function settingsView(ctx) {
     const saveModel = async (e) => {
       try { await save({ models: { ...session.settings.models, [p.id]: e.target.value.trim() } }); } catch (err) {
         // 400 is the server refusing the name; anything else (the server stopped) is said as it is
-        toast(err.status === 400 ? 'That is not a model name' : err.message);
+        problem(err.status === 400 ? 'That is not a model name' : err.message);
         drawAi();
       }
     };
@@ -145,7 +145,7 @@ export async function settingsView(ctx) {
   function toggleDrill(key, box) {
     const drills = Object.keys(DRILLS).filter((d) => (d === key ? box.checked : session.settings.drills.includes(d)));
     if (!drills.length) { box.checked = true; toast('Keep at least one'); return; }
-    save({ drills }).catch((e) => { toast(e.message); box.checked = session.settings.drills.includes(key); });
+    save({ drills }).catch((e) => { problem(e.message); box.checked = session.settings.drills.includes(key); });
   }
 
   // What each group holds. They are functions, so only the group that is shown gets built.

@@ -3,7 +3,7 @@
 // here appears in both.
 import { h, fill } from './dom.js';
 import { api } from './api.js';
-import { session, toast, formValues, saveOnEnter, escapeTo, deckChanged, askAi } from './common.js';
+import { session, toast, problem, formValues, saveOnEnter, escapeTo, deckChanged, askAi } from './common.js';
 import { tagEditor } from './tags.js';
 import { hasWord, tidySpanish } from '../shared/spanish.js';
 import { compareBox } from './compare.js';
@@ -94,7 +94,7 @@ export async function cardForm({ text = '', onBreakdown = () => {}, onSaved = nu
         edited = true; // keep the draft even if the dictionary lookup returns later
         status.textContent = `Drafted by ${session.aiName} — edit freely.`;
       } else status.textContent = yours ? r.aiError : `${r.aiError} Used the dictionary.`;
-    }).catch((e) => toast(e.message));
+    }).catch((e) => problem(e.message));
   }
 
   const saving = oneAtATime(); // so that pressing Enter twice cannot send the card twice
@@ -107,7 +107,7 @@ export async function cardForm({ text = '', onBreakdown = () => {}, onSaved = nu
       // text's, so it is left out. The server fills an empty box from the dictionary itself, and
       // marks the translation as one to check.
       if (awaitingLookup && !edited) values.english = '';
-      try { return await api('POST', '/notes', { ...values, tags: tags.get() }); } catch (e) { toast(e.message); return null; }
+      try { return await api('POST', '/notes', { ...values, tags: tags.get() }); } catch (e) { problem(e.message); return null; }
     });
     if (!note) return;
     toast(`Added ${note.spanish}`);

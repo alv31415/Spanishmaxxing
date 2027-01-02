@@ -4,7 +4,7 @@
 //
 // Every sound in the app goes through speak().
 import { h } from './dom.js';
-import { toast } from './common.js';
+import { problem } from './common.js';
 import { NO_VOICE } from '../shared/messages.js';
 
 const synth = typeof speechSynthesis === 'undefined' ? null : speechSynthesis;
@@ -113,7 +113,7 @@ async function browserSpeak(text, slow, mine, auto) {
   const voice = bestVoice('es-ES');
   // better silent than Spanish read by an English voice
   if (!voice) {
-    if (!auto || !told) toast(NO_VOICE);
+    if (!auto || !told) problem(NO_VOICE);
     told = true;
     return false;
   }
