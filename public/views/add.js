@@ -1,12 +1,13 @@
 // The Add page: type Spanish, watch the breakdown appear, save it as a card.
 // The form itself lives in ui/card-form.js, because the side panel shows the same one.
+// Below it: many cards at once from a file (ui/card-file.js).
 import { h, fill } from '../ui/dom.js';
-import { api } from '../ui/api.js';
 import { session } from '../ui/common.js';
-import { cardFile } from '../ui/card-file.js';
 import { treeView } from '../ui/tree.js';
 import { newTreeState } from '../shared/tree-depth.js';
 import { cardForm } from '../ui/card-form.js';
+import { cardFile } from '../ui/card-file.js';
+import { api } from '../ui/api.js';
 
 export async function addView(ctx) {
   const treeBox = h('div');

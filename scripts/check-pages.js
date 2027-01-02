@@ -19,9 +19,9 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findChrome, openBrowser, sleep, throwaway } from './browser.js';
+import { DAY } from '../lib/fsrs.js'; // only numbers and sums in that file: it opens no deck
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const DAY = 86_400_000;
 const LOOKS = [['light', 1100], ['dark', 1100], ['light', 390], ['dark', 390]]; // 390: a phone
 const chrome = findChrome();
 
@@ -124,6 +124,19 @@ function lookAt() {
   const panel = document.querySelector('#panel'); // the side panel scrolls up and down, so it is measured by itself
   if (panel && panel.scrollWidth > panel.clientWidth) problems.push(`the side panel holds something wider than itself (${panel.scrollWidth} in ${panel.clientWidth})`);
 
+  // Everything you can press can be reached by a click: what the browser finds at its middle is the button itself.
+  // (A style meant for something else once hid the words of a breakdown: they were on the page, and nobody could
+  // see or click them.) Something lying over it on purpose, the side panel or a message, is not counted.
+  const scrolled = [scrollX, scrollY];
+  for (const e of document.querySelectorAll('button, a[href], [role=button]')) {
+    if (!e.offsetParent || e.closest(':disabled')) continue;
+    e.scrollIntoView({ block: 'center', inline: 'center' });
+    const box = e.getClientRects()[0]; // its first line: a link that wraps onto two lines has no middle of its own
+    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    if (!e.contains(hit) && !hit?.closest('#panel, #toast')) problems.push(`cannot be seen or clicked: ${name(e)} “${e.textContent.trim().slice(0, 20)}”`);
+  }
+  scrollTo(...scrolled);
+
   // --- for someone who reads with difficulty, or with a screen reader ---
   // A shortcut hint is as easy to read as the words beside it, in every kind of button. Colours are read off a one-dot canvas, which turns
   // any way of writing a colour into four numbers: red, green, blue and how solid it is (0 to 255).
@@ -180,6 +193,12 @@ async function check(name, go) {
   failed++;
   console.log(`✖ ${name}`);
   for (const problem of found) console.log(`    ${problem}`);
+}
+
+/** A real click, in the middle of the element (`element` is the JavaScript that finds it in the page). Unlike element.click(), it misses what cannot be seen. */
+async function click(element) {
+  const [x, y] = await run(`(() => { const b = ${element}; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+  for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
 }
 
 // ---------- every page, in every look ----------
@@ -306,14 +325,23 @@ await check('#/review, with the answer box', async () => {
   if (seen.size < 2) throw new Error('the cards never asked for both an English and a Spanish answer');
 });
 
+// A word you don't have yet is drawn in the breakdown like any other (with a dashed edge, to say it is new), and a
+// click on it opens the side panel. éxito is not in the deck made above. Nothing is saved.
+await check('#/add, a word you don’t have yet', async () => {
+  await run("document.querySelector('main').dataset.old = '1'; location.hash = '#/add'");
+  await until("document.querySelector('main:not([data-old]) input.entry')");
+  await run("document.querySelector('main input.entry').focus()");
+  await send('Input.insertText', { text: 'el éxito' });
+  await until("document.querySelector('.tree .node.unseen')");
+  await click("document.querySelector('.tree .node.unseen')");
+  await until("!document.querySelector('#panel').hidden && document.querySelector('#panel').textContent.trim()");
+  await press('Escape');
+});
+
 // The side panel on Review, where keys also grade. Asked for with a key, the panel has the keyboard, keeps it when
 // a key shows the next thing in it, and Escape gives it back. Asked for and used with the mouse, it never takes
 // the keyboard: 3 must still grade the card.
 await check('#/review, the side panel and the grading keys', async () => {
-  const click = async (element) => { // a real click, in the middle of the element
-    const [x, y] = await run(`(() => { const b = ${element}; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
-    for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
-  };
   const NODE = "document.querySelector('.tree .node')"; // the card's own word, at the top of the breakdown
   // a button of the panel that shows something else in the panel: the card of a word, or a word it is built from
   const OPEN = "([...document.querySelectorAll('#panel button')].find((b) => b.textContent === 'Open card') ?? document.querySelector('#panel .pill, #panel .linkword'))";
@@ -373,9 +401,7 @@ await check('#/text, the side panel from the keyboard', async () => {
   await until("!document.querySelector('#panel').hidden && document.querySelector('#panel').contains(document.activeElement)");
   await press('Escape');
   await until(`document.querySelector('#panel').hidden && ${LINE}`);
-  // a real click, in the middle of the line
-  const [x, y] = await run("(() => { const b = document.querySelector('.line button.body').getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; })()");
-  for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+  await click("document.querySelector('.line button.body')");
   await until("document.querySelector('#panel h2')"); // the card has been drawn in the panel
   if (await run("document.querySelector('#panel').contains(document.activeElement)")) throw new Error('a click moved the keyboard into the side panel');
   await press('Escape');
