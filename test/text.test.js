@@ -147,11 +147,23 @@ test('verbs are sorted into patterns, and spelling changes are not called irregu
   const of = (verb, tense) => patternOf(verb, tense, JSON.parse(openDb().prepare('SELECT tables FROM ref.conj WHERE verb = ?').get(verb).tables));
   const expected = { present: { hablar: 'regular-ar', pensar: 'e-ie', dormir: 'o-ue', jugar: 'o-ue', pedir: 'e-i', seguir: 'e-i', hacer: 'yo', conocer: 'yo', tener: 'mixed', ser: 'irregular', coger: 'spelling', construir: 'y', enviar: 'accent',
     prohibir: 'accent', reunir: 'accent', adquirir: 'i-ie', errar: 'irregular' },
-    preterite: { buscar: 'spelling', llegar: 'spelling', tener: 'strong', pedir: 'third', leer: 'y', ser: 'irregular', vivir: 'regular-er-ir' },
+    preterite: { buscar: 'spelling', llegar: 'spelling', tener: 'strong', pedir: 'third', leer: 'y', ser: 'irregular', vivir: 'regular-er-ir',
+      // rare ones that were called irregular, or given a rule that did not explain them:
+      criar: 'no-accent', guiar: 'no-accent', ver: 'no-accent',   // regular endings; one syllable, so no written accent: crie, guio, vio
+      'reír': 'third', 'sonreír': 'third', 'freír': 'third',     // e -> i in the third persons, like pedir: rio, rieron
+      bullir: 'no-i', 'gruñir': 'no-i', 'tañer': 'no-i',          // only the i of the ending goes: bulló, gruñeron
+      'reñir': 'third-no-i', 'teñir': 'third-no-i',               // both: riñó, tiñeron
+      dar: 'irregular', dormir: 'third', 'oír': 'y', huir: 'y', prever: 'regular-er-ir' }, // and these are as they were
     imperfect: { ir: 'irregular', tener: 'regular-er-ir' }, future: { tener: 'irregular-stem', 'oír': 'regular' },
     subjunctive: { tener: 'yo-stem', pensar: 'stem', saber: 'irregular', dar: 'irregular', buscar: 'spelling', prohibir: 'accent' } };
   for (const [tense, verbs] of Object.entries(expected)) for (const [verb, pattern] of Object.entries(verbs)) assert.equal(of(verb, tense), pattern, `${verb}, ${tense}`);
   assert.equal(regularForms('pensar', 'present')[0], 'penso');
+  // every pattern has a name and a rule to show, and the rule of each new one says what its verbs do
+  for (const pattern of ['no-accent', 'third', 'no-i', 'third-no-i']) assert.equal(patternText('preterite', pattern).length, 2, pattern);
+  assert.match(patternText('preterite', 'no-accent')[1], /one syllable.*crie/);
+  assert.match(patternText('preterite', 'no-i')[1], /After ll or ñ.*bulló/);
+  assert.match(patternText('preterite', 'third-no-i')[1], /riñó/);
+  assert.match(patternText('preterite', 'third')[1], /rio/);
   assert.deepEqual(['Tuve', 'yo tuve', 'tuvé', 'tení', ''].map((t) => checkForm(t, 'tuve')), ['ok', 'ok', 'accents', 'no', null]);
   assert.deepEqual(['tuviese', 'tuviera'].map((t) => checkForm(t, 'tuviera', 'subjunctive-past')), ['ok', 'ok']);
   assert.equal(checkForm('hablasemos', 'habláramos', 'subjunctive-past'), 'accents');

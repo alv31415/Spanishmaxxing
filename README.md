@@ -161,7 +161,7 @@ echar,"to throw, to pour",echar de menos: to miss,verbs
 
 - **Columns.** Only **Spanish** is required. **English**, **Notes** and **Tags** (separated by `;`) are optional and can be in any order. If there are no column names, the app assumes Spanish, English, notes.
 - **Preview.** You'll see which cards will be added, and why any will be skipped, before you confirm. It also points out lines with more fields than the file has columns. That usually means a meaning has a comma in it and needs double quotes around it, as in the third line above.
-- **Missing translations** come from the dictionary, and are marked for you to check.
+- **Missing translations** come from the dictionary, and are marked for you to check. The article counts: *el cura* is "priest", *la cura* is "cure". If the dictionary knows none of the words, the translation is left empty.
 - **Articles aren't added for you,** so write *el gato* if that's what you want on the card.
 
 Files can be up to 20 MB.

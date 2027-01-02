@@ -284,3 +284,38 @@ test('practice: a pattern answered today is not due again today, even on the day
   assert.deepEqual([next.state, next.due, nextDrill({ now: now + MIN }).counts.due], [2, tomorrow, 0]);
   db.prepare('DELETE FROM drills').run();
 }));
+
+test('a guessed meaning follows el or la, and keeps numbers as they are written', () => {
+  const says = (text) => autoEnglish(text).english;
+  // one spelling, two nouns: the article says which. Before, both got the first one ("cure", "comet", "forehead").
+  assert.deepEqual(['el cura', 'la cura', 'un cura', 'una cura'].map(says), ['priest; curate', 'cure', 'priest; curate', 'cure']);
+  assert.deepEqual(['el cometa', 'la cometa'].map(says), ['comet', 'kite']);
+  assert.deepEqual(['el frente', 'la frente'].map(says), ['front', 'forehead, brow']);
+  assert.deepEqual(['el papa', 'la papa', 'papa'].map(says), ['pope', 'potato', 'potato; pope']);
+  // wherever the article stands: a or the, one or several, alone or in a sentence. Before, all but "el papa" itself said "dad".
+  assert.deepEqual(['un papa', 'una papa', 'el papa viene'].map(says), ['pope', 'potato', 'the · pope · to come']);
+  assert.deepEqual([says('los papas'), says('las papas')], ['pope (plural of papa)', 'potato (plural of papa)']);
+  // a feminine noun that takes el because it starts with a stressed a: el ala is the wing, not the winger
+  assert.deepEqual(['el ala', 'un ala', 'las alas'].map(says), ['wing', 'wing', 'wing (plural of ala)']);
+  // and a masculine noun of that shape keeps its own meaning: el haz is the bundle (la haz, the face, is the rarer word)
+  assert.deepEqual(['el haz', 'un haz', 'el agua', 'el águila', 'el hacha'].map(says), ['bundle', 'bundle', 'water', 'eagle', 'axe, hatchet']);
+  assert.deepEqual(['la haz', 'una haz'].map(says), ['face', 'face'], 'la still says which noun is meant');
+  // a capital at the start of a phrase does not make a word a name: only the pieces with a digit keep their capitals
+  assert.deepEqual(['Sol y mar.', 'Dolores de cabeza.', 'Santo cielo, qué frío.'].map(says), ['sun · and · sea', 'pain · of · head', 'holy · sky · what · cold']);
+  assert.equal(says('Gracias amigo'), says('gracias amigo'));
+  assert.deepEqual(['el policía', 'la policía'].map(says), ['police officer', 'police, police officer']);
+  assert.match(says('el mañana'), /future/);
+  // a noun for a person can be either gender: la modelo is the woman who models, not "model" the example, which is only el modelo
+  assert.deepEqual(['el modelo', 'la modelo', 'la canguro'].map(says), ['model', 'fashion model', 'babysitter']);
+  assert.match(says('los curas'), /^priest/);
+  assert.equal(says('el cura viene'), 'the · priest · to come', 'inside a sentence too');
+  // a feminine noun that takes el, and nouns with one gender, are as they were
+  assert.deepEqual(['el agua', 'el águila', 'la mano', 'el día', 'el gato'].map(says), ['water', 'eagle', 'hand', 'day', 'cat']);
+  // numbers, and words with a digit: before, "el 3D" was "the · of" and "los 80" was "the", called an exact meaning
+  assert.deepEqual([autoEnglish('el 3D'), autoEnglish('los 80'), autoEnglish('tengo 3 gatos')],
+    [{ english: 'the · 3D', exact: false }, { english: 'the · 80', exact: false }, { english: 'to have · 3 · cat', exact: false }]);
+  // a number is not a meaning by itself: a word the dictionary does not know has no guess, as before
+  assert.deepEqual([says('covid-19'), says('3D'), says('xyzzy 7')], ['', '', '']);
+  // the words the app explains itself are all still there (a comment in the middle of their table once cut the rest of a line off)
+  assert.deepEqual(['cerdo', 'dedo', 'bailarina', 'noticia', 'piso'].map(says), ['pig; pork', 'finger, toe', 'dancer', 'piece of news', 'floor; flat, apartment']);
+});

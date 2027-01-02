@@ -66,7 +66,10 @@ export const PATTERNS = {
   'yo-stem': ['built on the yo form', 'Take the present yo form, drop the -o, add the ending: tengo → tenga.'],
   accent: ['written accent', 'The i or u takes a written accent, because the stress falls on it.'],
   spelling: ['spelling change', 'Only the spelling changes, to keep the sound: busqué, llegué, empecé, cojo.'],
-  third: ['only the third persons change', 'e becomes i, or o becomes u, in él/ella and ellos/ellas only.'],
+  'no-accent': ['no written accent', 'The endings are regular, but a form of one syllable takes no written accent: vi, vio, crie, guio.'],
+  third: ['only the third persons change', 'e becomes i, or o becomes u, in él/ella and ellos/ellas only: pidió, durmieron. Where that puts two i together, one is written: rio, rieron.'],
+  'no-i': ['the ending loses its i', 'After ll or ñ, the endings -ió and -ieron lose their i: bulló, bulleron, gruñó.'],
+  'third-no-i': ['the third persons change, and the ending loses its i', 'e becomes i in él/ella and ellos/ellas, and after ñ the endings -ió and -ieron lose their i: riñó, riñeron.'],
   y: ['i → y', 'Between two vowels the i is written y.'],
   strong: ['new stem, unstressed endings', 'A stem of its own with -e, -iste, -o, -imos, -isteis, -ieron and no written accents. After a j, -ieron becomes -eron: dijeron.'],
   'irregular-stem': ['shortened stem', 'Regular endings on an irregular stem.'],
@@ -123,7 +126,15 @@ export function patternOf(verb, tense, tables) {
   if (tense === 'preterite') {
     if (/y/.test(forms[2]) && !/y/.test(verb)) return 'y';
     if (/[^ií]e$/.test(forms[0]) && /[^i]o$/.test(forms[2])) return 'strong';
-    if (only(2, 5) && !accentsOnly) return 'third';
+    // From here on a written accent more or less is not a change: reír has "reíste", where a regular verb has "-iste".
+    const changed = off.filter((i) => plain(forms[i]) !== plain(reg[i]));
+    // criar, guiar, ver: every ending is the regular one, and the forms of one syllable are written without the accent (crie, guio, vio)
+    if (!changed.length) return off.every((i) => forms[i] === plain(reg[i])) ? 'no-accent' : 'irregular';
+    if (changed.every((i) => i === 2 || i === 5)) {
+      // after ll or ñ the i of -ió and -ieron is not written: bulló, gruñeron. With a stem change too: riñó (reñir).
+      const noI = /(ll|ñ)ó$/.test(forms[2]) && /(ll|ñ)eron$/.test(forms[5]);
+      return !noI ? 'third' : forms[2] === stem + 'ó' ? 'no-i' : 'third-no-i';
+    }
     return 'irregular';
   }
   if (tense === 'imperfect') return accentsOnly ? 'regular-er-ir' : 'irregular';
