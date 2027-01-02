@@ -312,9 +312,9 @@ await sleep(3000);
 
 await caption('Make it yours: light or dark, in any colours');
 await open('Settings');
-await until("document.querySelector('.settings .side')");
+await until("document.querySelector('.sided .side')");
 await sleep(1200);
-await click('.settings .side a', 'Look');
+await click('.sided .side a', 'Look');
 await until("document.querySelector('.look')");
 await sleep(900);
 await click('.look button', 'Dark');

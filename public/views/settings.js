@@ -5,6 +5,7 @@
 import { h, fill } from '../ui/dom.js';
 import { api } from '../ui/api.js';
 import { es, session, toast, problem, checkBox, outsideLink, plural } from '../ui/common.js';
+import { groupOf, sideMenu } from '../ui/side-menu.js';
 import { speakButton } from '../ui/speak.js';
 import { lookBox } from '../ui/look.js';
 import { backupBox } from '../ui/backup.js';
@@ -22,7 +23,7 @@ const GROUPS = [['study', 'Studying'], ['cards', 'Cards'], ['grammar', 'Grammar'
 export async function settingsView(ctx) {
   const s = session.settings; // fresh: route() reloads it on every navigation
   // which group to show: the one in the address, or the first when there is none (or one that does not exist)
-  const group = GROUPS.some(([id]) => id === ctx.arg) ? ctx.arg : GROUPS[0][0];
+  const group = groupOf(GROUPS, ctx.arg);
 
   /** Saves one or more settings. The server validates them and replies with all settings as stored. */
   async function save(patch) {
@@ -217,11 +218,5 @@ export async function settingsView(ctx) {
 
   fill(ctx.page,
     h('h1', {}, 'Settings'),
-    h('div', { class: 'settings' },
-      // the menu: ordinary links, so the keyboard, the back button and "open in a new tab" all work
-      h('nav', { class: 'side', 'aria-label': 'Settings' },
-        GROUPS.map(([id, name]) => h('a', { href: '#/settings/' + id, class: id === group ? 'on' : '', 'aria-current': id === group ? 'page' : null }, name))),
-      h('div', { class: 'pane' },
-        h('h2', {}, GROUPS.find(([id]) => id === group)[1]),
-        PANES[group]())));
+    sideMenu({ address: '#/settings', label: 'Settings', groups: GROUPS, group, pane: PANES[group]() }));
 }
